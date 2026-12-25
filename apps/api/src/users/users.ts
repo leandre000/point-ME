@@ -84,12 +84,13 @@ export class UsersService {
       await tx.update(Job, { clientId: user.id }, { title: 'Removed', description: '', lat: 0, lng: 0, area: 'removed' });
       const photos = await tx.find(JobPhoto, { where: { job: { clientId: user.id } } });
       if (photos.length) await tx.delete(JobPhoto, photos.map((p) => p.id));
-      await tx.query(`DELETE FROM offers o USING jobs j WHERE o."jobId" = j.id AND o."workerId" = $1 AND j.status = 'open'`, [user.id]);
       await tx.update(Offer, { workerId: user.id }, { message: '' });
       await tx.update(Review, { authorId: user.id }, { comment: '' });
       await tx.delete(Alert, { userId: user.id });
       // Alerts already sent to other people carry this person's name.
       await tx.query(`UPDATE alerts a SET "values" = a."values" || '{"name":"Deleted member"}' FROM jobs j WHERE a."jobId" = j.id AND a."values"->>'name' = $2 AND (j."clientId" = $1 OR j."workerId" = $1 OR EXISTS (SELECT 1 FROM offers o WHERE o."jobId" = j.id AND o."workerId" = $1))`, [user.id, user.name]);
+      // After the alerts, because the offers are how they are found.
+      await tx.query(`DELETE FROM offers o USING jobs j WHERE o."jobId" = j.id AND o."workerId" = $1 AND j.status = 'open'`, [user.id]);
       await tx.update(Message, { senderId: user.id }, { body: '[deleted]' });
       await tx.delete(RefreshToken, { userId: user.id });
       await tx.delete(PushToken, { userId: user.id });
