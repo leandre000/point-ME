@@ -11,6 +11,12 @@ Owner and developer: **Izere Shema Leandre** ([leandre000](https://github.com/le
 | `apps/mobile` | React Native, Expo | Android emulator or phone |
 | `packages/shared` | TypeScript, Zod | Used by all three |
 
+## Test site
+
+Web: https://pointme-web-pi.vercel.app. API: https://pointme-api-staging.onrender.com/health.
+
+No real SMS is sent and no real money moves. Only listed test numbers can sign in. [HANDOVER](docs/HANDOVER.md) says how to get the code and the Android app. The first request can take a minute, because the free API sleeps.
+
 ## Start
 
 You need Node.js 22, pnpm 11 (`npm install -g pnpm@11`) and Docker.
@@ -37,7 +43,11 @@ pnpm lint && pnpm typecheck && pnpm test
 DATABASE_URL=postgres://pointme:pointme@localhost:5432/pointme_test pnpm test:e2e
 ```
 
+CI also runs the browser journeys in `apps/web/e2e`, a restore drill and a load check. `scripts/smoke.mjs` runs the core flow for every role against a live site.
+
 ## Learn more
+
+[Architecture](docs/ARCHITECTURE.md), [runbook](docs/RUNBOOK.md), [traceability](docs/TRACEABILITY.md), [decisions](docs/DECISIONS.md), [blockers](docs/BLOCKERS.md), [tasks](docs/TASKS.md)
 
 [Requirements](docs/06-software-requirements-specification.md), [system design](docs/07-system-design.md), [technical specification](docs/08-technical-specification.md), [handbook](docs/11-engineering-and-operations-handbook.md), [contributing](CONTRIBUTING.md), [rules](AGENTS.md)
 

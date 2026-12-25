@@ -1,5 +1,5 @@
 import { Camera, Map, Marker } from '@maplibre/maplibre-react-native';
-import { colors, KIGALI, radius, space } from '@pointme/shared';
+import { colors, KIGALI, radius } from '@pointme/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { locate } from '@/lib/device';

@@ -9,7 +9,7 @@ const sql = (q: string) => execFileSync('psql', [process.env['E2E_DATABASE_URL']
 
 /** Every screen a test stops on is checked the same way: accessible, no sideways scroll, and pictured. */
 async function look(page: Page, name: string) {
-  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => undefined);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('.maplibregl-map').analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), name).toEqual([]);
@@ -78,7 +78,7 @@ test('refusals: signed out, unknown number, wrong code, not staff', async ({ pag
 });
 
 test('client, worker and staff: from request to review, then a report', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(150_000);
   const client = await person(browser, '0780000002', 'Aline Client');
   const worker = await person(browser, '0780000003', 'Eric Plumber');
   await look(client, 'client-home-empty');

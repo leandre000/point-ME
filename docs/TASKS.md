@@ -1,0 +1,17 @@
+# Tasks
+
+Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
+
+| # | Task | Done when | SRS | State |
+|---|---|---|---|---|
+| 1 | Import the kit, set up CI | CI passes on `main` | NF-09 | Done |
+| 2 | Close the API gaps | Every API requirement has a test | FR-01 to FR-55 | Done |
+| 3 | Deploy API and database | `/health/ready` answers, migrations ran | NF-08 | Done |
+| 4 | Web journeys in three languages | Every role can finish its journey | FR-05 to FR-55 | Done |
+| 5 | Deploy the web app | Public pages and the gateway answer | NF-08 | Done |
+| 6 | Core flow on the live API | `scripts/smoke.mjs` passes | All core FRs | Done |
+| 7 | Mobile journeys | Type check and bundle pass | FR-05 to FR-51 | In review |
+| 8 | Browser tests with accessibility checks | CI job `browser` passes | NF-05 | In review |
+| 9 | Load check and restore drill | CI job `drill` passes | NF-01, NF-04 | In review |
+| 10 | Installable Android app | CI job `apk` gives an APK | All mobile FRs | In review |
+| 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | To do |

@@ -67,8 +67,8 @@ export class AuthService {
 @ApiTags('auth') @Public() @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
-  @Post('otp') @HttpCode(200) @Throttle({ default: { limit: 5, ttl: 10 * MIN } }) request(@ZBody(requestOtpSchema) b: { phone: string }) { return this.auth.requestOtp(b.phone); }
-  @Post('verify') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 10 * MIN } }) verify(@ZBody(verifyOtpSchema) b: { phone: string; code: string }) { return this.auth.verifyOtp(b.phone, b.code); }
+  @Post('otp') @HttpCode(200) @Throttle({ default: { limit: 30, ttl: 10 * MIN } }) request(@ZBody(requestOtpSchema) b: { phone: string }) { return this.auth.requestOtp(b.phone); }
+  @Post('verify') @HttpCode(200) @Throttle({ default: { limit: 60, ttl: 10 * MIN } }) verify(@ZBody(verifyOtpSchema) b: { phone: string; code: string }) { return this.auth.verifyOtp(b.phone, b.code); }
   @Post('refresh') @HttpCode(200) rotate(@ZBody(refreshSchema) b: { refreshToken: string }) { return this.auth.rotate(b.refreshToken); }
   @Post('logout') @HttpCode(204) logout(@ZBody(refreshSchema) b: { refreshToken: string }) { return this.auth.logout(b.refreshToken); }
 }

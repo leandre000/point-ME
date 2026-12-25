@@ -63,6 +63,7 @@ jobs:
           WEB_PROXY_SECRET=$WEB_PROXY_SECRET nohup pnpm --filter @pointme/web start > web.log 2>&1 &
           for i in $(seq 60); do curl -sf localhost:4000/health/ready && curl -sf -o /dev/null localhost:3000 && exit 0; sleep 1; done; cat api.log web.log; exit 1
       - run: pnpm --filter @pointme/web test:browser
+        timeout-minutes: 10
       - if: failure()
         run: tail -40 api.log web.log
       - if: always()
