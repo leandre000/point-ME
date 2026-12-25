@@ -25,7 +25,7 @@ export default function NewJob() {
   const requestKey = useRef('');
   const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', { text: text.trim() }); setDraft(d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
   if (!draft) return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <T v="title">{t('describe')}</T><Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder={t('describeHint')} autoFocus />
       <ErrorNote code={error} /><Button title={t('continue')} tone="main" busy={busy} disabled={text.trim().length < 5} onPress={() => void read()} />
     </ScrollView>
@@ -39,7 +39,7 @@ export default function NewJob() {
     router.replace({ pathname: '/job/[id]', params: { id: j.id } });
   });
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <View style={{ gap: space.sm }}><T v="title">{t('understood')}</T><T>{t('canChange')}</T></View>
       {draft.safetyNote ? <View style={{ gap: space.sm }}><Notice>{t('safetyWarning')}</Notice><Button title={t('call112')} tone="danger" onPress={() => void Linking.openURL('tel:112')} /></View> : null}
       <Field label={t('title')} value={draft.title} onChangeText={(title) => setDraft({ ...draft, title })} maxLength={80} />

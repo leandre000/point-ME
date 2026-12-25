@@ -30,7 +30,7 @@ export default function Login() {
     await reload();
   });
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.white }}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.lg, gap: space.lg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.white }}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.lg, gap: space.lg }}>
       <Image source={require('../../assets/icon.png') as number} style={{ width: 72, height: 72, borderRadius: 18 }} accessibilityLabel="PointMe" />
       <View style={{ gap: space.sm }}><T v="title">{t(me ? 'askName' : sent ? 'enterCode' : 'tagline')}</T>{!me && !sent ? <T>{t('intro')}</T> : null}</View>
       {!sent || me ? <View accessibilityLabel={t('language')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{LOCALES.map((l) => <Chip key={l} label={LOCALE_NAMES[l]} on={locale === l} onPress={() => setLocale(l)} />)}</View> : null}

@@ -19,7 +19,7 @@ export default function Profile() {
   const next = w ? nextLevel(w.trustLevel) : null;
   const erase = () => Alert.alert(t('deleteAccount'), t('confirmDelete'), [{ text: t('goBack'), style: 'cancel' }, { text: t('deleteAccount'), style: 'destructive', onPress: () => void run(async () => { await api('DELETE', '/me'); await clearTokens(); setMe(null); }) }]);
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled"><T v="title">{t('account')}</T><T v="small">{me.phone}</T>
+    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"><T v="title">{t('account')}</T><T v="small">{me.phone}</T>
       {w ? <Card style={{ gap: 12 }}><Person p={w} onPress={() => router.push({ pathname: '/person/[id]', params: { id: me.id } })} />
         <View><T v="small">{t('thisWeek')}</T><T v="price">{formatRwf(me.week.earned)}</T><T v="small">{t('jobsDone', { n: me.week.jobs })}</T></View>
         {next ? <T v="small">{t('nextLevel', { level: t(levelKey(next.level)) })}. {t('levelProgress', { n: w.jobsCompleted, goal: next.jobs })}. {t('levelNeeds', { rating: next.rating })}</T> : null}<T v="small">{t('daysOff')}</T>

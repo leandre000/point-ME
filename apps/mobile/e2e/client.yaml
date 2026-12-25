@@ -26,7 +26,7 @@ appId: rw.pointme.app
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
 - tapOn: { below: "Neighbourhood" }
 - inputText: "Kimironko"
-- tapOn: "Neighbourhood"
+# Scrolling closes the keyboard. Before that was built, it covered the send button.
 - scrollUntilVisible: { element: "Use my location", centerElement: true }
 - tapOn: "Use my location"
 - extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }

@@ -22,7 +22,7 @@ export default function WorkerSetup() {
   const toggle = (id: CategoryId) => setSkills((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < 5 ? [...s, id] : s));
   const save = () => run(async () => { setMe(await api<MeView>('PUT', '/me/worker', { headline, skills, radiusKm, isAvailable: available, ...spot })); void enablePush().catch(() => undefined); router.dismissTo('/'); });
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled"><View style={{ gap: space.sm }}><T v="title">{t(w ? 'editWorker' : 'offerSkills')}</T>{w ? null : <T>{t('offerSkillsHint')}</T>}</View>
+    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"><View style={{ gap: space.sm }}><T v="title">{t(w ? 'editWorker' : 'offerSkills')}</T>{w ? null : <T>{t('offerSkillsHint')}</T>}</View>
       <Field label={t('headline')} value={headline} onChangeText={setHeadline} placeholder={t('headlineHint')} maxLength={80} />
       <View style={{ gap: space.sm }}><T v="strong">{t('skills')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label[locale]} on={skills.includes(c.id)} onPress={() => toggle(c.id)} />)}</View></View>
       <PlacePicker label={t('base')} hint={t('baseHint')} value={spot} onChange={setSpot} />

@@ -61,7 +61,7 @@ export default function Job() {
   const profile = (personId: string) => router.push({ pathname: '/person/[id]', params: { id: personId } });
   const maps = Platform.OS === 'ios' ? `maps:?daddr=${job.lat},${job.lng}` : `geo:${job.lat},${job.lng}?q=${job.lat},${job.lng}`;
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void chat.reload(); }} />}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void chat.reload(); }} />}>
       <ErrorNote code={loadError} />
       <View style={{ gap: space.sm }}><T v="small">{job.area}. {t(STATUS[job.status])}</T><T v="title">{job.title}</T>{job.description && job.description !== job.title ? <T>{job.description}</T> : null}<T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T></View>
       <PhotoStrip jobId={id} photos={job.photos} />

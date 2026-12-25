@@ -47,7 +47,7 @@ export default function Home() {
         <Pressable accessibilityRole="button" accessibilityLabel={`${t('alerts')}: ${me?.unreadAlerts ?? 0}`} onPress={() => router.push('/alerts')} style={[s.round, { backgroundColor: me?.unreadAlerts ? colors.signalInk : colors.white }]}><Text style={{ fontFamily: font.display, color: me?.unreadAlerts ? colors.white : colors.ink, fontSize: 17 }}>{me?.unreadAlerts ?? 0}</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={() => router.push('/profile')} style={s.round}><Text style={{ fontFamily: font.display, color: colors.hivis, fontSize: 17 }}>{me?.name.slice(0, 1)}</Text></Pressable>
       </SafeAreaView>
-      <ScrollView style={s.sheet} contentContainerStyle={{ gap: space.md, padding: space.md, paddingBottom: space.xl }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
+      <ScrollView style={s.sheet} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.md, padding: space.md, paddingBottom: space.xl }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
         {sandbox ? <Notice tone="info">{t('sandbox')}</Notice> : null}
         {working ? <>
           {active.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}

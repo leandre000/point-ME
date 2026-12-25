@@ -18,7 +18,7 @@ appId: rw.pointme.app
 - takeScreenshot: 11-worker-home
 - assertNotVisible: "Choose a plan.*"
 - tapOn: "Your account"
-- extendedWaitUntil: { visible: "Plan active until.*|.*free jobs left", timeout: 30000 }
+- extendedWaitUntil: { visible: "Plan active until.*|Free jobs left.*", timeout: 30000 }
 - assertNotVisible: "Choose a plan.*"
 - takeScreenshot: 12-worker-account
 - scrollUntilVisible: { element: "Sign out" }

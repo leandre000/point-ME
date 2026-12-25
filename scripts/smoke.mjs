@@ -34,6 +34,8 @@ async function login(phone, name) {
 const place = { lat: -1.93781, lng: 30.12624 };
 const [staff, client, worker, rival] = await Promise.all([login('0780000001', 'Test Staff'), login('0780000002', 'Test Client'), login('0780000003', 'Test Plumber'), login('0780000004', 'Test Rival')]);
 check('four accounts sign in', true);
+// A run that was cut off leaves its job behind. Only this script's own jobs are cancelled.
+for (const j of (await client.as('GET', '/jobs/mine')).body) if (j.title.startsWith('Smoke test') && ['open', 'matched'].includes(j.status) && j.role === 'client') { await client.as('POST', `/jobs/${j.id}/cancel`, {}); console.log(`      cleared a job left by an earlier run`); }
 check('0780000001 is staff', staff.isAdmin);
 for (const w of [worker, rival]) { const r = await w.as('PUT', '/me/worker', { headline: 'Pipes and taps (test account)', skills: ['plumbing'], ...place }); check('worker profile saves', r.status === 200, r.body); check('staff confirms ID', (await staff.as('POST', `/admin/workers/${w.id}/verify`)).status === 204); }
 check('client cannot open staff tools', (await client.as('GET', '/admin/reports')).status === 403);
