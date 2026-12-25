@@ -35,6 +35,8 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Accept RWF 7,000", timeout: 30000 } # Nobody touches the phone, so this proves the live update.
 - takeScreenshot: 21-offer
 - tapOn: "Accept RWF 7,000"
+- extendedWaitUntil: { visible: ".*They will see your exact place.*", timeout: 10000 }
+- tapOn: "(?i)yes"
 - extendedWaitUntil: { visible: "Is the work finished and paid?", timeout: 30000 }
 - takeScreenshot: 22-matched
 - scrollUntilVisible: { element: "Write a message", centerElement: true }
