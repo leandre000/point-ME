@@ -93,6 +93,14 @@ test('client, worker and staff: from request to review, then a report', async ({
   await worker.getByRole('button', { name: 'Send offer' }).click();
   await look(worker, 'worker-offer');
   await worker.getByRole('button', { name: 'Send offer' }).click();
+  // Plumbing needs a checked ID (FR-23), so the first try is refused until staff confirm it.
+  await expect(worker.locator('form p[role=alert]')).toBeVisible();
+  const staff = await person(browser, '0780000001', 'Staff Member', DESK);
+  sql(`UPDATE users SET "isAdmin" = true WHERE phone = '+250780000001'`);
+  await staff.goto('/admin');
+  await staff.getByRole('button', { name: 'ID checked' }).first().click();
+  await expect(staff.getByText('Nobody waiting.')).toBeVisible();
+  await worker.getByRole('button', { name: 'Send offer' }).click();
   await expect(worker.getByText('Your offer is with the client.')).toBeVisible();
 
   await expect(client.getByRole('heading', { name: 'Choose who comes' })).toBeVisible();
@@ -126,12 +134,9 @@ test('client, worker and staff: from request to review, then a report', async ({
   await client.getByRole('button', { name: 'Send report' }).click();
   await expect(client.getByText('Our team is looking into this')).toBeVisible();
 
-  const staff = await person(browser, '0780000001', 'Staff Member', DESK);
-  sql(`UPDATE users SET "isAdmin" = true WHERE phone = '+250780000001'`);
-  await staff.goto('/admin');
+  await staff.reload();
+  await expect(staff.getByRole('button', { name: 'Resolve', exact: true })).toBeVisible();
   await look(staff, 'staff-desktop');
-  await staff.getByRole('button', { name: 'ID checked' }).first().click();
-  await expect(staff.getByText('Nobody waiting.')).toBeVisible();
   await staff.getByLabel('What did you find and do?').fill('Called both people');
   await staff.getByRole('button', { name: 'Resolve', exact: true }).click();
   await expect(staff.getByText('None open.')).toBeVisible();
