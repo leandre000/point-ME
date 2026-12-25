@@ -36,7 +36,7 @@ export default async function Home() {
     <>
       <SandboxBar />
       <div className="bg-pine text-white">
-        <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-5"><Logo light /><nav className="flex items-center gap-2"><Link href="/plan" className="hidden px-3 py-3 font-medium sm:block">{c.workers}</Link><LanguagePicker light refresh /><Link href="/login" className="btn border border-white/40 hover:bg-white/10">{t(l, 'signIn')}</Link></nav></header>
+        <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2 gap-y-3 px-4 py-5 sm:px-5"><Logo light /><nav className="flex items-center gap-2"><Link href="/plan" className="hidden px-3 py-3 font-medium sm:block">{c.workers}</Link><LanguagePicker light refresh /><Link href="/login" className="btn border border-white/40 px-3 hover:bg-white/10 sm:px-6">{t(l, 'signIn')}</Link></nav></header>
         <section className="mx-auto grid max-w-6xl items-end gap-12 px-5 pt-14 pb-20 lg:grid-cols-[1.2fr_1fr]">
           <div>
             <h1 className="text-5xl leading-[1.02] sm:text-7xl">{t(l, 'tagline')}</h1>
@@ -52,8 +52,8 @@ export default async function Home() {
       </div>
       <main>
         <section className="mx-auto max-w-6xl px-5 py-20"><h2 className="max-w-xl text-4xl">{c.stepsTitle}</h2><ol className="mt-10 grid gap-8 md:grid-cols-3">{c.steps.map(([title, text], i) => <li key={title}><span className="grid size-10 place-items-center rounded-full bg-pine font-display font-bold text-hivis" aria-hidden="true">{i + 1}</span><h3 className="mt-4 text-xl">{title}</h3><p className="mt-2 text-slate">{text}</p></li>)}</ol></section>
-        <section className="bg-mist py-20"><div className="mx-auto max-w-6xl px-5"><h2 className="text-4xl">{c.ask}</h2><ul className="mt-8 flex flex-wrap gap-3">{CATEGORIES.filter((x) => x.id !== 'other').map((x) => <li key={x.id} className="rounded-full bg-white px-5 py-3 font-medium">{x.label[l]}</li>)}</ul></div></section>
-        <section className="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:grid-cols-2"><div><h2 className="text-4xl">{c.keep}</h2><p className="mt-4 max-w-md text-slate">{c.keepText}</p><Link href="/plan" className="btn btn-dark mt-6">{c.plans}</Link></div><dl className="grid grid-cols-2 gap-4">{Object.values(PLANS).map((p) => <div key={p.id} className="card"><dt className="text-slate">{t(l, p.id)}</dt><dd className="mt-2 font-display text-3xl font-bold">{formatRwf(p.priceRwf)}</dd></div>)}</dl></section>
+        <section className="bg-mist py-20"><div className="mx-auto max-w-6xl px-5"><h2 className="text-4xl">{c.ask}</h2><ul className="mt-6 flex max-w-3xl flex-wrap gap-x-4 gap-y-2">{CATEGORIES.filter((x) => x.id !== 'other').map((x) => <li key={x.id} className="text-xl font-semibold after:text-moss after:content-['.']">{x.label[l]}</li>)}</ul></div></section>
+        <section className="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:grid-cols-2"><div><h2 className="text-4xl">{c.keep}</h2><p className="mt-4 max-w-md text-slate">{c.keepText}</p><Link href="/plan" className="btn btn-dark mt-6">{c.plans}</Link></div><dl className="grid content-start gap-4 sm:grid-cols-2">{Object.values(PLANS).map((p) => <div key={p.id} className="card"><dt className="text-slate">{t(l, p.id)}</dt><dd className="mt-2 font-display text-3xl font-bold whitespace-nowrap">{formatRwf(p.priceRwf)}</dd></div>)}</dl></section>
       </main>
       <footer className="bg-pine-deep text-white/85"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-10"><Logo light /><nav className="flex gap-6"><Link className="py-3" href="/privacy">{t(l, 'privacy')}</Link><Link className="py-3" href="/terms">{t(l, 'terms')}</Link></nav></div></footer>
     </>

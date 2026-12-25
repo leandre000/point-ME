@@ -43,7 +43,7 @@ const text = {
   offerHelp: ['I offer help', 'Ntanga ubufasha', 'Je propose mon aide'],
   describe: ['What needs fixing?', 'Ni iki gikeneye gukorwa?', 'Que faut-il réparer ?'],
   describeHint: ['A tap, a light, a door', 'Robine, itara, urugi', 'Un robinet, une lampe, une porte'],
-  peopleNear: ['{n} skilled people available near you', 'Abahanga {n} bari hafi yawe', '{n} artisans disponibles près de vous'],
+  peopleNear: ['Skilled people near you: {n}', 'Abahanga bari hafi yawe: {n}', 'Artisans près de vous : {n}'],
   noPeopleNear: ['Nobody is available near you right now. You can still send your request.', 'Nta muntu uhari hafi yawe ubu. Ushobora kohereza icyo ukeneye.', 'Personne n’est disponible près de vous. Vous pouvez quand même envoyer votre demande.'],
   yourJobs: ['Your jobs', 'Imirimo yawe', 'Vos demandes'],
   noJobsYet: ['Nothing broken yet', 'Nta kirapfa', 'Rien de cassé pour le moment'],

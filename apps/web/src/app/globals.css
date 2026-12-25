@@ -23,3 +23,8 @@
   .card { @apply rounded-2xl border border-line bg-white p-5; }
   .tag { @apply inline-flex items-center rounded-full bg-mist px-3 py-1 text-sm font-medium; }
 }
+
+progress { appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: var(--color-line); }
+progress::-webkit-progress-bar { background: var(--color-line); }
+progress::-webkit-progress-value { background: var(--color-moss); }
+progress::-moz-progress-bar { background: var(--color-moss); }

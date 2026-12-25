@@ -16,6 +16,7 @@ export function MapPicker({ value, onChange, label }: { value: Spot | null; onCh
     let gone = false;
     void import('maplibre-gl').then((gl) => {
       if (gone || !box.current) return;
+      gl.setWorkerUrl(`/map-worker.mjs?v=${gl.getVersion()}`); // Copied there by scripts/map-worker.mjs.
       const map = new gl.Map({ container: box.current, style: 'https://tiles.openfreemap.org/styles/positron', center: [KIGALI.lng, KIGALI.lat], zoom: 12 });
       map.addControl(new gl.NavigationControl({ showCompass: false }));
       const pin = new gl.Marker({ color: '#FF6A3D' });

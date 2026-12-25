@@ -26,7 +26,7 @@ export function LanguagePicker({ light = false, refresh = false }: { light?: boo
   const { locale, t: say, setLocale } = useT();
   return (
     <select aria-label={say('language')} value={locale} onChange={(e) => { setLocale(e.target.value as Locale); if (refresh) router.refresh(); }}
-      className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium ${light ? 'border-white/40 bg-pine text-white' : 'border-slate/50 bg-white'}`}>
+      className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium max-sm:w-26 ${light ? 'border-white/40 bg-pine text-white' : 'border-slate/50 bg-white'}`}>
       {LOCALES.map((l) => <option key={l} value={l} lang={l}>{LOCALE_NAMES[l]}</option>)}
     </select>
   );

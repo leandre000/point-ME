@@ -24,3 +24,4 @@ backups/
 
 test-results
 screens
+apps/web/public/map-worker.mjs

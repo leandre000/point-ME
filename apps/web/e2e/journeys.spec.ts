@@ -41,7 +41,10 @@ async function becomeWorker(page: Page) {
 async function postJob(page: Page, words: string): Promise<string> {
   await page.goto('/app/new');
   await page.getByLabel('Describe it in your own words').fill(words);
+  // Tiles are asked for by the map's worker, so this fails when the worker did not start and the map is blank.
+  const tiles = page.context().waitForEvent('request', { predicate: (r) => /openfreemap\.org\/.+\.pbf/.test(r.url()), timeout: 20_000 });
   await page.getByRole('button', { name: 'Continue' }).click();
+  await tiles;
   await page.getByLabel('Neighbourhood').fill('Kimironko');
   await page.getByRole('button', { name: 'Use my location' }).click();
   await look(page, `job-form-${page.viewportSize()!.width}`);
