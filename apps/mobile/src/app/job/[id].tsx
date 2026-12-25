@@ -63,7 +63,7 @@ export default function Job() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void chat.reload(); }} />}>
       <ErrorNote code={loadError} />
-      <View style={{ gap: space.sm }}><T v="small">{job.area}. {t(STATUS[job.status])}</T><T v="title">{job.title}</T>{job.description ? <T>{job.description}</T> : null}<T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T></View>
+      <View style={{ gap: space.sm }}><T v="small">{job.area}. {t(STATUS[job.status])}</T><T v="title">{job.title}</T>{job.description && job.description !== job.title ? <T>{job.description}</T> : null}<T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T></View>
       <PhotoStrip jobId={id} photos={job.photos} />
       {client && (job.status === 'open' || job.status === 'matched') && job.photos.length < MAX_PHOTOS ? <Button title={t('addPhoto')} tone="line" busy={busy} onPress={() => void run(async () => { const p = await pickPhoto(); if (p) setData(await api<JobView>('POST', `/jobs/${id}/photos`, p.blob)); })} /> : null}
       <ErrorNote code={error} />

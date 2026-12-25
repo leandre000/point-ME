@@ -165,7 +165,7 @@ const text = {
   offerSent: ['Your offer is with the client.', 'Igiciro cyawe kigeze ku mukiriya.', 'Votre offre est chez le client.'],
   // Profile and levels
   newHere: ['New on PointMe', 'Mushya kuri PointMe', 'Nouveau sur PointMe'],
-  rating: ['{avg} from {n} reviews', '{avg} mu bitekerezo {n}', '{avg} sur {n} avis'],
+  rating: ['{avg} of 5, reviews: {n}', '{avg} kuri 5, ibitekerezo: {n}', '{avg} sur 5, avis : {n}'],
   jobsDone: ['{n} jobs done', 'Imirimo {n} yarangiye', '{n} travaux terminés'],
   idChecked: ['ID checked', 'Indangamuntu yarebwe', 'Identité vérifiée'],
   idCheckedHint: ['PointMe staff saw a valid ID in person.', 'Abakozi ba PointMe babonye indangamuntu imbonankubone.', 'L’équipe PointMe a vu une pièce d’identité valide.'],

@@ -58,7 +58,7 @@ export default function Home() {
           {w && !w.isAvailable ? <><T>{t('unavailable')}</T><Button title={t('editWorker')} tone="line" onPress={() => router.push('/worker')} /></> : null}
           {w?.isAvailable && !feed.data ? <Waiting error={feed.error} retry={feed.reload} /> : <ErrorNote code={feed.error} />}
           {top ? <Card key={top.id} style={{ gap: space.md }}>
-            <View style={{ gap: space.xs }}><T v="small">{getCategory(top.category).label[locale]}. {top.area}{top.distanceKm === null ? '' : `, ${t('kmAway', { km: top.distanceKm })}`}</T><T v="title">{top.title}</T><T v="strong">{t(URGENCY[top.urgency])}</T><T v="price" style={{ fontSize: 34, lineHeight: 40 }}>{formatRwf(top.suggestedPrice)}</T>{top.description ? <T>{top.description}</T> : null}</View>
+            <View style={{ gap: space.xs }}><T v="small">{getCategory(top.category).label[locale]}. {top.area}{top.distanceKm === null ? '' : `, ${t('kmAway', { km: top.distanceKm })}`}</T><T v="title">{top.title}</T><T v="strong">{t(URGENCY[top.urgency])}</T><T v="price" style={{ fontSize: 34, lineHeight: 40 }}>{formatRwf(top.suggestedPrice)}</T>{top.description && top.description !== top.title ? <T>{top.description}</T> : null}</View>
             <PhotoStrip jobId={top.id} photos={top.photos} />
             {me?.needsPlan ? <Button title={t('skip')} tone="line" onPress={() => setSkipped([...skipped, top.id])} /> : <OfferBox job={top} onSent={() => void feed.reload()} onSkip={() => setSkipped([...skipped, top.id])} />}
           </Card> : feed.data ? <Empty title={t('noJobs')}>{t('noJobsHint')}</Empty> : null}
