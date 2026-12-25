@@ -1,0 +1,82 @@
+/**
+ * Runs the core flow for every role against a running test site.
+ * API_URL=https://... SANDBOX_CODE=... node scripts/smoke.mjs
+ * Uses the test accounts only. 0780000001 must be staff (docs/RUNBOOK.md).
+ */
+const { API_URL, SANDBOX_CODE } = process.env;
+if (!API_URL || !SANDBOX_CODE) throw new Error('Set API_URL and SANDBOX_CODE.');
+let failed = 0;
+const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${JSON.stringify(detail)}`}`); };
+async function call(token, method, path, body) {
+  const photo = body instanceof Uint8Array;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await fetch(`${API_URL}/v1${path}`, { method, headers: { ...(body ? { 'content-type': photo ? 'image/jpeg' : 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: photo ? body : body && JSON.stringify(body), signal: AbortSignal.timeout(75_000) });
+      return { status: r.status, body: r.headers.get('content-type')?.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
+    } catch (e) {
+      // A name lookup that failed never reached the server, so any request may be sent again. Other failures only repeat reads.
+      const unsent = ['EAI_AGAIN', 'ENOTFOUND'].includes(e.cause?.code);
+      if (attempt === 6 || (!unsent && method === 'POST')) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+}
+async function login(phone, name) {
+  const sent = await call(null, 'POST', '/auth/otp', { phone });
+  if (sent.status !== 200 && sent.body.code !== 'OTP_TOO_SOON') throw new Error(`Code for ${name}: ${sent.body.code}`);
+  const { status, body } = await call(null, 'POST', '/auth/verify', { phone, code: SANDBOX_CODE });
+  if (status !== 200) throw new Error(`Sign in for ${name}: ${body.code}`);
+  const as = (method, path, b) => call(body.accessToken, method, path, b);
+  const me = await as('GET', '/me');
+  if (!me.body.name) await as('PATCH', '/me', { name, locale: 'en' });
+  return { as, id: me.body.id, isAdmin: me.body.isAdmin, tokens: body };
+}
+const place = { lat: -1.93781, lng: 30.12624 };
+const [staff, client, worker, rival] = await Promise.all([login('0780000001', 'Test Staff'), login('0780000002', 'Test Client'), login('0780000003', 'Test Plumber'), login('0780000004', 'Test Rival')]);
+check('four accounts sign in', true);
+check('0780000001 is staff', staff.isAdmin);
+for (const w of [worker, rival]) { const r = await w.as('PUT', '/me/worker', { headline: 'Pipes and taps (test account)', skills: ['plumbing'], ...place }); check('worker profile saves', r.status === 200, r.body); check('staff confirms ID', (await staff.as('POST', `/admin/workers/${w.id}/verify`)).status === 204); }
+check('client cannot open staff tools', (await client.as('GET', '/admin/reports')).status === 403);
+
+for (const w of [worker, rival]) { const m = (await w.as('GET', '/me')).body; if (m.needsPlan) { const p = await w.as('POST', '/billing/checkout', { plan: 'weekly' }); check('sandbox plan is granted when needed', (await w.as('POST', `/billing/payments/${p.body.id}/confirm`)).body.status === 'paid'); } }
+const draft = await client.as('POST', '/ai/draft-job', { text: 'Smoke test: kitchen pipe is leaking' });
+check('plain words become a plumbing job', draft.body.category === 'plumbing', draft.body);
+const form = { category: 'plumbing', title: 'Smoke test: pipe leaking', suggestedPrice: 8000, urgency: 'today', area: 'Kimironko', requestKey: crypto.randomUUID(), ...place };
+const posted = await client.as('POST', '/jobs', form); const id = posted.body.id;
+check('client posts a job', posted.status === 201, posted.body);
+check('sending the form twice makes one job', (await client.as('POST', '/jobs', form)).body.id === id);
+const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xdb, 0, 4, 1, 2, 0xff, 0xda, 0, 4, 1, 2, 9, 9, 0xff, 0xd9]);
+const withPhoto = await client.as('POST', `/jobs/${id}/photos`, jpeg);
+check('photo is stored', withPhoto.body.photos?.length === 1, withPhoto.body);
+const seen = (await worker.as('GET', `/jobs/nearby?lat=${place.lat}&lng=${place.lng}&radiusKm=5`)).body.find((j) => j.id === id);
+check('worker finds the job without the exact place', seen && !seen.exactLocation && seen.lat !== place.lat && seen.contactPhone === null, seen);
+check('worker can open the photo', (await worker.as('GET', `/jobs/${id}/photos/${withPhoto.body.photos[0]}`)).status === 200);
+const o1 = (await worker.as('POST', `/jobs/${id}/offers`, { price: 9000, etaMinutes: 30 })).body.offers[0].id;
+const rivalView = (await rival.as('POST', `/jobs/${id}/offers`, { price: 7000, etaMinutes: 60 })).body;
+const o2 = rivalView.offers[0].id;
+check('a worker sees only their own offer', rivalView.offers.length === 1);
+const race = await Promise.all([o1, o2].map((o) => client.as('POST', `/jobs/${id}/offers/${o}/accept`)));
+check('two accepts at once give one match', race.map((r) => r.status).sort().join() === '200,409', race.map((r) => r.status));
+const winner = race[0].status === 200 ? worker : rival; const loser = winner === worker ? rival : worker;
+const won = (await winner.as('GET', `/jobs/${id}`)).body;
+check('the chosen worker sees the exact place and phone', won.exactLocation && won.lat === place.lat && won.contactPhone === '+250780000002');
+check('the other worker does not', (await loser.as('GET', `/jobs/${id}`)).body.contactPhone === null);
+check('chat works', (await winner.as('POST', `/jobs/${id}/messages`, { body: 'On my way' })).status === 201 && (await client.as('GET', `/jobs/${id}/messages`)).body.length === 1);
+check('the other worker cannot read it', (await loser.as('GET', `/jobs/${id}/messages`)).status === 404);
+check('one side alone does not complete', (await winner.as('POST', `/jobs/${id}/done`)).body.status === 'matched');
+check('both sides complete the job', (await client.as('POST', `/jobs/${id}/done`)).body.status === 'completed');
+check('client reviews once', (await client.as('POST', `/jobs/${id}/reviews`, { stars: 5, comment: 'Smoke test' })).status === 201 && (await client.as('POST', `/jobs/${id}/reviews`, { stars: 1 })).status === 409);
+check('alerts are stored', (await client.as('GET', '/alerts')).body.some((a) => a.key === 'alertCompleted' || a.key === 'alertConfirmed'));
+
+const second = (await client.as('POST', '/jobs', { ...form, requestKey: crypto.randomUUID(), title: 'Smoke test: report flow' })).body.id;
+const free = !(await winner.as('GET', '/me')).body.needsPlan ? winner : loser;
+const offer = (await free.as('POST', `/jobs/${second}/offers`, { price: 5000, etaMinutes: 30 })).body.offers?.[0]?.id;
+await client.as('POST', `/jobs/${second}/offers/${offer}/accept`);
+check('client reports a problem', (await client.as('POST', '/reports', { jobId: second, reason: 'other', details: 'Smoke test' })).status === 201);
+check('the worker cannot close it', (await free.as('POST', `/jobs/${second}/cancel`)).status === 409);
+const report = (await staff.as('GET', '/admin/reports')).body.find?.((r) => r.jobId === second);
+check('staff resolves it', report && (await staff.as('POST', `/admin/reports/${report.id}/resolve`, { note: 'Smoke test', outcome: 'cancelled' })).status === 204);
+check('the job is closed', (await client.as('GET', `/jobs/${second}`)).body.status === 'cancelled');
+const renewed = await call(null, 'POST', '/auth/refresh', { refreshToken: client.tokens.refreshToken });
+check('session renews, and the old token stops working', renewed.status === 200 && (await call(null, 'POST', '/auth/refresh', { refreshToken: client.tokens.refreshToken })).status === 401);
+console.log(failed ? `${failed} FAILED` : 'ALL PASSED'); process.exitCode = failed ? 1 : 0;

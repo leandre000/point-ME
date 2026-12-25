@@ -1,0 +1,8 @@
+import { defineConfig } from '@playwright/test';
+
+/** Needs the API on :4000 and the web app on :3000, both built. CI starts them: see .github/workflows/ci.yml. */
+export default defineConfig({
+  testDir: 'e2e', outputDir: 'test-results', workers: 1, timeout: 90_000, expect: { timeout: 15_000 }, forbidOnly: true,
+  reporter: [['list']],
+  use: { baseURL: 'http://localhost:3000', locale: 'en-GB', timezoneId: 'Africa/Kigali', geolocation: { latitude: -1.9366, longitude: 30.1301 }, permissions: ['geolocation'], trace: 'retain-on-failure' },
+});

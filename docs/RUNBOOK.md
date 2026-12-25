@@ -5,7 +5,7 @@
 | Part | Host | Name |
 |---|---|---|
 | API | Render, Frankfurt, free plan | `pointme-api-staging` |
-| Web | Vercel, free plan | `pointme-web` |
+| Web | Vercel, free plan | `pointme-web`, at https://pointme-web-pi.vercel.app |
 | Database | Neon, Frankfurt, free plan | `pointme-staging` |
 | Android build | GitHub Actions | "Android app" |
 

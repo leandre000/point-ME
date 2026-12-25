@@ -21,3 +21,6 @@ ios/
 .vercel
 backups/
 .DS_Store
+
+test-results
+screens
