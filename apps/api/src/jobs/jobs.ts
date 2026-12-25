@@ -2,38 +2,40 @@ import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post } fro
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, canTransition, createJobSchema, createOfferSchema, distanceKm, draftSchema, formatRwf, getCategory, inServiceArea, messageSchema, nearbySchema, reportSchema, reviewSchema, type CreateJob, type CreateOffer, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
-import { DataSource, EntityManager, MoreThan, Not, Repository } from 'typeorm';
+import { approximate, canTransition, createJobSchema, createOfferSchema, distanceKm, draftSchema, getCategory, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, nearbySchema, reportSchema, reviewSchema, type CreateJob, type CreateOffer, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
+import { DataSource, EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
+import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { CurrentUser } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { Job, Message, Offer, Report, Review, User, WorkerProfile } from '../db/entities.js';
-import { AiService, PushService } from '../integrations/integrations.js';
+import { AiService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
 import { boxSql, distanceSql, personView, type Nearby } from '../users/users.js';
 
-const LIFETIME_HOURS = { now: 2, today: 12, flexible: 72 } as const;
-const RELATIONS = { client: { worker: true }, worker: { worker: true }, offers: { worker: { worker: true } } } as const;
+const RELATIONS = { client: { worker: true }, worker: { worker: true }, offers: { worker: { worker: true } }, photos: true } as const;
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Job not found.');
 
 @Injectable()
 export class JobsService {
-  constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly push: PushService, private readonly live: RealtimeGateway, @InjectRepository(Job) private readonly jobs: Repository<Job>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>, @InjectRepository(Message) private readonly messages: Repository<Message>, @InjectRepository(Review) private readonly reviews: Repository<Review>) {}
+  constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly alerts: AlertsService, private readonly live: RealtimeGateway, @InjectRepository(Job) private readonly jobs: Repository<Job>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>, @InjectRepository(Message) private readonly messages: Repository<Message>, @InjectRepository(Review) private readonly reviews: Repository<Review>) {}
 
   private view(job: Job, viewer: User, from: { lat: number; lng: number } | null = null, reviewed = false): JobView {
     const role = job.clientId === viewer.id ? 'client' : job.workerId === viewer.id ? 'worker' : 'viewer';
     // Exact location and phone are for the two matched people only.
-    const exact = role === 'client' || role === 'worker';
     const live = job.status === 'matched' || job.status === 'disputed';
+    // A worker needs the door only while the job is active, so a cancelled or finished job hides it again.
+    const exact = role === 'client' || (role === 'worker' && live);
     const offers = (job.offers ?? []).filter((o) => role === 'client' ? o.status !== 'withdrawn' : o.workerId === viewer.id);
     const status: JobStatus = job.status === 'open' && job.expiresAt <= new Date() ? 'expired' : job.status;
     return {
-      id: job.id, category: job.category, title: job.title, description: job.description, suggestedPrice: job.suggestedPrice, agreedPrice: exact ? job.agreedPrice : null,
+      id: job.id, category: job.category, title: job.title, description: job.description, suggestedPrice: job.suggestedPrice, agreedPrice: role !== 'viewer' ? job.agreedPrice : null,
       urgency: job.urgency, status, area: job.area, ...(exact ? { lat: job.lat, lng: job.lng } : approximate(job)), exactLocation: exact,
       distanceKm: from ? Math.round(distanceKm(from, job) * 10) / 10 : null, createdAt: job.createdAt.toISOString(), expiresAt: job.expiresAt.toISOString(), role,
       clientDone: Boolean(job.clientDoneAt), workerDone: Boolean(job.workerDoneAt), client: personView(job.client), worker: job.worker ? personView(job.worker) : null,
       offers: offers.toSorted((a, b) => a.price - b.price).map((o) => ({ id: o.id, price: o.price, etaMinutes: o.etaMinutes, message: o.message, status: o.status, createdAt: o.createdAt.toISOString(), worker: personView(o.worker) })),
       offerCount: (job.offers ?? []).filter((o) => o.status === 'pending').length, reviewedByMe: reviewed,
+      photos: (job.photos ?? []).toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((p) => p.id),
       contactPhone: live && role === 'client' ? (job.worker?.phone ?? null) : live && role === 'worker' ? job.client.phone : null,
     };
   }
@@ -42,26 +44,35 @@ export class JobsService {
     const job = await this.jobs.findOne({ where: { id }, relations: RELATIONS });
     if (!job) throw notFound();
     const involved = job.clientId === viewer.id || job.workerId === viewer.id || job.offers.some((o) => o.workerId === viewer.id);
-    if (!involved && job.status !== 'open') throw notFound();
+    if (!involved && (job.status !== 'open' || job.expiresAt <= new Date() || job.client.suspendedAt)) throw notFound();
     return this.view(job, viewer, viewer.worker, await this.reviews.existsBy({ jobId: id, authorId: viewer.id }));
   }
 
   async create(user: User, input: CreateJob): Promise<JobView> {
     if (!user.name) throw new AppError(409, 'NAME_REQUIRED', 'Add your name first so workers know who they are helping.');
     if (!inServiceArea(input)) throw new AppError(409, 'OUT_OF_AREA', 'PointMe is only open in Kigali for now.');
-    if ((await this.jobs.countBy({ clientId: user.id, status: 'open', expiresAt: MoreThan(new Date()) })) >= 5) throw new AppError(409, 'TOO_MANY_OPEN', 'You already have 5 open jobs. Close one first.');
-    const job = await this.jobs.save({ ...input, clientId: user.id, status: 'open' as const, expiresAt: new Date(Date.now() + LIFETIME_HOURS[input.urgency] * 3_600_000) });
-    const near = await this.workers.createQueryBuilder('w').select('w."userId"', 'id').where(boxSql('w')).andWhere(`${distanceSql('w')} <= w."radiusKm"`).andWhere('w."isAvailable" AND :category = ANY(w.skills) AND w."userId" <> :me')
+    const { job, repeated } = await this.db.transaction(async (tx) => {
+      // Locking the person makes the limit and the repeat check hold when several requests arrive together.
+      await tx.findOneOrFail(User, { where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
+      const earlier = input.requestKey ? await tx.findOneBy(Job, { clientId: user.id, requestKey: input.requestKey }) : null;
+      if (earlier) return { job: earlier, repeated: true };
+      if ((await tx.countBy(Job, { clientId: user.id, status: 'open', expiresAt: MoreThan(new Date()) })) >= MAX_OPEN_JOBS) throw new AppError(409, 'TOO_MANY_OPEN', `You already have ${MAX_OPEN_JOBS} open jobs. Close one first.`);
+      return { job: await tx.save(Job, { ...input, clientId: user.id, status: 'open' as const, expiresAt: new Date(Date.now() + JOB_LIFETIME_HOURS[input.urgency] * 3_600_000) }), repeated: false };
+    });
+    if (repeated) return this.get(job.id, user);
+    const near = await this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id').where(boxSql('w')).andWhere(`${distanceSql('w')} <= w."radiusKm"`).andWhere('w."isAvailable" AND :category = ANY(w.skills) AND w."userId" <> :me AND u."suspendedAt" IS NULL')
       .setParameters({ lat: input.lat, lng: input.lng, r: 20, category: input.category, me: user.id }).limit(200).getRawMany<{ id: string }>();
-    void this.push.notify(near.map((n) => n.id), `${getCategory(input.category).label.en} job near ${input.area}`, `${job.title}. ${formatRwf(job.suggestedPrice)}`, { jobId: job.id });
+    await this.alerts.tell(near.map((n) => n.id), 'alertNewJob', { area: job.area, title: job.title }, job.id);
     return this.get(job.id, user);
   }
 
   async nearby(user: User, q: Nearby): Promise<JobView[]> {
-    const qb = this.jobs.createQueryBuilder('j').leftJoinAndSelect('j.client', 'c').leftJoinAndSelect('c.worker', 'cw').leftJoinAndSelect('j.offers', 'o').leftJoinAndSelect('o.worker', 'ow').leftJoinAndSelect('ow.worker', 'oww')
-      .where(`j.status = 'open' AND j."expiresAt" > now() AND j."clientId" <> :me`).andWhere(boxSql('j')).andWhere(`${distanceSql('j')} <= :r`)
+    const qb = this.jobs.createQueryBuilder('j').leftJoinAndSelect('j.client', 'c').leftJoinAndSelect('c.worker', 'cw').leftJoinAndSelect('j.photos', 'p').leftJoinAndSelect('j.offers', 'o').leftJoinAndSelect('o.worker', 'ow').leftJoinAndSelect('ow.worker', 'oww')
+      .where(`j.status = 'open' AND j."expiresAt" > now() AND j."clientId" <> :me AND c."suspendedAt" IS NULL`).andWhere(boxSql('j')).andWhere(`${distanceSql('j')} <= :r`)
       .setParameters({ me: user.id, lat: q.lat, lng: q.lng, r: q.radiusKm }).orderBy('j.createdAt', 'DESC').take(50);
     if (q.category) qb.andWhere('j.category = :category', { category: q.category });
+    // A worker cannot answer other trades, so they are left out unless asked for.
+    else if (user.worker) qb.andWhere('j.category = ANY(:skills)', { skills: user.worker.skills });
     return (await qb.getMany()).map((j) => this.view(j, user, q));
   }
 
@@ -72,24 +83,26 @@ export class JobsService {
 
   async offer(user: User, jobId: string, input: CreateOffer): Promise<JobView> {
     if (!user.worker) throw new AppError(409, 'NOT_A_WORKER', 'Set up your worker profile before sending offers.');
-    await this.billing.assertCanOffer(user);
-    const clientId = await this.db.transaction(async (tx) => {
+    const mayOffer = await this.billing.canOffer(user);
+    const { clientId, title } = await this.db.transaction(async (tx) => {
       const job = await this.lock(tx, jobId);
       if (job.clientId === user.id) throw new AppError(409, 'OWN_JOB', 'You cannot send an offer on your own job.');
       if (job.status !== 'open' || job.expiresAt <= new Date()) throw new AppError(409, 'JOB_CLOSED', 'This job is no longer open.');
       if (!user.worker!.skills.includes(job.category)) throw new AppError(409, 'SKILL_MISMATCH', 'Add this skill to your profile before sending an offer.');
       if (getCategory(job.category).requiresVerifiedWorker && !user.worker!.idVerifiedAt) throw new AppError(403, 'ID_REQUIRED', 'This kind of job needs a verified ID. Visit a PointMe onboarding point to get verified.');
+      // A plan limits new offers only. Changing one that was already sent is always allowed.
+      if (!mayOffer && !(await tx.existsBy(Offer, { jobId, workerId: user.id }))) throw this.billing.planRequired();
       await tx.upsert(Offer, { jobId, workerId: user.id, ...input, status: 'pending' }, ['jobId', 'workerId']);
-      return job.clientId;
+      return { clientId: job.clientId, title: job.title };
     });
     this.live.toUser(clientId, 'offer:new', { jobId });
-    void this.push.notify([clientId], 'New offer', `${user.name}: ${formatRwf(input.price)}`, { jobId });
+    await this.alerts.tell([clientId], 'alertNewOffer', { name: user.name, title }, jobId);
     return this.get(jobId, user);
   }
 
   /** Two taps, two devices or two offers at once: the row lock lets exactly one win. */
   async accept(user: User, jobId: string, offerId: string): Promise<JobView> {
-    const workerId = await this.db.transaction(async (tx) => {
+    const { workerId, title } = await this.db.transaction(async (tx) => {
       const job = await this.lock(tx, jobId);
       if (job.clientId !== user.id) throw notFound();
       if (job.expiresAt <= new Date()) throw new AppError(409, 'JOB_CLOSED', 'This job has expired. Post it again to get new offers.');
@@ -99,28 +112,30 @@ export class JobsService {
       await tx.update(Job, jobId, { status: 'matched', workerId: offer.workerId, agreedPrice: offer.price, matchedAt: new Date() });
       await tx.update(Offer, { jobId, id: Not(offerId), status: 'pending' }, { status: 'declined' });
       await tx.update(Offer, offerId, { status: 'accepted' });
-      return offer.workerId;
+      return { workerId: offer.workerId, title: job.title };
     });
     this.live.toUser(workerId, 'job:update', { jobId });
-    void this.push.notify([workerId], 'You got the job', 'Open the chat to agree on arrival.', { jobId });
+    await this.alerts.tell([workerId], 'alertAccepted', { title }, jobId);
     return this.get(jobId, user);
   }
 
   /** Both sides confirm. The job completes, and the worker's count goes up, exactly once. */
   async done(user: User, jobId: string): Promise<JobView> {
-    await this.db.transaction(async (tx) => {
+    const news = await this.db.transaction(async (tx) => {
       const job = await this.lock(tx, jobId);
       const side = this.side(job, user);
       if (job.status !== 'matched') throw new AppError(409, 'BAD_STATE', 'This job cannot be marked as done right now.');
-      if (side === 'client') job.clientDoneAt ??= new Date(); else job.workerDoneAt ??= new Date();
+      if (side === 'client' ? job.clientDoneAt : job.workerDoneAt) return false;
+      if (side === 'client') job.clientDoneAt = new Date(); else job.workerDoneAt = new Date();
       if (job.clientDoneAt && job.workerDoneAt) {
         this.move(job, 'completed');
         job.completedAt = new Date();
         await tx.increment(WorkerProfile, { userId: job.workerId! }, 'jobsCompleted', 1);
       }
       await tx.update(Job, jobId, { status: job.status, clientDoneAt: job.clientDoneAt, workerDoneAt: job.workerDoneAt, completedAt: job.completedAt });
+      return true;
     });
-    return this.changed(jobId, user);
+    return news ? this.changed(jobId, user) : this.get(jobId, user);
   }
 
   async cancel(user: User, jobId: string): Promise<JobView> {
@@ -143,26 +158,33 @@ export class JobsService {
 
   async listMessages(user: User, jobId: string): Promise<MessageView[]> {
     await this.member(user, jobId);
-    return (await this.messages.find({ where: { jobId }, order: { createdAt: 'ASC' }, take: 500 })).map(messageView);
+    return (await this.messages.find({ where: { jobId }, order: { createdAt: 'DESC' }, take: 500 })).toReversed().map(messageView);
   }
   async sendMessage(user: User, jobId: string, body: string): Promise<MessageView> {
     const job = await this.member(user, jobId);
     if (job.status !== 'matched' && job.status !== 'disputed') throw new AppError(409, 'CHAT_CLOSED', 'This chat is closed.');
     const m = messageView(await this.messages.save({ jobId, senderId: user.id, body }));
     this.live.toJob(jobId, 'message', m);
-    void this.push.notify([job.clientId === user.id ? job.workerId! : job.clientId], user.name, body.slice(0, 100), { jobId });
+    // The text itself stays out of the alert, because alerts pass through the push provider.
+    await this.alerts.tell([job.clientId === user.id ? job.workerId! : job.clientId], 'alertMessage', { name: user.name }, jobId);
     return m;
   }
 
   async report(user: User, b: { jobId: string; reason: string; details: string }): Promise<{ id: string }> {
-    return this.db.transaction(async (tx) => {
+    const { id, other, title } = await this.db.transaction(async (tx) => {
       const job = await this.lock(tx, b.jobId);
       const side = this.side(job, user);
       if (!job.workerId) throw new AppError(409, 'BAD_STATE', 'There is no one to report on this job yet.');
-      const r = await tx.save(Report, { ...b, reporterId: user.id, subjectId: side === 'client' ? job.workerId : job.clientId });
-      if (canTransition(job.status, 'disputed')) await tx.update(Job, job.id, { status: 'disputed' });
-      return { id: r.id };
+      const other = side === 'client' ? job.workerId : job.clientId;
+      const open = await tx.findOneBy(Report, { jobId: job.id, reporterId: user.id, resolvedAt: IsNull() });
+      if (open) return { id: open.id, other: null, title: job.title }; // Sent twice: keep the first.
+      const r = await tx.save(Report, { ...b, reporterId: user.id, subjectId: other });
+      const disputed = canTransition(job.status, 'disputed');
+      if (disputed) await tx.update(Job, job.id, { status: 'disputed' });
+      return { id: r.id, other: disputed ? other : null, title: job.title };
     });
+    if (other) { this.live.toUser(other, 'job:update', { jobId: b.jobId }); await this.alerts.tell([other], 'alertDisputed', { title }, b.jobId); }
+    return { id };
   }
 
   private async lock(tx: EntityManager, id: string): Promise<Job> { const j = await tx.findOne(Job, { where: { id }, lock: { mode: 'pessimistic_write' } }); if (!j) throw notFound(); return j; }
@@ -172,7 +194,8 @@ export class JobsService {
   private async changed(jobId: string, user: User): Promise<JobView> {
     const v = await this.get(jobId, user);
     const other = v.role === 'client' ? v.worker?.id : v.client.id;
-    if (other) { this.live.toUser(other, 'job:update', { jobId }); void this.push.notify([other], v.title, `Job update: ${v.status}`, { jobId }); }
+    const key = v.status === 'completed' ? 'alertCompleted' : v.status === 'cancelled' ? 'alertCancelled' : 'alertConfirmed';
+    if (other) { this.live.toUser(other, 'job:update', { jobId }); await this.alerts.tell([other], key, { name: user.name, title: v.title }, jobId); }
     return v;
   }
 }

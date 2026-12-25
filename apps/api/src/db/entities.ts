@@ -1,4 +1,4 @@
-import type { CategoryId, JobStatus, Locale, PlanId } from '@pointme/shared';
+import type { CategoryId, JobStatus, Locale, MessageKey, PlanId } from '@pointme/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 const TZ = 'timestamptz' as const;
@@ -38,6 +38,8 @@ export class WorkerProfile {
 @Index(['status', 'lat', 'lng'])
 @Index(['clientId', 'createdAt'])
 @Index(['workerId', 'createdAt'])
+@Index('IDX_jobs_status_expires', ['status', 'expiresAt'])
+@Unique('UQ_jobs_client_request', ['clientId', 'requestKey'])
 export class Job {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column('uuid') clientId: string;
@@ -60,7 +62,37 @@ export class Job {
   @Column({ type: TZ, nullable: true }) completedAt: Date | null;
   @Column({ type: TZ }) expiresAt: Date;
   @CreateDateColumn({ type: TZ }) createdAt: Date;
+  /** Set by the client so that a repeated submission finds the first job. */
+  @Column({ type: 'uuid', nullable: true }) requestKey: string | null;
   @OneToMany('Offer', 'job') offers: Offer[];
+  @OneToMany('JobPhoto', 'job') photos: JobPhoto[];
+}
+
+@Entity('job_photos')
+export class JobPhoto {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_job_photos' }) id: string;
+  @Index('IDX_job_photos_job') @Column('uuid') jobId: string;
+  @ManyToOne(() => Job, (j) => j.photos, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'jobId', foreignKeyConstraintName: 'FK_job_photos_job' }) job: Job;
+  /** Where the bytes are: this table or S3-compatible storage. */
+  @Column({ type: 'varchar', length: 4 }) storage: 'db' | 's3';
+  /** Never loaded with the job. Only the photo route selects it. */
+  @Column({ type: 'bytea', nullable: true, select: false }) data: Buffer | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+@Entity('alerts')
+@Index('IDX_alerts_user_created', ['userId', 'createdAt'])
+export class Alert {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_alerts' }) id: string;
+  @Column('uuid') userId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_alerts_user' }) user: User;
+  @Column({ type: 'uuid', nullable: true }) jobId: string | null;
+  @ManyToOne(() => Job, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'jobId', foreignKeyConstraintName: 'FK_alerts_job' }) job: Job | null;
+  /** A text key plus its values, so each reader sees it in their own language. */
+  @Column({ type: 'varchar', length: 30 }) key: MessageKey;
+  @Column({ type: 'jsonb', default: {} }) values: Record<string, string>;
+  @Column({ type: TZ, nullable: true }) readAt: Date | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
 @Entity('offers')
@@ -105,6 +137,7 @@ export class Review {
 }
 
 @Entity('payments')
+@Index('IDX_payments_status_created', ['status', 'createdAt'])
 export class Payment {
   /** Doubles as the MoMo X-Reference-Id, which makes a retry idempotent. */
   @PrimaryColumn('uuid') id: string;
@@ -179,4 +212,4 @@ export class AuditLog {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, RefreshToken, PushToken, AuditLog];
+export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, RefreshToken, PushToken, AuditLog, JobPhoto, Alert];

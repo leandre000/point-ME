@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approximate, canTransition, distanceKm, draftJob, formatRwf, inServiceArea, KIGALI, needsPlan, phoneSchema, trustLevel } from './index.js';
+import { approximate, canTransition, distanceKm, draftJob, errorText, etaText, formatRwf, inServiceArea, JOB_STATUSES, KIGALI, LOCALES, MESSAGE_KEYS, needsPlan, nextLevel, phoneSchema, t, trustLevel } from './index.js';
 
 describe('paywall rule', () => {
   const now = new Date('2027-04-01');
@@ -9,6 +9,7 @@ describe('paywall rule', () => {
 });
 describe('job lifecycle', () => {
   it('allows only defined transitions', () => { expect(canTransition('open', 'matched')).toBe(true); expect(canTransition('open', 'completed')).toBe(false); expect(canTransition('completed', 'open')).toBe(false); });
+  it('never leaves a finished state', () => { for (const end of ['completed', 'cancelled', 'expired'] as const) for (const to of JOB_STATUSES) expect(canTransition(end, to)).toBe(false); });
 });
 describe('phone numbers', () => {
   it.each(['0788123456', '250788123456', '+250 788 123 456'])('normalises %s', (p) => expect(phoneSchema.parse(p)).toBe('+250788123456'));
@@ -18,6 +19,9 @@ describe('drafting', () => {
   it('reads English', () => expect(draftJob('kitchen pipe is leaking today')).toMatchObject({ category: 'plumbing', urgency: 'today' }));
   it('reads Kinyarwanda', () => expect(draftJob('Itara ryo mu cyumba ntiryaka, umuriro wabuze').category).toBe('electrical'));
   it('flags danger', () => { const d = draftJob('socket has smoke and sparks'); expect(d.urgency).toBe('now'); expect(d.safetyNote).not.toBeNull(); });
+  it.each(['the gas is leaking', 'Il y a de la fumée', 'Hari umwotsi mu gikoni', 'Il y a le feu'])('flags danger in "%s"', (s) => expect(draftJob(s).safetyNote).not.toBeNull());
+  it.each(['replace the gasket on my tap', 'ramasser les feuilles du jardin'])('does not raise a false alarm for "%s"', (s) => expect(draftJob(s).safetyNote).toBeNull());
+  it('does not read "garden" as "now" in Kinyarwanda', () => expect(draftJob('Gukata ibyatsi mu busitani, ubusitani bunini')).toMatchObject({ category: 'gardening', urgency: 'flexible' }));
   it('does not match inside words', () => expect(draftJob('I need someone to help me with plants').category).toBe('other'));
 });
 describe('location', () => {
@@ -25,4 +29,17 @@ describe('location', () => {
   it('geofences Kigali', () => { expect(inServiceArea(KIGALI)).toBe(true); expect(inServiceArea({ lat: -2.6, lng: 29.74 })).toBe(false); });
 });
 it('levels need ID verification', () => { expect(trustLevel({ jobsCompleted: 60, ratingAvg: 5, idVerified: false })).toBe('new'); expect(trustLevel({ jobsCompleted: 60, ratingAvg: 4.8, idVerified: true })).toBe('master'); });
+it('names the next level', () => { expect(nextLevel('new')?.level).toBe('trusted'); expect(nextLevel('pro')?.jobs).toBe(50); expect(nextLevel('master')).toBeNull(); });
+describe('text', () => {
+  it('has every sentence in three languages, with the same values in each', () => {
+    const slots = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).toSorted();
+    for (const key of MESSAGE_KEYS) for (const l of LOCALES) { expect(t(l, key).length, `${l} ${key}`).toBeGreaterThan(0); expect(slots(t(l, key)), `${l} ${key}`).toEqual(slots(t('en', key))); }
+  });
+  it('fills values, translates errors and falls back', () => {
+    expect(t('en', 'accept', { price: 'RWF 8,000' })).toBe('Accept RWF 8,000');
+    expect(errorText('fr', 'OTP_INVALID')).toMatch(/incorrect/);
+    expect(errorText('en', 'NEVER_HEARD_OF')).toBe(t('en', 'error.UNKNOWN'));
+    expect(etaText('en', 45)).toBe('45 min'); expect(etaText('en', 180)).toBe('3 h');
+  });
+});
 it('formats francs', () => expect(formatRwf(1234567)).toBe('RWF 1,234,567'));

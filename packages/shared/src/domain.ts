@@ -1,4 +1,5 @@
 import { CATEGORIES, FREE_WORKER_JOBS, type CategoryId } from './catalog.js';
+import { t } from './i18n.js';
 
 export const JOB_STATUSES = ['open', 'matched', 'completed', 'cancelled', 'expired', 'disputed'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -50,13 +51,32 @@ export function trustLevel(p: { jobsCompleted: number; ratingAvg: number; idVeri
   return 'new';
 }
 
+/** What a worker has to reach next. Null once they are at the top. */
+export const LEVELS = [
+  { level: 'trusted', jobs: 3, rating: 4 },
+  { level: 'pro', jobs: 15, rating: 4.5 },
+  { level: 'master', jobs: 50, rating: 4.7 },
+] as const;
+export function nextLevel(current: TrustLevel): (typeof LEVELS)[number] | null {
+  return LEVELS[LEVELS.findIndex((l) => l.level === current) + 1] ?? null;
+}
+
+export const JOB_LIFETIME_HOURS = { now: 2, today: 12, flexible: 72 } as const;
+export const MAX_OPEN_JOBS = 5;
+export const MAX_PHOTOS = 3;
+export const MAX_PHOTO_BYTES = 600_000;
+/** How long exact places and messages are kept (SRS section 6). */
+export const KEEP_PLACE_DAYS = 90;
+export const KEEP_MESSAGE_DAYS = 365;
+
 export interface JobDraft { category: CategoryId; title: string; urgency: 'now' | 'today' | 'flexible'; priceMin: number; priceMax: number; safetyNote: string | null; source: 'rules' | 'ai' }
 
-const DANGER = ['spark', 'shock', 'smoke', 'burning', 'fire', 'gas', 'flood', 'fumée', 'feu', 'gaz', 'umwotsi', 'inkongi'];
+const DANGER = ['spark', 'shock', 'smoke', 'smoking', 'burning', 'fire', 'gas', 'flood', 'fumée', 'feu', 'gaz', 'étincelle', 'inondation', 'umwotsi', 'inkongi', 'gaze', 'ibishashi', 'umwuzure'];
 const NOW = ['now', 'urgent', 'emergency', 'immediately', 'ubu', 'vuba', 'maintenant'];
 const TODAY = ['today', 'tonight', 'uyu munsi', 'aujourd'];
 
-const hasWord = (text: string, word: string) => new RegExp(`(^|[^\\p{L}])${word}`, 'iu').test(text);
+/** Longer words also match their endings (leak, leaking). Words of three letters or fewer must stand alone, so "ubu" is not found in "ubusitani". */
+const hasWord = (text: string, word: string) => new RegExp(`(^|[^\\p{L}])${word}${word.length <= 3 ? 's?(?![\\p{L}])' : ''}`, 'iu').test(text);
 
 /** Deterministic drafter: free, instant and offline. The AI provider refines this when configured. */
 export function draftJob(text: string): JobDraft {
@@ -76,7 +96,7 @@ export function draftJob(text: string): JobDraft {
     urgency,
     priceMin: best.guide.min,
     priceMax: best.guide.max,
-    safetyNote: danger ? 'If there is smoke, sparks, gas or a shock risk, move people away first and call emergency services. Do not wait for a worker.' : null,
+    safetyNote: danger ? t('en', 'safetyWarning') : null,
     source: 'rules',
   };
 }
