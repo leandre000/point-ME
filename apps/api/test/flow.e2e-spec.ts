@@ -1,0 +1,236 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import type { Tokens } from '@pointme/shared';
+import type { AddressInfo } from 'node:net';
+import { io } from 'socket.io-client';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+
+process.env['DATABASE_URL'] = process.env['TEST_DATABASE_URL'] ?? process.env['DATABASE_URL'];
+process.env['JWT_SECRET'] ??= 'test-secret-test-secret-test-secret-1234';
+process.env['OTP_PEPPER'] ??= 'test-pepper-test-pepper';
+process.env['NODE_ENV'] = 'test';
+
+const { AppModule } = await import('../src/app.module.js');
+const { setup } = await import('../src/setup.js');
+const { SmsService, PushService } = await import('../src/integrations/integrations.js');
+
+let app: NestExpressApplication;
+let db: DataSource;
+const codes = new Map<string, string>();
+const KIMIRONKO = { lat: -1.93781, lng: 30.12624 };
+const job = { category: 'plumbing', title: 'Kitchen pipe is leaking', suggestedPrice: 8000, urgency: 'today', area: 'Kimironko', ...KIMIRONKO };
+
+const api = () => request(app.getHttpServer());
+const as = (token: string) => ({
+  get: (p: string) => api().get(`/v1${p}`).set('authorization', `Bearer ${token}`),
+  post: (p: string, b: object = {}) => api().post(`/v1${p}`).set('authorization', `Bearer ${token}`).send(b),
+  put: (p: string, b: object) => api().put(`/v1${p}`).set('authorization', `Bearer ${token}`).send(b),
+  patch: (p: string, b: object) => api().patch(`/v1${p}`).set('authorization', `Bearer ${token}`).send(b),
+  del: (p: string) => api().delete(`/v1${p}`).set('authorization', `Bearer ${token}`),
+});
+let n = 0;
+async function login(name: string) {
+  const phone = `+25078${String(1_000_000 + ++n)}`;
+  await api().post('/v1/auth/otp').send({ phone }).expect(200);
+  const { body } = await api().post('/v1/auth/verify').send({ phone, code: codes.get(phone) }).expect(200);
+  const me = as((body as Tokens).accessToken);
+  const { body: profile } = await me.patch('/me', { name }).expect(200);
+  return { ...me, id: profile.id as string, phone, tokens: body as Tokens };
+}
+async function worker(name: string, verified = true, skills = ['plumbing', 'painting']) {
+  const w = await login(name);
+  await w.put('/me/worker', { headline: 'Pipes and taps', skills, ...KIMIRONKO }).expect(200);
+  if (verified) await db.query('UPDATE worker_profiles SET "idVerifiedAt" = now() WHERE "userId" = $1', [w.id]);
+  return w;
+}
+type Actor = Awaited<ReturnType<typeof login>>;
+async function matched(client: Actor, w: Actor) {
+  const { body: j } = await client.post('/jobs', job).expect(201);
+  const { body: o } = await w.post(`/jobs/${j.id}/offers`, { price: 9000, etaMinutes: 30 }).expect(201);
+  await client.post(`/jobs/${j.id}/offers/${o.offers[0].id}/accept`).expect(200);
+  return j.id as string;
+}
+async function finish(client: Actor, w: Actor) { const id = await matched(client, w); await w.post(`/jobs/${id}/done`).expect(200); await client.post(`/jobs/${id}/done`).expect(200); return id; }
+
+beforeAll(async () => {
+  const mod = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(SmsService).useValue({ send: async (to: string, text: string) => { codes.set(to, text.slice(0, 6)); } })
+    .overrideProvider(PushService).useValue({ notify: async () => undefined }).compile();
+  app = mod.createNestApplication<NestExpressApplication>();
+  setup(app);
+  db = app.get(DataSource);
+  await db.dropDatabase();
+  await db.runMigrations();
+  const { ThrottlerStorage } = await import('@nestjs/throttler');
+  const storage = app.get(ThrottlerStorage) as { increment: unknown };
+  storage.increment = async () => ({ totalHits: 1, timeToExpire: 1, isBlocked: false, timeToBlockExpire: 0 });
+  await app.listen(0);
+});
+afterAll(async () => { await app?.close(); });
+
+describe('schema', () => {
+  it('entities and migrations agree', async () => { const sql = await db.driver.createSchemaBuilder().log(); expect(sql.upQueries.map((q) => q.query)).toEqual([]); });
+});
+
+describe('auth', () => {
+  it('rejects requests without a token', () => api().get('/v1/me').expect(401));
+  it('locks a code after five wrong guesses, even sent in parallel', async () => {
+    const phone = '+250789999999';
+    await api().post('/v1/auth/otp').send({ phone }).expect(200);
+    const good = codes.get(phone)!;
+    const bad = good === '000000' ? '000001' : '000000';
+    await Promise.all(Array.from({ length: 8 }, () => api().post('/v1/auth/verify').send({ phone, code: bad }).expect(401)));
+    await api().post('/v1/auth/verify').send({ phone, code: good }).expect(401);
+  });
+  it('makes a code single use and rate limits resends', async () => {
+    const u = await login('Single Use');
+    await api().post('/v1/auth/verify').send({ phone: u.phone, code: codes.get(u.phone) }).expect(401);
+    const phone = '+250789999998';
+    await api().post('/v1/auth/otp').send({ phone }).expect(200);
+    await api().post('/v1/auth/otp').send({ phone }).expect(429);
+  });
+  it('rotates refresh tokens and revokes the family on reuse', async () => {
+    const { tokens } = await login('Refresh');
+    const { body: next } = await api().post('/v1/auth/refresh').send({ refreshToken: tokens.refreshToken }).expect(200);
+    await api().post('/v1/auth/refresh').send({ refreshToken: tokens.refreshToken }).expect(401);
+    await api().post('/v1/auth/refresh').send({ refreshToken: next.refreshToken }).expect(401);
+  });
+});
+
+describe('job lifecycle', () => {
+  it('goes from post to review', async () => {
+    const [client, w, stranger] = [await login('Client A'), await worker('Worker A'), await worker('Stranger')];
+    const { body: j } = await client.post('/jobs', job).expect(201);
+
+    const { body: feed } = await w.get(`/jobs/nearby?lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}&radiusKm=5`).expect(200);
+    const seen = feed.find((x: { id: string }) => x.id === j.id);
+    expect(seen.exactLocation).toBe(false);
+    expect(seen.lat).not.toBe(KIMIRONKO.lat);
+    expect(seen.contactPhone).toBeNull();
+
+    const { body: offered } = await w.post(`/jobs/${j.id}/offers`, { price: 9000, etaMinutes: 30, message: 'I have the parts' }).expect(201);
+    await stranger.post(`/jobs/${j.id}/offers`, { price: 7000, etaMinutes: 60 }).expect(201);
+    expect((await stranger.get(`/jobs/${j.id}`)).body.offers).toHaveLength(1); // workers never see rival bids
+    expect((await client.get(`/jobs/${j.id}`)).body.offers).toHaveLength(2);
+    await stranger.post(`/jobs/${j.id}/offers/${offered.offers[0].id}/accept`).expect(404);
+
+    const { body: m } = await client.post(`/jobs/${j.id}/offers/${offered.offers[0].id}/accept`).expect(200);
+    expect(m).toMatchObject({ status: 'matched', agreedPrice: 9000, contactPhone: w.phone });
+    const { body: wv } = await w.get(`/jobs/${j.id}`).expect(200);
+    expect(wv).toMatchObject({ exactLocation: true, lat: KIMIRONKO.lat, contactPhone: client.phone });
+    expect((await stranger.get(`/jobs/${j.id}`)).body).toMatchObject({ exactLocation: false, contactPhone: null, agreedPrice: null });
+
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const sock = io(`http://localhost:${port}`, { auth: { token: client.tokens.accessToken }, transports: ['websocket'] });
+    await new Promise((r) => sock.once('ready', () => r(null)));
+    expect(await sock.emitWithAck('job:join', j.id)).toEqual({ ok: true });
+    const incoming = new Promise((r) => sock.once('message', r));
+    await w.post(`/jobs/${j.id}/messages`, { body: 'I am outside' }).expect(201);
+    expect(await incoming).toMatchObject({ body: 'I am outside' });
+    sock.close();
+    await stranger.get(`/jobs/${j.id}/messages`).expect(404);
+
+    await client.post(`/jobs/${j.id}/reviews`, { stars: 5 }).expect(409); // not finished yet
+    await w.post(`/jobs/${j.id}/done`).expect(200);
+    await w.post(`/jobs/${j.id}/done`).expect(200); // same side twice changes nothing
+    expect((await client.get(`/jobs/${j.id}`)).body.status).toBe('matched');
+    expect((await client.post(`/jobs/${j.id}/done`)).body.status).toBe('completed');
+    await client.post(`/jobs/${j.id}/reviews`, { stars: 5, comment: 'Fast and clean' }).expect(201);
+    await client.post(`/jobs/${j.id}/reviews`, { stars: 1 }).expect(409);
+    expect((await client.get(`/people/${w.id}`)).body).toMatchObject({ ratingAvg: 5, ratingCount: 1, jobsCompleted: 1 });
+  });
+
+  it('lets exactly one of two simultaneous accepts win', async () => {
+    const [client, a, b] = [await login('Racer'), await worker('Race A'), await worker('Race B')];
+    const { body: j } = await client.post('/jobs', job).expect(201);
+    await a.post(`/jobs/${j.id}/offers`, { price: 5000, etaMinutes: 30 }).expect(201);
+    await b.post(`/jobs/${j.id}/offers`, { price: 6000, etaMinutes: 30 }).expect(201);
+    const { body: v } = await client.get(`/jobs/${j.id}`);
+    const res = await Promise.all(v.offers.map((o: { id: string }) => client.post(`/jobs/${j.id}/offers/${o.id}/accept`)));
+    expect(res.map((r: { status: number }) => r.status).toSorted()).toEqual([200, 409]);
+  });
+
+  it('counts a job once when both sides finish at the same moment', async () => {
+    const [client, w] = [await login('Both'), await worker('Both W')];
+    const id = await matched(client, w);
+    await Promise.all([client.post(`/jobs/${id}/done`), w.post(`/jobs/${id}/done`)]);
+    expect((await w.get('/me')).body.worker.jobsCompleted).toBe(1);
+  });
+
+  it('enforces the pilot area, verified trades, skills and validation', async () => {
+    const client = await login('Rules');
+    await client.post('/jobs', { ...job, lat: -2.6, lng: 29.74 }).expect(409);
+    await client.post('/jobs', { ...job, suggestedPrice: 1 }).expect(422);
+    const { body: j } = await client.post('/jobs', job).expect(201);
+    expect((await (await worker('No ID', false)).post(`/jobs/${j.id}/offers`, { price: 5000, etaMinutes: 30 })).body.code).toBe('ID_REQUIRED');
+    expect((await (await worker('Painter', true, ['painting'])).post(`/jobs/${j.id}/offers`, { price: 5000, etaMinutes: 30 })).body.code).toBe('SKILL_MISMATCH');
+  });
+});
+
+describe('rate limits', () => {
+  it('trusts the visitor IP only from our own web server', async () => {
+    const { ClientThrottler } = await import('../src/common/http.js');
+    const { config } = await import('../src/config.js');
+    config().WEB_PROXY_SECRET = 'proxy-secret';
+    const track = (headers: object) => (ClientThrottler.prototype as unknown as { getTracker(r: object): Promise<string> }).getTracker({ headers, ip: '10.0.0.1' });
+    expect(await track({ 'x-pm-client-ip': '41.0.0.9', 'x-pm-proxy': 'proxy-secret' })).toBe('41.0.0.9');
+    expect(await track({ 'x-pm-client-ip': '41.0.0.9', 'x-pm-proxy': 'guess' })).toBe('10.0.0.1');
+  });
+});
+
+describe('billing', () => {
+  it('asks for a plan at the third job but never blocks work in progress', async () => {
+    const [client, w] = [await login('Payer Client'), await worker('Payer')];
+    const { body: extra } = await client.post('/jobs', job).expect(201);
+    const { body: o } = await w.post(`/jobs/${extra.id}/offers`, { price: 5000, etaMinutes: 30 }).expect(201);
+    await finish(client, w); await finish(client, w);
+    const { body: third } = await client.post('/jobs', job).expect(201);
+    expect((await w.post(`/jobs/${third.id}/offers`, { price: 5000, etaMinutes: 30 }).expect(402)).body.code).toBe('PLAN_REQUIRED');
+    // An offer sent before the limit can still be accepted and finished.
+    await client.post(`/jobs/${extra.id}/offers/${o.offers[0].id}/accept`).expect(200);
+    await w.post(`/jobs/${extra.id}/done`).expect(200);
+    expect((await client.post(`/jobs/${extra.id}/done`)).body.status).toBe('completed');
+
+    const { body: pay } = await w.post('/billing/checkout', { plan: 'monthly' }).expect(201);
+    expect(pay.amount).toBe(3500);
+    await client.post(`/billing/payments/${pay.id}/confirm`).expect(404);
+    await Promise.all([1, 2, 3].map(() => w.post(`/billing/payments/${pay.id}/confirm`).expect(200)));
+    expect((await db.query('SELECT count(*)::int AS c FROM subscriptions WHERE "userId" = $1', [w.id]))[0].c).toBe(1);
+    await w.post(`/jobs/${third.id}/offers`, { price: 5000, etaMinutes: 30 }).expect(201);
+
+    const { body: early } = await w.post('/billing/checkout', { plan: 'weekly' }).expect(201);
+    const { body: c } = await w.post(`/billing/payments/${early.id}/confirm`).expect(200);
+    expect(Math.round((new Date(c.endsAt).getTime() - Date.now()) / 86_400_000)).toBe(37);
+  });
+  it('never charges clients', async () => { await (await login('Free')).post('/billing/checkout', { plan: 'monthly' }).expect(409); });
+});
+
+describe('safety and privacy', () => {
+  it('turns a report into a dispute and lets only staff act on it', async () => {
+    const [client, w, admin] = [await login('Reporter'), await worker('Reported'), await login('Staff')];
+    const id = await matched(client, w);
+    await client.post('/reports', { jobId: id, reason: 'safety', details: 'Felt unsafe' }).expect(201);
+    await w.post(`/jobs/${id}/cancel`).expect(409); // only staff can close a disputed job
+    await client.get('/admin/reports').expect(403);
+    await db.query('UPDATE users SET "isAdmin" = true WHERE id = $1', [admin.id]);
+    const { body: reports } = await admin.get('/admin/reports').expect(200);
+    const r = reports.find((x: { jobId: string }) => x.jobId === id);
+    expect(r.job.status).toBe('disputed');
+    await admin.post(`/admin/reports/${r.id}/resolve`, { note: 'Suspended after call', suspendUserId: admin.id }).expect(409);
+    await admin.post(`/admin/reports/${r.id}/resolve`, { note: 'Suspended after call', suspendUserId: w.id }).expect(204);
+    await w.get('/me').expect(403);
+    expect((await client.get(`/jobs/${id}`)).body.status).toBe('cancelled');
+  });
+  it('exports and erases personal data', async () => {
+    const u = await login('Leaver');
+    await u.post('/jobs', job).expect(201);
+    expect((await u.get('/me/export').expect(200)).body.jobs).toHaveLength(1);
+    await u.del('/me').expect(204);
+    await u.get('/me').expect(401);
+    const [row] = await db.query('SELECT * FROM users WHERE id = $1', [u.id]);
+    expect(row).toMatchObject({ name: 'Deleted member', email: null });
+    expect(row.phone).not.toBe(u.phone);
+  });
+  it('drafts a job from plain words', async () => { expect((await (await login('Drafter')).post('/ai/draft-job', { text: 'Robine ivuza amazi mu gikoni' }).expect(200)).body).toMatchObject({ category: 'plumbing', source: 'rules' }); });
+});

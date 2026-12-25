@@ -1,0 +1,22 @@
+{
+  "name": "pointme",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PointMe monorepo: one backend, one web app, one mobile app.",
+  "author": "Izere Shema Leandre <iamshemaleandre@gmail.com> (https://github.com/leandre000)",
+  "repository": { "type": "git", "url": "git+https://github.com/leandre000/point-ME.git" },
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@11.29.1",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "db:migrate": "pnpm --filter @pointme/api migration:run",
+    "db:seed": "pnpm --filter @pointme/api seed"
+  },
+  "devDependencies": { "oxlint": "^1.58.0", "turbo": "^2.11.17", "typescript": "~6.0.3" }
+}

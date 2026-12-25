@@ -1,0 +1,6 @@
+name: Feature
+description: A change someone needs
+labels: ["type: feature"]
+body:
+  - { type: textarea, id: story, attributes: { label: Who needs it and why }, validations: { required: true } }
+  - { type: textarea, id: done, attributes: { label: Done when }, validations: { required: true } }

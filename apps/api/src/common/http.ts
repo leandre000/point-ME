@@ -1,0 +1,65 @@
+import { ArgumentsHost, Body, Catch, ExceptionFilter, ExecutionContext, HttpException, Injectable, Logger, PipeTransform, Query } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import { randomUUID } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
+import { z, type ZodType } from 'zod';
+import { config } from '../config.js';
+
+/** One error shape everywhere: { code, message, requestId, details? } */
+export class AppError extends HttpException {
+  constructor(status: number, public readonly code: string, message: string, public readonly details?: unknown) {
+    super({ code, message, details }, status);
+  }
+}
+
+@Injectable()
+export class ZodPipe implements PipeTransform {
+  constructor(private readonly schema: ZodType) {}
+  transform(value: unknown) {
+    const r = this.schema.safeParse(value);
+    if (!r.success) throw new AppError(422, 'VALIDATION', 'Please check the highlighted fields.', z.flattenError(r.error).fieldErrors);
+    return r.data;
+  }
+}
+export const ZBody = (schema: ZodType) => Body(new ZodPipe(schema));
+export const ZQuery = (schema: ZodType) => Query(new ZodPipe(schema));
+
+const log = new Logger('HTTP');
+
+@Catch()
+export class ErrorFilter implements ExceptionFilter {
+  catch(error: unknown, host: ArgumentsHost) {
+    const ctx = host.switchToHttp();
+    const res = ctx.getResponse<Response>();
+    const requestId = res.locals['requestId'] as string | undefined;
+    if (error instanceof AppError) return res.status(error.getStatus()).json({ code: error.code, message: error.message, details: error.details, requestId });
+    if (error instanceof HttpException) {
+      const status = error.getStatus();
+      return res.status(status).json({ code: status === 429 ? 'RATE_LIMITED' : `HTTP_${status}`, message: status === 429 ? 'Too many attempts. Wait a minute and try again.' : error.message, requestId });
+    }
+    log.error(JSON.stringify({ requestId, error: error instanceof Error ? error.stack : String(error) }));
+    return res.status(500).json({ code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.', requestId });
+  }
+}
+
+/** Structured access log. Never logs bodies, phone numbers or tokens. */
+export function requestLog(req: Request, res: Response, next: NextFunction) {
+  const start = Date.now();
+  const requestId = randomUUID();
+  res.locals['requestId'] = requestId;
+  res.setHeader('x-request-id', requestId);
+  res.on('finish', () => log.log(JSON.stringify({ requestId, method: req.method, path: req.path, status: res.statusCode, ms: Date.now() - start })));
+  next();
+}
+
+/** All web traffic arrives from the web server's IP. When it proves itself, we rate limit by the visitor behind it. */
+@Injectable()
+export class ClientThrottler extends ThrottlerGuard {
+  /** Socket messages have no HTTP request to count. They only join rooms, and every write goes through REST. */
+  protected override async shouldSkip(ctx: ExecutionContext): Promise<boolean> { return ctx.getType() !== 'http'; }
+  protected override async getTracker(req: Request): Promise<string> {
+    const secret = config().WEB_PROXY_SECRET;
+    const forwarded = req.headers['x-pm-client-ip'];
+    return secret && req.headers['x-pm-proxy'] === secret && typeof forwarded === 'string' && forwarded ? forwarded : (req.ip ?? 'unknown');
+  }
+}

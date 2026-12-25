@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+# Expo's Metro bundler is most reliable with a flat node_modules.
+nodeLinker: hoisted
+allowBuilds:
+  esbuild: true
+  sharp: true
+  "@swc/core": true
+  "@scarf/scarf": false
+minimumReleaseAgeExclude:
+  - "@aws-sdk/client-s3@3.1197.0"
+  - "@aws-sdk/middleware-sdk-s3@3.972.99"
+  - "@aws-sdk/s3-request-presigner@3.1197.0"

@@ -1,0 +1,84 @@
+import { CATEGORIES, FREE_WORKER_JOBS, type CategoryId } from './catalog.js';
+
+export const JOB_STATUSES = ['open', 'matched', 'completed', 'cancelled', 'expired', 'disputed'] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+
+const TRANSITIONS: Record<JobStatus, readonly JobStatus[]> = {
+  open: ['matched', 'cancelled', 'expired'],
+  matched: ['completed', 'cancelled', 'disputed'],
+  disputed: ['completed', 'cancelled'],
+  completed: [],
+  cancelled: [],
+  expired: [],
+};
+
+export function canTransition(from: JobStatus, to: JobStatus): boolean {
+  return TRANSITIONS[from].includes(to);
+}
+
+/** The single paywall rule. It gates new offers only and never blocks a job already in progress. */
+export function needsPlan(jobsCompletedAsWorker: number, planEndsAt: Date | null, now = new Date()): boolean {
+  if (jobsCompletedAsWorker < FREE_WORKER_JOBS) return false;
+  return !planEndsAt || planEndsAt <= now;
+}
+
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Snap to a grid of roughly 330 m so strangers never see a household's exact position. */
+export function approximate(p: { lat: number; lng: number }): { lat: number; lng: number } {
+  const snap = (n: number) => Math.round(n / 0.003) * 0.003;
+  return { lat: Number(snap(p.lat).toFixed(4)), lng: Number(snap(p.lng).toFixed(4)) };
+}
+
+export const KIGALI = { lat: -1.9441, lng: 30.0619 };
+/** Pilot geofence: bounding box around the City of Kigali. */
+export const SERVICE_AREA = { minLat: -2.08, maxLat: -1.78, minLng: 29.97, maxLng: 30.28 };
+export function inServiceArea(p: { lat: number; lng: number }): boolean {
+  return p.lat >= SERVICE_AREA.minLat && p.lat <= SERVICE_AREA.maxLat && p.lng >= SERVICE_AREA.minLng && p.lng <= SERVICE_AREA.maxLng;
+}
+
+export type TrustLevel = 'new' | 'trusted' | 'pro' | 'master';
+/** Earned progression. It rewards finished work and good reviews, never daily app opens. */
+export function trustLevel(p: { jobsCompleted: number; ratingAvg: number; idVerified: boolean }): TrustLevel {
+  if (p.idVerified && p.jobsCompleted >= 50 && p.ratingAvg >= 4.7) return 'master';
+  if (p.idVerified && p.jobsCompleted >= 15 && p.ratingAvg >= 4.5) return 'pro';
+  if (p.idVerified && p.jobsCompleted >= 3 && p.ratingAvg >= 4) return 'trusted';
+  return 'new';
+}
+
+export interface JobDraft { category: CategoryId; title: string; urgency: 'now' | 'today' | 'flexible'; priceMin: number; priceMax: number; safetyNote: string | null; source: 'rules' | 'ai' }
+
+const DANGER = ['spark', 'shock', 'smoke', 'burning', 'fire', 'gas', 'flood', 'fumée', 'feu', 'gaz', 'umwotsi', 'inkongi'];
+const NOW = ['now', 'urgent', 'emergency', 'immediately', 'ubu', 'vuba', 'maintenant'];
+const TODAY = ['today', 'tonight', 'uyu munsi', 'aujourd'];
+
+const hasWord = (text: string, word: string) => new RegExp(`(^|[^\\p{L}])${word}`, 'iu').test(text);
+
+/** Deterministic drafter: free, instant and offline. The AI provider refines this when configured. */
+export function draftJob(text: string): JobDraft {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  let best = CATEGORIES[CATEGORIES.length - 1]!;
+  let bestScore = 0;
+  for (const c of CATEGORIES) {
+    const score = c.keywords.filter((k) => hasWord(clean, k)).length;
+    if (score > bestScore) { best = c; bestScore = score; }
+  }
+  const danger = DANGER.some((w) => hasWord(clean, w));
+  const urgency = danger || NOW.some((w) => hasWord(clean, w)) ? 'now' : TODAY.some((w) => hasWord(clean, w)) ? 'today' : 'flexible';
+  const title = clean.length <= 60 ? clean : `${clean.slice(0, 57).replace(/\s\S*$/, '')}...`;
+  return {
+    category: best.id,
+    title: title.charAt(0).toUpperCase() + title.slice(1),
+    urgency,
+    priceMin: best.guide.min,
+    priceMax: best.guide.max,
+    safetyNote: danger ? 'If there is smoke, sparks, gas or a shock risk, move people away first and call emergency services. Do not wait for a worker.' : null,
+    source: 'rules',
+  };
+}
+
+export const formatRwf = (n: number) => `RWF ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;

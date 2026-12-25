@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "PointMe",
+    "slug": "pointme",
+    "owner": "leandre000",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "pointme",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "runtimeVersion": { "policy": "appVersion" },
+    "ios": { "bundleIdentifier": "rw.pointme.app", "supportsTablet": false },
+    "android": { "package": "rw.pointme.app", "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#0B3B2E" } },
+    "plugins": [
+      "expo-router", "expo-secure-store", "expo-font", "expo-notifications", "@maplibre/maplibre-react-native",
+      ["expo-location", { "locationWhenInUsePermission": "PointMe uses your location to find people near you. Others only see an approximate area until you both agree." }],
+      ["expo-splash-screen", { "backgroundColor": "#0B3B2E", "image": "./assets/splash.png", "imageWidth": 120 }]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}

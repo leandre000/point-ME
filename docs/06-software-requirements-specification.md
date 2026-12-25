@@ -1,0 +1,188 @@
+# Software requirements specification
+
+Version 1.0. Structure follows ISO/IEC/IEEE 29148.
+
+## 1. Introduction
+
+### 1.1 Purpose
+
+This document states what PointMe must do and how each requirement is checked. It is for the founder, developers, testers and partners.
+
+### 1.2 Scope
+
+PointMe is a marketplace for short jobs in Kigali. Version 1 covers sign-in, job posting, offers, matching, chat, completion, reviews, worker plans, safety reports and staff tools. It does not hold client money, make calls or schedule work weeks ahead.
+
+### 1.3 Terms
+
+| Term | Meaning |
+|---|---|
+| Client | A person who posts a job |
+| Worker | A person with a worker profile who sends offers. One account can be both. |
+| Offer | A worker's price and arrival time for one job |
+| Match | The state after a client accepts one offer |
+| Plan | Paid time during which a worker can send new offers |
+| Pilot area | The part of Kigali where jobs can be posted |
+
+### 1.4 Reading the tables
+
+**Must** is needed for the pilot. **Should** is needed for public launch. Status is **Tested** (automated test exists), **Built** (code exists, checked by hand or type checks only) or **Planned**.
+
+## 2. Overall description
+
+### 2.1 Product view
+
+Two clients, a mobile app and a website, use one backend and one database. See the system design document.
+
+### 2.2 People and permissions
+
+| Person | Can |
+|---|---|
+| Visitor | Read public pages, request a sign-in code |
+| Client | Post, compare offers, accept, chat, confirm, review, report |
+| Worker | All client actions, plus see nearby jobs, send offers and buy a plan |
+| Staff | Confirm ID checks, resolve reports, suspend accounts, see totals |
+
+### 2.3 Conditions
+
+- Low-cost Android phones and unstable mobile data are the normal case.
+- Many users will prefer Kinyarwanda.
+- Personal data is covered by Rwanda's Law 058/2021.
+- Only Rwandan mobile numbers can register.
+
+### 2.4 Assumptions
+
+Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account. The National Cyber Security Authority authorises storage abroad, or the database moves to Rwanda.
+
+## 3. Functional requirements
+
+### 3.1 Accounts
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-01 | A person signs in with a Rwandan mobile number and a 6-digit code | Must | Tested |
+| FR-02 | A code expires after 5 minutes, works once, and locks after 5 wrong tries, including tries sent at the same moment | Must | Tested |
+| FR-03 | A new code can be requested only once a minute for each number | Must | Tested |
+| FR-04 | A session renews itself. Reusing an old renewal token signs out that whole session. | Must | Tested |
+| FR-05 | A person sets a name before posting or offering | Must | Built |
+| FR-06 | A person can export their data | Must | Tested |
+| FR-07 | A person can delete their account when no job is active. Name, phone, messages and places are removed. | Must | Tested |
+| FR-08 | The app works in Kinyarwanda, English and French | Must | Built in part: core labels only |
+
+### 3.2 Jobs
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-10 | Plain words become a draft with trade, title, urgency and price guide | Must | Tested |
+| FR-11 | The client can change every field of the draft | Must | Built |
+| FR-12 | Words such as smoke, sparks or gas show a safety warning first | Must | Tested |
+| FR-13 | Jobs outside the pilot area are refused with a clear message | Must | Tested |
+| FR-14 | A job expires after 2, 12 or 72 hours depending on urgency | Must | Built |
+| FR-15 | A client can have up to 5 open jobs | Should | Built |
+| FR-16 | Available workers in range with the right skill get an alert | Must | Built |
+| FR-17 | Before a match, others see only an approximate place and no phone number | Must | Tested |
+| FR-18 | A client can add photos | Should | Planned |
+
+### 3.3 Offers and matching
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-20 | A worker sends a price, arrival time and optional message. Sending again updates the offer. | Must | Built |
+| FR-21 | A worker sees only their own offer. The client sees all. | Must | Tested |
+| FR-22 | A worker cannot offer on a trade that is not in their profile, or on their own job | Must | Tested in part |
+| FR-23 | Plumbing, electrical and cleaning offers need a checked ID | Must | Tested |
+| FR-24 | Only the client can accept, and two accepts at once produce one match | Must | Tested |
+| FR-25 | A match reveals the exact place and both phone numbers to those two people only | Must | Tested |
+
+### 3.4 Work, chat and reviews
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-30 | Only the two matched people can read or send messages | Must | Tested |
+| FR-31 | Messages arrive live and are also stored | Must | Tested |
+| FR-32 | A job completes only when both sides confirm, and counts once | Must | Tested |
+| FR-33 | Each side can review once, after completion | Must | Tested |
+| FR-34 | Either side can cancel a matched job | Must | Built |
+
+### 3.5 Plans and payment
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-40 | Two completed jobs as a worker are free. After that a plan is needed for new offers. | Must | Tested |
+| FR-41 | A missing or expired plan never blocks an existing match | Must | Tested |
+| FR-42 | Clients are never charged | Must | Tested |
+| FR-43 | A plan starts only after the payment provider confirms | Must | Tested with a stand-in provider. MoMo code is written, not yet run against MTN. |
+| FR-44 | Checking one payment many times adds time once | Must | Tested |
+| FR-45 | Paying early adds to the remaining time | Must | Tested |
+| FR-46 | The mobile app shows plan status without selling or linking to a plan | Must | Built |
+
+### 3.6 Safety and staff
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-50 | Either matched person can report a problem. The job becomes under review. | Must | Tested |
+| FR-51 | The report screen shows the police number, 112, first | Must | Built |
+| FR-52 | Only staff can close a job under review | Must | Tested |
+| FR-53 | Staff can suspend only a person named in the report. Suspension ends sessions at once. | Must | Tested |
+| FR-54 | Staff confirm an ID check without storing the ID number | Must | Built |
+| FR-55 | Every staff action is written to a permanent record | Must | Built |
+
+## 4. Quality requirements
+
+| ID | Requirement | How it is checked | Status |
+|---|---|---|---|
+| NF-01 | 95% of requests finish in under 500 ms with 50 people active | Load check on staging | Planned |
+| NF-02 | The app opens to a usable screen within 3 seconds on a low-cost phone, once the server is awake | Timed on two phones | Planned |
+| NF-03 | Service is available 99.5% of each month after launch | Uptime monitor | Planned |
+| NF-04 | A lost database can be restored in 1 hour, losing at most 24 hours of data | Restore drill each quarter | Scripts tested locally |
+| NF-05 | Text contrast meets WCAG 2.2 AA, and touch targets are at least 44 px | Accessibility scan and review | Built in part |
+| NF-06 | No code, token, phone number or message body in production logs | Log review before launch | Built |
+| NF-07 | Production refuses to start with test payment or test SMS settings | Automated test | Tested |
+| NF-08 | All traffic uses HTTPS | Host settings | Planned |
+| NF-09 | Every change passes lint, types, tests and build before merging | CI | Built |
+| NF-10 | A missed live event never leaves wrong information on screen | Events only trigger a reload | Built |
+
+## 5. Outside connections
+
+| Connection | Purpose | If it fails |
+|---|---|---|
+| SMS provider | Sign-in codes | Clear message, try again. Existing sessions keep working. |
+| MTN MoMo Collections | Plan payments | Payment stays pending and can be checked again |
+| Expo push | Alerts | The app still updates when opened |
+| Resend, then Brevo | Receipts | Payment is not affected |
+| Cloudflare R2 | Photos | Jobs can be posted without photos |
+| OpenFreeMap | Map tiles | Lists and forms still work |
+| AI model | Better drafts | The built-in rules are used |
+
+## 6. Data kept
+
+| Data | Kept for | Reason |
+|---|---|---|
+| Phone and name | Until deletion | Account |
+| Exact job place | Until the client deletes the account. Shorten to 90 days before public launch. | Service |
+| Messages | Same. Shorten to 12 months before public launch. | Safety review |
+| Payments | As long as tax law requires | Accounting |
+| Sign-in codes | 5 minutes, stored only as a hash | Security |
+
+The two shorter limits are not built yet and are a condition for public launch.
+
+## 7. Acceptance for the pilot
+
+1. Every **Must** requirement is Tested, or Built and signed off by hand on two real phones.
+2. One real payment, one real SMS on each network and one restore have worked.
+3. A native speaker has approved the Kinyarwanda text.
+4. The data protection application has been sent and the privacy notice reviewed by a lawyer.
+
+## 8. Where the tests are
+
+| Requirements | Test |
+|---|---|
+| FR-01 to FR-04 | apps/api/test, "auth" |
+| FR-10, FR-12 | packages/shared, "drafting" |
+| FR-13, FR-22, FR-23 | "enforces the pilot area, verified trades, skills and validation" |
+| FR-17, FR-21, FR-25, FR-30 to FR-33 | "goes from post to review" |
+| FR-24 | "lets exactly one of two simultaneous accepts win" |
+| FR-32 | "counts a job once when both sides finish at the same moment" |
+| FR-40 to FR-45 | "billing" |
+| FR-50 to FR-53 | "turns a report into a dispute and lets only staff act on it" |
+| FR-06, FR-07 | "exports and erases personal data" |
+| NF-07 | apps/api/src/config.spec.ts |

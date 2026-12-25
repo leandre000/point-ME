@@ -1,0 +1,64 @@
+import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { InjectRepository } from '@nestjs/typeorm';
+import { checkoutSchema, formatRwf, needsPlan, PLANS, type PlanId } from '@pointme/shared';
+import { randomUUID } from 'node:crypto';
+import { DataSource, MoreThan, Repository } from 'typeorm';
+import { CurrentUser } from '../common/auth.js';
+import { AppError, ZBody } from '../common/http.js';
+import { Payment, Subscription, User } from '../db/entities.js';
+import { EmailService, PaymentGateway } from '../integrations/integrations.js';
+
+@Injectable()
+export class BillingService {
+  constructor(private readonly db: DataSource, private readonly gateway: PaymentGateway, private readonly email: EmailService, @InjectRepository(Subscription) private readonly subs: Repository<Subscription>, @InjectRepository(Payment) private readonly payments: Repository<Payment>) {}
+
+  active(userId: string): Promise<Subscription | null> {
+    return this.subs.findOne({ where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } });
+  }
+
+  /** Called before a NEW offer only. Jobs already matched can always be finished. */
+  async assertCanOffer(user: User): Promise<void> {
+    const sub = await this.active(user.id);
+    if (needsPlan(user.worker?.jobsCompleted ?? 0, sub?.endsAt ?? null)) throw new AppError(402, 'PLAN_REQUIRED', 'You have finished your two free jobs. Choose a plan to keep sending offers.', { plans: PLANS });
+  }
+
+  async checkout(user: User, plan: PlanId): Promise<Payment> {
+    if (!user.worker) throw new AppError(409, 'NOT_A_WORKER', 'Only people who offer services need a plan. Asking for help is always free.');
+    const payment = await this.payments.save({ id: randomUUID(), userId: user.id, plan, amount: PLANS[plan].priceRwf, provider: this.gateway.name, status: 'pending' });
+    try { await this.gateway.request(payment.id, user.phone, payment.amount, `PointMe ${PLANS[plan].name}`); } catch (e) { await this.payments.update(payment.id, { status: 'failed' }); throw e; }
+    return payment;
+  }
+
+  /** Idempotent. The row lock means two polls can never grant two plans for one payment. */
+  async confirm({ id: userId, email }: User, id: string): Promise<{ status: string; endsAt: Date | null }> {
+    const known = await this.payments.findOneBy({ id, userId });
+    if (!known) throw new AppError(404, 'NOT_FOUND', 'Payment not found.');
+    if (known.status !== 'pending') return { status: known.status, endsAt: (await this.active(userId))?.endsAt ?? null };
+    const state = await this.gateway.status(id);
+    const result = await this.db.transaction(async (tx) => {
+      // Lock the person, not just the payment, so two different payments still stack instead of overlapping.
+      await tx.findOneOrFail(User, { where: { id: userId }, lock: { mode: 'pessimistic_write' } });
+      const payment = await tx.findOneByOrFail(Payment, { id });
+      const current = await tx.findOne(Subscription, { where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } });
+      if (payment.status !== 'pending' || state === 'pending') return { status: payment.status, endsAt: current?.endsAt ?? null };
+      await tx.update(Payment, id, { status: state });
+      if (state === 'failed') return { status: 'failed', endsAt: current?.endsAt ?? null };
+      const startsAt = current?.endsAt ?? new Date(); // Paying early adds time, it never wastes it.
+      const endsAt = new Date(startsAt.getTime() + PLANS[payment.plan].days * 86_400_000);
+      await tx.insert(Subscription, { userId, plan: payment.plan, paymentId: id, startsAt, endsAt });
+      return { status: 'paid', endsAt, granted: true };
+    });
+    if ('granted' in result && email) void this.email.send(email, 'Your PointMe receipt', `We received ${formatRwf(known.amount)} for your ${PLANS[known.plan].name} plan. It is active until ${result.endsAt?.toDateString()}. Reference: ${id}`);
+    return { status: result.status, endsAt: result.endsAt };
+  }
+}
+
+@ApiTags('billing') @ApiBearerAuth() @Controller('billing')
+export class BillingController {
+  constructor(private readonly billing: BillingService) {}
+  @Get('plans') plans() { return Object.values(PLANS); }
+  @Post('checkout') @Throttle({ default: { limit: 5, ttl: 60_000 } }) async checkout(@CurrentUser() u: User, @ZBody(checkoutSchema) b: { plan: PlanId }) { const p = await this.billing.checkout(u, b.plan); return { id: p.id, amount: p.amount, status: p.status }; }
+  @Post('payments/:id/confirm') @HttpCode(200) confirm(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.billing.confirm(u, id); }
+}

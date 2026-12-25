@@ -1,0 +1,44 @@
+import type { Tokens } from '@pointme/shared';
+import { cookies } from 'next/headers';
+import { NextResponse, type NextRequest } from 'next/server';
+import { API_URL, clearSession, saveSession } from '@/lib/session';
+
+/** Same-origin gateway: the browser talks to us, we add the token and talk to the API. */
+const json = (status: number, code: string, message: string) => NextResponse.json({ code, message }, { status });
+const visitor = (req: NextRequest) => ({ 'x-pm-client-ip': req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '', 'x-pm-proxy': process.env.WEB_PROXY_SECRET ?? '' });
+const post = (path: string, body: unknown, req: NextRequest) => fetch(`${API_URL}/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...visitor(req) }, body: JSON.stringify(body), cache: 'no-store' });
+
+async function handle(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  const path = `/${(await params).path.map(encodeURIComponent).join('/')}`;
+  const write = req.method !== 'GET';
+  // Cross-site request check, on top of SameSite cookies.
+  if (write && req.headers.get('origin') !== null && new URL(req.headers.get('origin')!).host !== req.headers.get('host')) return json(403, 'BAD_ORIGIN', 'Request blocked.');
+  const jar = await cookies();
+  const body = write ? await req.text() : undefined;
+  try {
+    if (path === '/auth/verify') {
+      const res = await post(path, JSON.parse(body || '{}'), req);
+      const data = await res.json();
+      if (!res.ok) return NextResponse.json(data, { status: res.status });
+      await saveSession(data as Tokens);
+      return NextResponse.json({ ok: true });
+    }
+    if (path === '/auth/logout') {
+      const refreshToken = jar.get('pm_refresh')?.value;
+      if (refreshToken) await post(path, { refreshToken }, req);
+      await clearSession();
+      return NextResponse.json({ ok: true });
+    }
+    if (path === '/auth/refresh') return json(404, 'NOT_FOUND', 'Not found.');
+
+    let access = jar.get('pm_access')?.value;
+    const refreshToken = jar.get('pm_refresh')?.value;
+    if (!access && refreshToken) {
+      const res = await post('/auth/refresh', { refreshToken }, req);
+      if (res.ok) { const t = (await res.json()) as Tokens; await saveSession(t); access = t.accessToken; } else if (res.status === 401) await clearSession();
+    }
+    const res = await fetch(`${API_URL}/v1${path}${req.nextUrl.search}`, { method: req.method, headers: { 'content-type': 'application/json', ...visitor(req), ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body || undefined, cache: 'no-store' });
+    return new NextResponse(res.status === 204 ? null : await res.text(), { status: res.status, headers: { 'content-type': 'application/json' } });
+  } catch { return json(502, 'API_DOWN', 'PointMe is waking up. Try again in a moment.'); }
+}
+export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };

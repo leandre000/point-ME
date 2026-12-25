@@ -1,0 +1,9 @@
+/** Kinyarwanda and French copy is a first draft: have a native speaker review it before release. */
+export const messages = {
+  en: { tagline: 'Good hands, close by.', needHelp: 'I need help', offerHelp: 'I offer help', describe: 'What needs fixing?', post: 'Send to nearby workers', offers: 'Offers', accept: 'Accept offer', done: 'Mark as done', chat: 'Chat', safety: 'Get help', price: 'Your price', send: 'Send', login: 'Continue', phone: 'Phone number', code: '6-digit code', noJobs: 'No jobs nearby right now', planNeeded: 'Choose a plan to send more offers' },
+  rw: { tagline: 'Amaboko meza, hafi yawe.', needHelp: 'Nkeneye ubufasha', offerHelp: 'Ntanga ubufasha', describe: 'Ni iki gikeneye gukorwa?', post: 'Ohereza ku bakozi bari hafi', offers: 'Ibiciro batanze', accept: 'Emera igiciro', done: 'Byarangiye', chat: 'Ikiganiro', safety: 'Saba ubutabazi', price: 'Igiciro cyawe', send: 'Ohereza', login: 'Komeza', phone: 'Numero ya telefone', code: 'Kode y’imibare 6', noJobs: 'Nta kazi kari hafi ubu', planNeeded: 'Hitamo ifatabuguzi kugira ngo wohereze ibindi biciro' },
+  fr: { tagline: 'De bonnes mains, tout près.', needHelp: 'J’ai besoin d’aide', offerHelp: 'Je propose mon aide', describe: 'Que faut-il réparer ?', post: 'Envoyer aux artisans proches', offers: 'Offres', accept: 'Accepter l’offre', done: 'Marquer comme terminé', chat: 'Discussion', safety: 'Obtenir de l’aide', price: 'Votre prix', send: 'Envoyer', login: 'Continuer', phone: 'Numéro de téléphone', code: 'Code à 6 chiffres', noJobs: 'Aucun travail à proximité', planNeeded: 'Choisissez un forfait pour envoyer plus d’offres' },
+} as const;
+export type Locale = keyof typeof messages;
+export type MessageKey = keyof (typeof messages)['en'];
+export const t = (locale: Locale, key: MessageKey): string => messages[locale][key];

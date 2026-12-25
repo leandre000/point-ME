@@ -1,0 +1,1 @@
+{ "ignorePatterns": ["dist", ".next", "node_modules", ".expo"], "categories": { "correctness": "error", "suspicious": "warn" }, "rules": { "no-console": "off", "react/react-in-jsx-scope": "off", "import/no-unassigned-import": "off", "typescript/no-extraneous-class": "off", "typescript/consistent-type-imports": "off" } }

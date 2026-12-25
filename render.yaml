@@ -1,0 +1,49 @@
+# Render Blueprint. Secrets marked sync: false are typed into the dashboard once and never stored in Git.
+services:
+  - type: web
+    name: pointme-api-staging
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: free
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health
+    envVars: &env
+      - { key: NODE_ENV, value: production }
+      - { key: PORT, value: "4000" }
+      - { key: DATABASE_URL, sync: false }
+      - { key: DATABASE_SSL, value: "true" }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: OTP_PEPPER, generateValue: true }
+      - { key: WEB_PROXY_SECRET, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: SMS_PROVIDER, value: africastalking }
+      - { key: AT_USERNAME, sync: false }
+      - { key: AT_API_KEY, sync: false }
+      - { key: PAYMENT_PROVIDER, value: momo }
+      - { key: MOMO_BASE_URL, sync: false }
+      - { key: MOMO_SUBSCRIPTION_KEY, sync: false }
+      - { key: MOMO_API_USER, sync: false }
+      - { key: MOMO_API_KEY, sync: false }
+      - { key: MOMO_TARGET_ENV, sync: false }
+      - { key: RESEND_API_KEY, sync: false }
+      - { key: BREVO_API_KEY, sync: false }
+      - { key: EMAIL_FROM, sync: false }
+      - { key: S3_ENDPOINT, sync: false }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: AI_PROVIDER, value: rules }
+  - type: web
+    name: pointme-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: starter # Free instances sleep after 15 minutes, which breaks chat and job alerts.
+    branch: production
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health
+    envVars: *env
