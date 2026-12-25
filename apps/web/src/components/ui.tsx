@@ -1,7 +1,9 @@
 'use client';
-import type { PersonView } from '@pointme/shared';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { errorText, type JobStatus, type MessageKey, type PersonView } from '@pointme/shared';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { api, RequestError } from '@/lib/api';
+import { useT } from '@/lib/i18n';
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
@@ -12,45 +14,110 @@ export function Logo({ light = false }: { light?: boolean }) {
   );
 }
 
-/** Loads data, exposes reload, and optionally polls while the tab is visible. */
+/** Loads data, exposes reload, and optionally polls while the tab is visible. Old data stays on screen when a reload fails. */
 export function useApi<T>(path: string | null, pollMs = 0) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(async () => {
     if (!path) return;
-    try { setData(await api<T>('GET', path)); setError(null); } catch (e) { setError((e as Error).message); }
+    try { setData(await api<T>('GET', path)); setError(null); } catch (e) { setError(e instanceof RequestError ? e.code : 'UNKNOWN'); }
   }, [path]);
   useEffect(() => {
     void reload();
-    if (!pollMs) return;
-    const id = setInterval(() => { if (!document.hidden) void reload(); }, pollMs);
-    return () => clearInterval(id);
+    const again = () => { if (!document.hidden) void reload(); };
+    window.addEventListener('online', again);
+    const id = pollMs ? setInterval(again, pollMs) : undefined;
+    return () => { clearInterval(id); window.removeEventListener('online', again); };
   }, [reload, pollMs]);
   return { data, setData, error, reload };
 }
 
 export function useAction() {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<RequestError | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
   const run = async (fn: () => Promise<unknown>) => {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError(null);
-    try { await fn(); } catch (e) { setError(e instanceof RequestError ? e : new RequestError('NETWORK', 'Check your connection and try again.', 0)); } finally { lock.current = false; setBusy(false); }
+    try { await fn(); } catch (e) { setError(e instanceof RequestError ? e.code : 'UNKNOWN'); } finally { lock.current = false; setBusy(false); }
   };
-  return { busy, error, run };
+  return { busy, error, setError, run };
 }
 
 export const Notice = ({ children, tone = 'error' }: { children: ReactNode; tone?: 'error' | 'info' }) => <p role={tone === 'error' ? 'alert' : 'status'} className={`rounded-xl px-4 py-3 text-sm font-medium ${tone === 'error' ? 'bg-signal-soft text-signal-ink' : 'bg-sky text-sky-ink'}`}>{children}</p>;
+export function ErrorNote({ code }: { code: string | null }) { const { locale } = useT(); return code ? <Notice>{errorText(locale, code)}</Notice> : null; }
 
-export function Person({ p }: { p: PersonView }) {
+/** What to show while there is no data yet: a placeholder, then an explanation if the server is slow, or an error with a retry. */
+export function Waiting({ error, retry }: { error: string | null; retry: () => Promise<void> }) {
+  const { t } = useT();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setSlow(true), 4000); return () => clearTimeout(id); }, []);
+  if (error) return <div className="grid gap-3"><ErrorNote code={error} /><button className="btn btn-line justify-self-start" onClick={() => void retry()}>{t('retry')}</button></div>;
+  return <div className="grid gap-3" role="status"><span className="sr-only">{t('loading')}</span>{slow && <Notice tone="info">{t('waking')}</Notice>}{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-line" />)}</div>;
+}
+
+const watchOnline = (cb: () => void) => { window.addEventListener('online', cb); window.addEventListener('offline', cb); return () => { window.removeEventListener('online', cb); window.removeEventListener('offline', cb); }; };
+export function OfflineBar() {
+  const { t } = useT();
+  const online = useSyncExternalStore(watchOnline, () => navigator.onLine, () => true);
+  return online ? null : <p role="status" className="bg-ink px-5 py-3 text-center text-sm font-medium text-white">{t('offline')}</p>;
+}
+export function SandboxBar() {
+  const { t } = useT();
+  const [on, setOn] = useState(false);
+  useEffect(() => { void api<{ sandbox: boolean }>('GET', '/site', undefined, { quiet: true }).then((s) => setOn(s.sandbox)).catch(() => undefined); }, []);
+  return on ? <p className="bg-sky px-5 py-2 text-center text-sm font-medium text-sky-ink">{t('sandbox')}</p> : null;
+}
+
+const LEVEL: Record<PersonView['trustLevel'], MessageKey> = { new: 'levelNew', trusted: 'levelTrusted', pro: 'levelPro', master: 'levelMaster' };
+export const levelKey = (l: PersonView['trustLevel']) => LEVEL[l];
+export const STATUS: Record<JobStatus, MessageKey> = { open: 'statusOpen', matched: 'statusMatched', completed: 'statusCompleted', cancelled: 'statusCancelled', expired: 'statusExpired', disputed: 'statusDisputed' };
+
+export function Person({ p, link = false }: { p: PersonView; link?: boolean }) {
+  const { t } = useT();
   return (
     <div className="flex items-center gap-3">
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-pine font-display font-bold text-hivis" aria-hidden="true">{p.name.slice(0, 1)}</span>
+      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-pine font-display text-lg font-bold text-hivis" aria-hidden="true">{p.name.slice(0, 1)}</span>
       <div className="min-w-0">
-        <p className="truncate font-semibold">{p.name}</p>
-        <p className="text-sm text-slate">{p.ratingCount ? `${p.ratingAvg} from ${p.ratingCount} reviews, ${p.jobsCompleted} jobs` : 'New on PointMe'}{p.trustLevel !== 'new' && <span className="ml-2 capitalize">{p.trustLevel}</span>}{p.idVerified && <span className="ml-2 font-semibold text-moss">ID checked</span>}</p>
+        <p className="truncate font-semibold">{link ? <Link href={`/app/people/${p.id}`} className="inline-block py-2 underline decoration-line underline-offset-4 hover:decoration-moss">{p.name}</Link> : p.name}</p>
+        <p className="flex flex-wrap gap-x-3 text-sm text-slate">
+          <span>{p.ratingCount ? t('rating', { avg: p.ratingAvg, n: p.ratingCount }) : t('newHere')}</span>
+          {p.trustLevel !== 'new' && <span>{t(LEVEL[p.trustLevel])}</span>}
+          {p.idVerified && <span className="font-semibold text-moss">{t('idChecked')}</span>}
+        </p>
       </div>
     </div>
   );
 }
+
+export function PriceStepper({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
+  const step = (by: number) => onChange(Math.min(2_000_000, Math.max(1000, Math.round((value + by) / 500) * 500)));
+  const round = 'grid size-14 shrink-0 cursor-pointer place-items-center rounded-full border border-slate/50 bg-white font-display text-2xl font-bold hover:bg-mist';
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-mist p-3">
+      <button type="button" className={round} aria-label={`${label}: -500`} onClick={() => step(-500)}>−</button>
+      <label className="grid min-w-0 text-center"><span className="sr-only">{label}</span><span className="text-sm text-slate" aria-hidden="true">RWF</span>
+        <input className="w-full min-w-0 rounded-xl bg-transparent text-center font-display text-4xl font-bold" inputMode="numeric" pattern="[0-9]*" value={value || ''} onChange={(e) => onChange(Math.min(2_000_000, Number(e.target.value.replace(/\D/g, ''))))} required /></label>
+      <button type="button" className={round} aria-label={`${label}: +500`} onClick={() => step(500)}>+</button>
+    </div>
+  );
+}
+
+export function PhotoStrip({ jobId, photos }: { jobId: string; photos: string[] }) {
+  const { t } = useT();
+  // eslint-disable-next-line @next/next/no-img-element -- private images behind sign-in cannot go through the public image optimiser
+  return photos.length ? <ul className="flex gap-3 overflow-x-auto">{photos.map((id, i) => <li key={id}><a href={`/api/jobs/${jobId}/photos/${id}`} target="_blank" rel="noreferrer"><img src={`/api/jobs/${jobId}/photos/${id}`} alt={`${t('photos')} ${i + 1}`} loading="lazy" width={160} height={120} className="h-30 w-40 rounded-xl bg-mist object-cover" /></a></li>)}</ul> : null;
+}
+
+/** Pim, the pin. Appears only while waiting, on finishing, and on empty screens. */
+export function Pim({ mood = 'calm' }: { mood?: 'calm' | 'happy' }) {
+  return (
+    <svg viewBox="0 0 96 112" className="mx-auto h-28 w-auto" aria-hidden="true">
+      <path d="M48 6a38 38 0 0 1 38 38c0 26-30 50-36 60a2.500 2.500 0 0 1-4 0C40 94 10 70 10 44A38 38 0 0 1 48 6Z" fill="#0B3B2E" /><circle cx="48" cy="44" r="25" fill="#fff" />
+      {mood === 'happy' ? <path d="M34 42q4-6 8 0M54 42q4-6 8 0" stroke="#0E1B17" strokeWidth="3.500" fill="none" strokeLinecap="round" /> : <><circle cx="39" cy="41" r="3.500" fill="#0E1B17" /><circle cx="57" cy="41" r="3.500" fill="#0E1B17" /></>}
+      <path d={mood === 'happy' ? 'M37 50q11 14 22 0Z' : 'M40 53q8 5 16 0'} stroke="#0E1B17" strokeWidth="3" fill={mood === 'happy' ? '#FF6A3D' : 'none'} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M20 26a30 30 0 0 1 56 0Z" fill="#D8F24A" /><rect x="15" y="24" width="66" height="7" rx="3.500" fill="#D8F24A" />
+    </svg>
+  );
+}
+export const Empty = ({ title, children }: { title: string; children: ReactNode }) => <div className="card grid justify-items-center gap-3 py-10 text-center"><Pim /><p className="font-display text-2xl font-bold">{title}</p><div className="max-w-sm text-slate">{children}</div></div>;

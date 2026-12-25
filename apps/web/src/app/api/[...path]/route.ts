@@ -14,10 +14,12 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
   // Cross-site request check, on top of SameSite cookies.
   if (write && req.headers.get('origin') !== null && new URL(req.headers.get('origin')!).host !== req.headers.get('host')) return json(403, 'BAD_ORIGIN', 'Request blocked.');
   const jar = await cookies();
-  const body = write ? await req.text() : undefined;
+  const photo = /^\/jobs\/[^/]+\/photos/.test(path);
+  const body = write ? await req.arrayBuffer() : undefined;
+  const type = req.headers.get('content-type') === 'image/jpeg' ? 'image/jpeg' : 'application/json';
   try {
     if (path === '/auth/verify') {
-      const res = await post(path, JSON.parse(body || '{}'), req);
+      const res = await post(path, JSON.parse(new TextDecoder().decode(body) || '{}'), req);
       const data = await res.json();
       if (!res.ok) return NextResponse.json(data, { status: res.status });
       await saveSession(data as Tokens);
@@ -33,12 +35,13 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
 
     let access = jar.get('pm_access')?.value;
     const refreshToken = jar.get('pm_refresh')?.value;
-    if (!access && refreshToken) {
+    // Images load side by side, and two renewals at once would end the session. The page itself renews it.
+    if (!access && refreshToken && !(photo && !write)) {
       const res = await post('/auth/refresh', { refreshToken }, req);
       if (res.ok) { const t = (await res.json()) as Tokens; await saveSession(t); access = t.accessToken; } else if (res.status === 401) await clearSession();
     }
-    const res = await fetch(`${API_URL}/v1${path}${req.nextUrl.search}`, { method: req.method, headers: { 'content-type': 'application/json', ...visitor(req), ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body || undefined, cache: 'no-store' });
-    return new NextResponse(res.status === 204 ? null : await res.text(), { status: res.status, headers: { 'content-type': 'application/json' } });
+    const res = await fetch(`${API_URL}/v1${path}${req.nextUrl.search}`, { method: req.method, headers: { 'content-type': type, ...visitor(req), ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body?.byteLength ? body : undefined, cache: 'no-store' });
+    return new NextResponse(res.status === 204 ? null : await res.arrayBuffer(), { status: res.status, headers: { 'content-type': res.headers.get('content-type') ?? 'application/json', 'cache-control': photo && !write && res.ok ? 'private, max-age=86400' : 'no-store' } });
   } catch { return json(502, 'API_DOWN', 'PointMe is waking up. Try again in a moment.'); }
 }
 export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };
