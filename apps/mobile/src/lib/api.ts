@@ -2,7 +2,7 @@ import type { ApiError, Tokens } from '@pointme/shared';
 import * as SecureStore from 'expo-secure-store';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:4000';
-export class RequestError extends Error { constructor(public code: string, message: string, public status: number) { super(message); } }
+export class RequestError extends Error { constructor(public code: string, public status: number) { super(code); } }
 
 /** Tokens sit in the Keychain or Android Keystore, never in plain storage. */
 let access: string | null = null;
@@ -13,8 +13,9 @@ export async function saveTokens(t: Tokens) { access = t.accessToken; await Secu
 export async function clearTokens() { access = null; await SecureStore.deleteItemAsync('refresh'); }
 
 async function raw(method: string, path: string, body?: unknown): Promise<Response> {
-  try { return await fetch(`${API_URL}/v1${path}`, { method, headers: { 'content-type': 'application/json', ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(65_000) }); } // Render's free tier can take a minute to wake.
-  catch { throw new RequestError('OFFLINE', 'No connection. Check your internet and try again.', 0); }
+  const photo = body instanceof Blob;
+  try { return await fetch(`${API_URL}/v1${path}`, { method, headers: { 'content-type': photo ? 'image/jpeg' : 'application/json', ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body === undefined ? undefined : photo ? body : JSON.stringify(body), signal: AbortSignal.timeout(65_000) }); } // Render's free tier can take a minute to wake.
+  catch { throw new RequestError('NETWORK', 0); }
 }
 
 let refreshing: Promise<boolean> | null = null;
@@ -25,8 +26,8 @@ export function refresh(): Promise<boolean> {
     if (!refreshToken) return false;
     const res = await raw('POST', '/auth/refresh', { refreshToken });
     if (res.ok) { await saveTokens((await res.json()) as Tokens); return true; }
-    if (res.status === 401) await clearTokens();
-    return false;
+    if (res.status === 401) { await clearTokens(); return false; }
+    throw new RequestError('API_DOWN', res.status); // The session may still be good, so keep it.
   })().finally(() => { refreshing = null; });
   return refreshing;
 }
@@ -35,10 +36,16 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   let res = await raw(method, path, body);
   if (res.status === 401 && !path.startsWith('/auth')) { if (await refresh()) res = await raw(method, path, body); else onSignedOut(); }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
-  if (!res.ok) { const e = data as ApiError | null; throw new RequestError(e?.code ?? 'UNKNOWN', e?.message ?? 'Something went wrong. Try again.', res.status); }
+  if (!res.ok) { throw new RequestError((data as ApiError | null)?.code ?? 'UNKNOWN', res.status); }
   return data as T;
 }
+let pushToken: string | null = null;
+export async function savePushToken(token: string) { await api('POST', '/me/push-tokens', { token }); pushToken = token; }
+export const photoSource = (jobId: string, id: string) => ({ uri: `${API_URL}/v1/jobs/${jobId}/photos/${id}`, headers: { authorization: `Bearer ${access ?? ''}` } });
 export async function signOut() {
+  // Otherwise the next person on this phone would get these alerts.
+  if (pushToken) await api('DELETE', '/me/push-tokens', { token: pushToken }).catch(() => undefined);
+  pushToken = null;
   const refreshToken = await SecureStore.getItemAsync('refresh');
   if (refreshToken) await raw('POST', '/auth/logout', { refreshToken }).catch(() => undefined);
   await clearTokens(); onSignedOut();

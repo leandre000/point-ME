@@ -1,59 +1,83 @@
 import { Camera, Map, Marker } from '@maplibre/maplibre-react-native';
-import { colors, formatRwf, KIGALI, radius, space, type JobView, type PersonView } from '@pointme/shared';
+import { colors, formatRwf, getCategory, KIGALI, radius, space, type JobView, type WorkerNearView } from '@pointme/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Chip, font, JobCard, Notice, T } from '@/components/ui';
-import { useApi, useLive } from '@/lib/hooks';
+import { OfferBox } from '@/components/offer-box';
+import { MAP_STYLE } from '@/components/place';
+import { Button, Card, Chip, Empty, ErrorNote, font, JobCard, Notice, PhotoStrip, T, URGENCY, Waiting } from '@/components/ui';
 import { locate } from '@/lib/device';
+import { useApi, useLive } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
+import { useSandbox } from '@/lib/site';
 
-type Near = PersonView & { lat: number; lng: number };
 export default function Home() {
   const router = useRouter();
-  const { me, t } = useSession();
-  const [working, setWorking] = useState(Boolean(me?.worker));
-  const [here, setHere] = useState(me?.worker ?? KIGALI);
-  const [geoError, setGeoError] = useState<string | null>(null);
-  useEffect(() => { locate().then(setHere, (e: Error) => setGeoError(e.message)); }, []);
-  const q = `lat=${here.lat}&lng=${here.lng}&radiusKm=${me?.worker?.radiusKm ?? 5}`;
+  const { me, t, locale, reload: reloadMe } = useSession();
+  const sandbox = useSandbox();
+  const w = me?.worker;
+  const [working, setWorking] = useState(Boolean(w));
+  const [here, setHere] = useState<{ lat: number; lng: number }>(KIGALI);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  // Asking for the position is optional here. Without it the map shows the middle of Kigali.
+  useEffect(() => { locate().then(setHere).catch(() => undefined); }, []);
+  const from = working && w ? w : here;
+  const q = `lat=${from.lat}&lng=${from.lng}&radiusKm=${working && w ? w.radiusKm : 5}`;
   const mine = useApi<JobView[]>('/jobs/mine');
-  const feed = useApi<JobView[]>(working && me?.worker ? `/jobs/nearby?${q}` : null);
-  const workers = useApi<Near[]>(working ? null : `/workers/nearby?${q}`);
-  const reload = () => { void mine.reload(); void feed.reload(); void workers.reload(); };
+  const feed = useApi<JobView[]>(working && w?.isAvailable ? `/jobs/nearby?${q}` : null);
+  const workers = useApi<WorkerNearView[]>(working ? null : `/workers/nearby?${q}`);
+  const reload = () => { void mine.reload(); void feed.reload(); void workers.reload(); void reloadMe().catch(() => undefined); };
   useLive(reload);
 
   const active = (mine.data ?? []).filter((j) => ['open', 'matched', 'disputed'].includes(j.status) && (working ? j.role === 'worker' : j.role === 'client'));
-  const jobs = working ? [...active, ...(feed.data ?? [])] : active;
-  const pins = working ? (feed.data ?? []).map((j) => ({ id: j.id, lat: j.lat, lng: j.lng, label: formatRwf(j.suggestedPrice).replace('RWF ', '') })) : (workers.data ?? []).map((w) => ({ id: w.id, lat: w.lat, lng: w.lng, label: w.name.split(' ')[0] ?? '' }));
+  const fresh = (feed.data ?? []).filter((j) => !skipped.includes(j.id) && !j.offers.length);
+  const waiting = (feed.data ?? []).filter((j) => j.offers.length);
+  const top = fresh[0];
+  const pins = working ? fresh.map((j) => ({ id: j.id, lat: j.lat, lng: j.lng, label: formatRwf(j.suggestedPrice).replace('RWF ', '') })) : (workers.data ?? []).map((x) => ({ id: x.id, lat: x.lat, lng: x.lng, label: x.name.split(' ')[0] ?? '' }));
+  const open = (id: string) => router.push({ pathname: '/job/[id]', params: { id } });
   return (
     <View style={{ flex: 1 }}>
-      <Map style={{ flex: 1 }} mapStyle="https://tiles.openfreemap.org/styles/positron">
-        <Camera center={[here.lng, here.lat]} zoom={13} />
-        {pins.map((p) => <Marker key={p.id} id={p.id} lngLat={[p.lng, p.lat]} onPress={() => { if (working) router.push({ pathname: '/job/[id]', params: { id: p.id } }); }}><View style={s.pin}><Text style={{ fontFamily: font.bold, color: colors.pineDeep }}>{p.label}</Text></View></Marker>)}
+      <Map style={{ height: '38%' }} mapStyle={MAP_STYLE}>
+        <Camera center={[from.lng, from.lat]} zoom={13} />
+        {pins.map((p) => <Marker key={p.id} id={p.id} lngLat={[p.lng, p.lat]} onPress={() => { if (working) open(p.id); else router.push({ pathname: '/person/[id]', params: { id: p.id } }); }}><View style={s.pin}><Text style={{ fontFamily: font.bold, color: colors.pineDeep }}>{p.label}</Text></View></Marker>)}
       </Map>
       <SafeAreaView style={s.top} edges={['top']}>
-        <View style={{ flexDirection: 'row', gap: space.sm, flex: 1 }}><Chip label={t('needHelp')} on={!working} onPress={() => setWorking(false)} /><Chip label={t('offerHelp')} on={working} onPress={() => (me?.worker ? setWorking(true) : router.push('/worker'))} /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push('/profile')} style={s.me}><Text style={{ fontFamily: font.display, color: colors.hivis, fontSize: 17 }}>{me?.name.slice(0, 1)}</Text></Pressable>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, flex: 1 }}><Chip label={t('needHelp')} on={!working} onPress={() => setWorking(false)} /><Chip label={t('offerHelp')} on={working} onPress={() => (w ? setWorking(true) : router.push('/worker'))} /></View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${t('alerts')}: ${me?.unreadAlerts ?? 0}`} onPress={() => router.push('/alerts')} style={[s.round, { backgroundColor: me?.unreadAlerts ? colors.signalInk : colors.white }]}><Text style={{ fontFamily: font.display, color: me?.unreadAlerts ? colors.white : colors.ink, fontSize: 17 }}>{me?.unreadAlerts ?? 0}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={() => router.push('/profile')} style={s.round}><Text style={{ fontFamily: font.display, color: colors.hivis, fontSize: 17 }}>{me?.name.slice(0, 1)}</Text></Pressable>
       </SafeAreaView>
-      <View style={s.sheet}>
-        <FlatList data={jobs} keyExtractor={(j) => j.id} onRefresh={reload} refreshing={false} contentContainerStyle={{ gap: 12, padding: space.md, paddingBottom: space.xl }}
-          ListHeaderComponent={<View style={{ gap: 12 }}>
-            <T v="h2">{working ? `${feed.data?.length ?? 0} jobs near you` : workers.data?.length ? `${workers.data.length} skilled people near you` : t('describe')}</T>
-            {working && me?.needsPlan ? <Notice tone="info">{t('planNeeded')}</Notice> : null}
-            {geoError ? <Notice>{geoError}</Notice> : null}{mine.error ? <Notice>{mine.error}</Notice> : null}
-            {!working && <Button title={t('describe')} tone="main" onPress={() => router.push({ pathname: '/new', params: { lat: String(here.lat), lng: String(here.lng) } })} />}
-          </View>}
-          ListEmptyComponent={working ? <T v="small">{t('noJobs')}. We will notify you when one appears.</T> : undefined}
-          renderItem={({ item }) => <JobCard job={item} onPress={() => router.push({ pathname: '/job/[id]', params: { id: item.id } })} />} />
-      </View>
+      <ScrollView style={s.sheet} contentContainerStyle={{ gap: space.md, padding: space.md, paddingBottom: space.xl }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
+        {sandbox ? <Notice tone="info">{t('sandbox')}</Notice> : null}
+        {working ? <>
+          {active.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}
+          {/* Status only: plans are not sold or linked from the app. See docs/technical/payments.md */}
+          {me?.needsPlan ? <Notice tone="info">{t('planNeededApp')}</Notice> : null}
+          {w && !w.idVerified ? <Notice tone="info">{t('idNeeded')}</Notice> : null}
+          <T v="h2">{t('jobsNear')}</T>
+          {w && !w.isAvailable ? <><T>{t('unavailable')}</T><Button title={t('editWorker')} tone="line" onPress={() => router.push('/worker')} /></> : null}
+          {w?.isAvailable && !feed.data ? <Waiting error={feed.error} retry={feed.reload} /> : <ErrorNote code={feed.error} />}
+          {top ? <Card key={top.id} style={{ gap: space.md }}>
+            <View style={{ gap: space.xs }}><T v="small">{getCategory(top.category).label[locale]}. {top.area}{top.distanceKm === null ? '' : `, ${t('kmAway', { km: top.distanceKm })}`}</T><T v="title">{top.title}</T><T v="strong">{t(URGENCY[top.urgency])}</T><T v="price" style={{ fontSize: 34, lineHeight: 40 }}>{formatRwf(top.suggestedPrice)}</T>{top.description ? <T>{top.description}</T> : null}</View>
+            <PhotoStrip jobId={top.id} photos={top.photos} />
+            {me?.needsPlan ? <Button title={t('skip')} tone="line" onPress={() => setSkipped([...skipped, top.id])} /> : <OfferBox job={top} onSent={() => void feed.reload()} onSkip={() => setSkipped([...skipped, top.id])} />}
+          </Card> : feed.data ? <Empty title={t('noJobs')}>{t('noJobsHint')}</Empty> : null}
+          {waiting.length ? <><T v="h2">{t('yourOffer')}</T>{waiting.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}</> : null}
+        </> : <>
+          <T v="h2">{t('describe')}</T>
+          <T v="small">{workers.data ? (workers.data.length ? t('peopleNear', { n: workers.data.length }) : t('noPeopleNear')) : t('sayIt')}</T>
+          <Button title={t('getHelpNow')} tone="main" onPress={() => router.push('/new')} />
+          {mine.data ? <ErrorNote code={mine.error} /> : <Waiting error={mine.error} retry={mine.reload} />}
+          {active.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}
+          {mine.data && !active.length ? <Empty title={t('noJobsYet')}>{t('noJobsYetHint')}</Empty> : null}
+        </>}
+      </ScrollView>
     </View>
   );
 }
 const s = StyleSheet.create({
-  top: { position: 'absolute', left: space.md, right: space.md, top: space.sm, flexDirection: 'row', alignItems: 'center' },
-  me: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center' },
-  sheet: { height: '46%', marginTop: -radius.lg, backgroundColor: colors.mist, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, overflow: 'hidden' },
+  top: { position: 'absolute', left: space.md, right: space.md, top: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  round: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center' },
+  sheet: { flex: 1, marginTop: -radius.lg, backgroundColor: colors.mist, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
   pin: { backgroundColor: colors.hivis, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 2, borderColor: colors.white },
 });

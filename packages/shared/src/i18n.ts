@@ -220,6 +220,7 @@ const text = {
   alertVerified: ['Your ID check is recorded. You can now send offers in every trade you listed.', 'Indangamuntu yawe yemejwe. Ushobora gutanga ibiciro mu mirimo yose wanditse.', 'Votre identité est vérifiée. Vous pouvez faire des offres dans tous vos métiers.'],
   // Errors, by server code
   'error.NETWORK': ['No connection. Check your internet and try again.', 'Nta interineti. Reba umurongo wawe wongere ugerageze.', 'Pas de connexion. Vérifiez votre internet et réessayez.'],
+  'error.NO_LOCATION': ['We could not get your location. Tap the map instead.', 'Ntitwashoboye kubona aho uri. Kanda ku ikarita.', 'Position introuvable. Touchez la carte.'],
   'error.UNKNOWN': ['Something went wrong. Please try again.', 'Habaye ikibazo. Ongera ugerageze.', 'Un problème est survenu. Réessayez.'],
   'error.INTERNAL': ['Something went wrong on our side. Please try again.', 'Habaye ikibazo ku ruhande rwacu. Ongera ugerageze.', 'Un problème est survenu de notre côté. Réessayez.'],
   'error.API_DOWN': ['PointMe is waking up. Try again in a moment.', 'PointMe irimo gukanguka. Ongera ugerageze mu kanya.', 'PointMe se réveille. Réessayez dans un instant.'],

@@ -1,20 +1,34 @@
-name: Mobile build
-# Manual, because free EAS builds are limited.
+name: Android app
+# Builds an installable APK without an Expo account. EAS works too once EXPO_TOKEN exists: see docs/RUNBOOK.md.
 on:
   workflow_dispatch:
-    inputs:
-      profile: { type: choice, options: [preview, production], default: preview }
+  push:
+    branches: [main]
+    paths: ["apps/mobile/**", "packages/shared/**", ".github/workflows/mobile.yml", "pnpm-lock.yaml"]
+  pull_request:
+    paths: ["apps/mobile/**", ".github/workflows/mobile.yml"]
 permissions: { contents: read }
+concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.profile }}
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: pnpm }
-      - run: pnpm install --frozen-lockfile && pnpm --filter @pointme/shared build
-      - run: npx eas-cli build --platform android --profile ${{ inputs.profile }} --non-interactive --no-wait
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pointme/shared build
+      - run: pnpm exec expo prebuild --platform android --no-install
         working-directory: apps/mobile
-        env: { EXPO_TOKEN: "${{ secrets.EXPO_TOKEN }}" }
+      # arm64 and arm cover phones, x86_64 covers the emulator test below.
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64
+        working-directory: apps/mobile/android
+      - uses: actions/upload-artifact@v5
+        with: { name: pointme-android, path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk, retention-days: 30 }
