@@ -50,7 +50,7 @@ Use a private window for each role, so that you can be a client and a worker at 
 | Accessibility on the web | axe, WCAG 2.2 AA, on every screen those journeys stop on | No violations |
 | Live API, full core flow | `scripts/smoke.mjs`, 28 checks with four accounts | All passed, after the final deploy |
 | Live web app, full core flow | The same checks sent through the website and its cookies, plus 8 pages, 37 in all | All passed. The public pages were also opened in a browser. |
-| Android app | Release build on an Android 14 emulator against the live API. Client: sign in, describe, send and cancel a job. Worker: sign in, jobs nearby, account, sign out. | All passed |
+| Android app | Release build on an Android 14 emulator against the live API. Client: sign in, send a job, cancel one, accept an offer, chat, finish, review. Worker: sign in, offer, match, finish, account, sign out. Offers and messages arrived live. | All passed |
 | Speed (NF-01) | 50 people at once on the production container, 512 MB and 1 CPU, on GitHub | 95% of requests under 13 ms. The goal is 500 ms. |
 | Restore (NF-04) | Encrypted backup of 5,004 people and 10,002 jobs, restored to an empty database | Same counts, 2 seconds |
 | Logs (NF-06) | Read the live API logs after a full run | Only method, path, status and time. No phone numbers, codes, tokens or messages. |
@@ -58,7 +58,7 @@ Use a private window for each role, so that you can be a client and a worker at 
 
 On the live website, the signed-in screens were not opened by hand in a browser. The browser tests cover them on an identical copy.
 
-The mobile app did not go through accept, chat and review on the emulator. Those screens passed type checks and code review only, and use the same API calls as the web app.
+On the emulator, these mobile parts were not used: adding a photo, reporting a problem, editing a worker profile, exporting data and deleting an account. The server side of all five is tested, and so are the matching web screens for reports and worker profiles.
 
 ## 5. Not finished
 
