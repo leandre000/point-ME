@@ -18,7 +18,7 @@ function Screens() {
   const show = start !== 'loading' && (fonts || fontError);
   const signedIn = Boolean(me?.name);
   const tapped = Notifications.useLastNotificationResponse();
-  const jobId = tapped?.notification.request.content.data['jobId'];
+  const jobId = tapped?.notification.request.content.data?.['jobId'];
   useEffect(() => { if (show) void SplashScreen.hideAsync(); }, [show]);
   useEffect(() => { if (show && signedIn && typeof jobId === 'string') router.push({ pathname: '/job/[id]', params: { id: jobId } }); }, [show, signedIn, jobId, router]);
   if (!show) return null;

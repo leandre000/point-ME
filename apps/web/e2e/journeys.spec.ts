@@ -27,7 +27,7 @@ async function person(browser: Browser, phone: string, name: string, viewport = 
   await expect(page).toHaveURL(/\/app/);
   const ask = page.getByLabel('Your name');
   await expect(ask.or(page.getByRole('navigation'))).toBeVisible();
-  if (await ask.isVisible()) { await ask.fill(name); await page.getByRole('button', { name: 'Get started' }).click(); await expect(page.getByRole('navigation')).toBeVisible(); }
+  if (await ask.isVisible()) { await ask.fill(name); await page.getByRole('button', { name: 'Continue' }).click(); await expect(page.getByRole('navigation')).toBeVisible(); }
   return page;
 }
 async function becomeWorker(page: Page) {
@@ -65,7 +65,7 @@ test('refusals: signed out, unknown number, wrong code, not staff', async ({ pag
   await page.getByLabel('Phone number').fill('0788123456');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.locator('p[role=alert]')).toBeVisible();
-  await page.getByLabel('Phone number').fill('0780000009');
+  await page.getByLabel('Phone number').fill('0780000007');
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('6-digit code').fill('000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
