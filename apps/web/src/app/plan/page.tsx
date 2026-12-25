@@ -2,31 +2,40 @@
 import { formatRwf, PLANS, type MeView, type PlanId } from '@pointme/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Logo, Notice, useAction } from '@/components/ui';
+import { ErrorNote, Logo, Notice, SandboxBar, useAction } from '@/components/ui';
 import { api } from '@/lib/api';
+import { LanguagePicker, useT } from '@/lib/i18n';
 
 /** Plans are sold here, on the web. See docs/technical/payments.md for the app store reasoning. */
 export default function Plan() {
+  const { t, date } = useT();
   const [me, setMe] = useState<MeView | null>(null);
-  const [status, setStatus] = useState('');
+  const [sandbox, setSandbox] = useState(false);
+  const [status, setStatus] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
   const { busy, error, run } = useAction();
-  useEffect(() => { fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then(setMe).catch(() => undefined); }, []);
+  useEffect(() => {
+    api<MeView>('GET', '/me', undefined, { quiet: true }).then(setMe).catch(() => undefined);
+    api<{ sandbox: boolean }>('GET', '/site', undefined, { quiet: true }).then((s) => setSandbox(s.sandbox)).catch(() => undefined);
+  }, []);
   const buy = (plan: PlanId) => run(async () => {
-    setStatus('Approve the payment on your phone.');
+    setStatus(null);
     const p = await api<{ id: string }>('POST', '/billing/checkout', { plan });
+    setStatus({ text: t('approveOnPhone'), tone: 'info' });
     for (let i = 0; i < 30; i++) {
       const c = await api<{ status: string; endsAt: string | null }>('POST', `/billing/payments/${p.id}/confirm`);
-      if (c.status === 'paid') { setStatus(`Your plan is active until ${new Date(c.endsAt!).toLocaleDateString('en-RW')}.`); setMe(await api<MeView>('GET', '/me')); return; }
-      if (c.status === 'failed') { setStatus('The payment did not go through. You were not charged.'); return; }
-      await new Promise((r) => setTimeout(r, 4000));
+      if (c.status === 'paid') { setStatus({ text: t('planActive', { date: date(c.endsAt!) }), tone: 'info' }); setMe(await api<MeView>('GET', '/me')); return; }
+      if (c.status === 'failed') { setStatus({ text: t('payFailed'), tone: 'error' }); return; }
+      await new Promise((r) => { setTimeout(r, 4000); });
     }
-    setStatus('Still waiting for Mobile Money. If you approved it, refresh in a minute.');
+    setStatus({ text: t('payPending'), tone: 'info' });
   });
   return (
-    <main className="mx-auto max-w-4xl px-5 py-10"><Link href="/" aria-label="Home"><Logo /></Link><h1 className="mt-12 max-w-2xl text-5xl">A flat plan. No cut of your work.</h1><p className="mt-4 max-w-xl text-lg text-slate">Your first two finished jobs are free. After that, a plan lets you send unlimited offers. If your plan ends, you can still finish jobs you already have.</p>
-      {me?.plan && <div className="mt-6"><Notice tone="info">Active until {new Date(me.plan.endsAt).toLocaleDateString('en-RW')}. Paying again adds more days.</Notice></div>}
-      <div className="mt-10 grid gap-5 sm:grid-cols-2">{Object.values(PLANS).map((p) => <section key={p.id} className="card grid gap-4"><h2 className="text-2xl">{p.name}</h2><p className="font-display text-5xl font-bold">{formatRwf(p.priceRwf)}</p><p className="text-slate">{p.days} days of unlimited offers. Does not renew by itself.</p>{me?.worker ? <button className="btn btn-main" disabled={busy} onClick={() => void buy(p.id)}>Pay with Mobile Money</button> : <Link href={me ? '/app' : '/login?next=/plan'} className="btn btn-line">{me ? 'Set up your worker profile in the app first' : 'Sign in to choose'}</Link>}</section>)}</div>
-      {status && <div className="mt-6"><Notice tone="info">{status}</Notice></div>}{error && <div className="mt-6"><Notice>{error.message}</Notice></div>}
-    </main>
+    <><SandboxBar />
+      <main className="mx-auto max-w-4xl px-5 py-6"><div className="flex items-center justify-between"><Link href={me ? '/app' : '/'} aria-label={t('home')}><Logo /></Link><LanguagePicker /></div>
+        <h1 className="mt-12 max-w-2xl text-5xl">{t('planTitle')}</h1><p className="mt-4 max-w-xl text-lg text-slate">{t('planIntro')}</p>
+        {me?.plan && <div className="mt-6"><Notice tone="info">{t('planActive', { date: date(me.plan.endsAt) })}. {t('planStack')}</Notice></div>}
+        <div className="mt-10 grid gap-5 sm:grid-cols-2">{Object.values(PLANS).map((p) => <section key={p.id} className="card grid gap-4"><h2 className="text-2xl">{t(p.id)}</h2><p className="font-display text-5xl font-bold">{formatRwf(p.priceRwf)}</p><p className="text-slate">{t('planDays', { n: p.days })}</p>{me?.worker ? <button className={`btn ${p.id === 'monthly' ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => void buy(p.id)}>{t(sandbox ? 'paySandbox' : 'payMomo')}</button> : <Link href={me ? '/app/work/profile' : '/login?next=/plan'} className="btn btn-line">{t(me ? 'setUpWorker' : 'signInToChoose')}</Link>}</section>)}</div>
+        <div className="mt-6 grid gap-3">{status && <Notice tone={status.tone}>{status.text}</Notice>}<ErrorNote code={error} /></div>
+      </main></>
   );
 }

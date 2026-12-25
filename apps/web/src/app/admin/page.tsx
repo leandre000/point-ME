@@ -1,24 +1,45 @@
 'use client';
-import type { JobView } from '@pointme/shared';
+import type { AdminReportView, AdminWorkerView, AuditView } from '@pointme/shared';
+import Link from 'next/link';
 import { useState } from 'react';
-import { Logo, Notice, useAction, useApi } from '@/components/ui';
+import { ErrorNote, Logo, Notice, SandboxBar, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 
-type Pending = { id: string; name: string; phone: string; headline: string; skills: string[] };
-type Report = { id: string; reason: string; details: string; subjectId: string; createdAt: string; job: Pick<JobView, 'title'> };
-export default function Admin() {
-  const stats = useApi<Record<string, number>>('/admin/stats');
-  const pending = useApi<Pending[]>('/admin/workers/pending');
-  const reports = useApi<Report[]>('/admin/reports');
+function ReportCard({ r, onDone }: { r: AdminReportView; onDone: () => Promise<unknown> }) {
   const { busy, error, run } = useAction();
-  const [outcome, setOutcome] = useState<Record<string, string>>({});
-  const [note, setNote] = useState<Record<string, string>>({});
-  if (stats.error) return <main className="mx-auto max-w-xl p-8"><Notice>{stats.error}</Notice></main>;
+  const [note, setNote] = useState('');
+  const [outcome, setOutcome] = useState<'cancelled' | 'completed'>('cancelled');
+  const [suspend, setSuspend] = useState('');
+  const person = [r.subject, r.reporter].find((p) => p.id === suspend);
   return (
-    <main className="mx-auto max-w-5xl px-5 py-8"><Logo /><h1 className="mt-8 text-4xl">Operations</h1>
-      <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">{Object.entries(stats.data ?? {}).map(([k, v]) => <div key={k} className="card"><dt className="text-slate capitalize">{k}</dt><dd className="font-display text-3xl font-bold">{v}</dd></div>)}</dl>{error && <div className="mt-4"><Notice>{error.message}</Notice></div>}
-      <h2 className="mt-10 text-2xl">Reports to resolve</h2>{reports.data?.length === 0 && <p className="mt-2 text-slate">None open.</p>}<ul className="mt-3 grid gap-3">{reports.data?.map((r) => <li key={r.id} className="card grid gap-3"><p><strong className="uppercase">{r.reason}</strong>: {r.job.title}</p><p className="text-slate">{r.details}</p><input className="field" aria-label="Resolution note" placeholder="What did you do?" value={note[r.id] ?? ''} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} /><label className="grid gap-2 font-medium">Close the job as<select className="field" value={outcome[r.id] ?? 'cancelled'} onChange={(e) => setOutcome({ ...outcome, [r.id]: e.target.value })}><option value="cancelled">Cancelled</option><option value="completed">Completed</option></select></label><div className="flex flex-wrap gap-2"><button className="btn btn-line" disabled={busy || !note[r.id]} onClick={() => void run(async () => { await api('POST', `/admin/reports/${r.id}/resolve`, { note: note[r.id], outcome: outcome[r.id] }); await reports.reload(); })}>Resolve</button><button className="btn btn-dark" disabled={busy || !note[r.id]} onClick={() => { if (confirm('Suspend this account?')) void run(async () => { await api('POST', `/admin/reports/${r.id}/resolve`, { note: note[r.id], outcome: outcome[r.id], suspendUserId: r.subjectId }); await reports.reload(); }); }}>Resolve and suspend</button></div></li>)}</ul>
-      <h2 className="mt-10 text-2xl">Workers waiting for an ID check</h2><ul className="mt-3 grid gap-3">{pending.data?.map((w) => <li key={w.id} className="card flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{w.name}, {w.phone}</p><p className="text-sm text-slate">{w.headline}. {w.skills.join(', ')}</p></div><button className="btn btn-main" disabled={busy} onClick={() => { if (confirm(`Did you see ${w.name}'s ID in person?`)) void run(async () => { await api('POST', `/admin/workers/${w.id}/verify`); await pending.reload(); }); }}>ID checked</button></li>)}</ul>
-    </main>
+    <li className="card"><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (person && !confirm(`Suspend ${person.name}? They are signed out at once.`)) return; void run(async () => { await api('POST', `/admin/reports/${r.id}/resolve`, { note, outcome, ...(suspend ? { suspendUserId: suspend } : {}) }); await onDone(); }); }}>
+      <div><p className="text-sm text-slate">{new Date(r.createdAt).toLocaleString('en-GB', { timeZone: 'Africa/Kigali' })}</p><h3 className="text-xl">{r.reason.replace('_', ' ')}: {r.jobTitle}</h3>{r.details && <p className="mt-1 break-words">{r.details}</p>}</div>
+      <dl className="grid gap-3 sm:grid-cols-2">{([['Reported by', r.reporter], ['About', r.subject]] as const).map(([k, p]) => <div key={k}><dt className="text-sm text-slate">{k}</dt><dd className="font-semibold">{p.name} <a className="inline-block py-2 underline" href={`tel:${p.phone}`}>{p.phone}</a></dd></div>)}</dl>
+      <label className="grid gap-2 font-medium">What did you find and do?<textarea className="field" value={note} onChange={(e) => setNote(e.target.value)} minLength={3} maxLength={500} required /></label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="grid gap-2 font-medium">Close the job as<select className="field" value={outcome} onChange={(e) => setOutcome(e.target.value as typeof outcome)}><option value="cancelled">Cancelled</option><option value="completed">Completed</option></select></label>
+        <label className="grid gap-2 font-medium">Suspend<select className="field" value={suspend} onChange={(e) => setSuspend(e.target.value)}><option value="">Nobody</option>{[r.subject, r.reporter].map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      </div>
+      <ErrorNote code={error} /><button className="btn btn-dark justify-self-start" disabled={busy}>{person ? 'Resolve and suspend' : 'Resolve'}</button>
+    </form></li>
+  );
+}
+
+/** Staff only, English only. The server checks the role on every request; this page only hides what would be refused. */
+export default function Admin() {
+  const stats = useApi<Record<'users' | 'workers' | 'open' | 'completed', number>>('/admin/stats', 60_000);
+  const pending = useApi<AdminWorkerView[]>(stats.data ? '/admin/workers/pending' : null);
+  const reports = useApi<AdminReportView[]>(stats.data ? '/admin/reports' : null, 60_000);
+  const audit = useApi<AuditView[]>(stats.data ? '/admin/audit' : null);
+  const { busy, error, run } = useAction();
+  const refresh = () => Promise.all([stats.reload(), pending.reload(), reports.reload(), audit.reload()]);
+  return (
+    <div lang="en"><SandboxBar /><main className="mx-auto grid max-w-5xl gap-10 px-5 py-8"><div><Link href="/app" aria-label="Home"><Logo /></Link><h1 className="mt-8 text-4xl">Operations</h1></div>
+      {!stats.data ? <Waiting error={stats.error} retry={stats.reload} /> : <>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">{([['People', 'users'], ['Workers', 'workers'], ['Open jobs', 'open'], ['Completed jobs', 'completed']] as const).map(([label, k]) => <div key={k} className="card"><dt className="text-slate">{label}</dt><dd className="font-display text-3xl font-bold">{stats.data![k]}</dd></div>)}</dl>
+        <section><h2 className="text-2xl">Reports to resolve</h2>{reports.data ? <ErrorNote code={reports.error} /> : <Waiting error={reports.error} retry={reports.reload} />}{reports.data?.length === 0 && <p className="mt-2 text-slate">None open.</p>}<ul className="mt-3 grid gap-3">{reports.data?.map((r) => <ReportCard key={r.id} r={r} onDone={refresh} />)}</ul></section>
+        <section><h2 className="text-2xl">Workers waiting for an ID check</h2><p className="mt-1 text-slate">See the ID in person. PointMe records that you checked it, never the number.</p><ErrorNote code={error ?? pending.error} />{pending.data?.length === 0 && <p className="mt-2 text-slate">Nobody waiting.</p>}<ul className="mt-3 grid gap-3">{pending.data?.map((w) => <li key={w.id} className="card flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{w.name}, <a className="inline-block py-2 underline" href={`tel:${w.phone}`}>{w.phone}</a></p><p className="text-sm text-slate">{w.headline}. {w.skills.join(', ')}</p></div><button className="btn btn-dark" disabled={busy} onClick={() => { if (confirm(`Did you see ${w.name}'s ID in person?`)) void run(async () => { await api('POST', `/admin/workers/${w.id}/verify`); await refresh(); }); }}>ID checked</button></li>)}</ul></section>
+        <section><h2 className="text-2xl">Staff record</h2><p className="mt-1 text-slate">Permanent. Rows cannot be changed or deleted.</p>{audit.error && <Notice>The record did not load.</Notice>}<ul className="mt-3 divide-y divide-line">{audit.data?.map((a) => <li key={a.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span><strong>{a.action}</strong> {a.actorName}{a.note && `: ${a.note}`}</span><time className="text-slate" dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleString('en-GB', { timeZone: 'Africa/Kigali' })}</time></li>)}</ul></section></>}
+    </main></div>
   );
 }
