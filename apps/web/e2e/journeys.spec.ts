@@ -16,7 +16,8 @@ async function look(page: Page, name: string) {
   await page.screenshot({ path: `screens/${name}.png`, fullPage: true });
 }
 async function person(browser: Browser, phone: string, name: string, viewport = PHONE): Promise<Page> {
-  const page = await (await browser.newContext({ viewport })).newPage();
+  // Each person has their own address, as real visitors do, so the sign-in limit counts them separately.
+  const page = await (await browser.newContext({ viewport, extraHTTPHeaders: { 'x-forwarded-for': `10.0.0.${phone.slice(-1)}` } })).newPage();
   page.on('dialog', (d) => void d.accept());
   await page.goto('/login');
   await page.getByLabel('Phone number').fill(phone);
