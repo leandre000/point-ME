@@ -13,7 +13,7 @@ appId: rw.pointme.app
 - inputText: ${CODE}
 - tapOn: "Enter your code" # Closes the keyboard. Maestro's hideKeyboard presses Back.
 - tapOn: "Sign in"
-- extendedWaitUntil: { visible: "Offer help|I can help|Offer your skills", timeout: 60000 }
+- extendedWaitUntil: { visible: "I offer help", timeout: 60000 }
 - extendedWaitUntil: { visible: "Jobs near you", timeout: 60000 }
 - takeScreenshot: 11-worker-home
 - assertNotVisible: "Choose a plan.*"

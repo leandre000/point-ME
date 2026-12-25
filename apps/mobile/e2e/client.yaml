@@ -29,6 +29,7 @@ appId: rw.pointme.app
 - tapOn: "Neighbourhood"
 - scrollUntilVisible: { element: "Use my location", centerElement: true }
 - tapOn: "Use my location"
+- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
 - scrollUntilVisible: { element: "Send to nearby workers" }
 - takeScreenshot: 04-ready
 - tapOn: "Send to nearby workers"

@@ -38,7 +38,7 @@ export default function Home() {
   const open = (id: string) => router.push({ pathname: '/job/[id]', params: { id } });
   return (
     <View style={{ flex: 1 }}>
-      <Map style={{ height: '38%' }} mapStyle={MAP_STYLE}>
+      <Map style={{ height: '38%' }} mapStyle={MAP_STYLE} logo={false} attributionPosition={{ bottom: radius.lg + 8, right: 8 }}>
         <Camera center={[from.lng, from.lat]} zoom={13} />
         {pins.map((p) => <Marker key={p.id} id={p.id} lngLat={[p.lng, p.lat]} onPress={() => { if (working) open(p.id); else router.push({ pathname: '/person/[id]', params: { id: p.id } }); }}><View style={s.pin}><Text style={{ fontFamily: font.bold, color: colors.pineDeep }}>{p.label}</Text></View></Marker>)}
       </Map>

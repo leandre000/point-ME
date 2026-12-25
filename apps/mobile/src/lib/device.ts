@@ -10,8 +10,18 @@ Notifications.setNotificationHandler({ handleNotification: async () => ({ should
 export async function locate(): Promise<{ lat: number; lng: number }> {
   const { granted } = await Location.requestForegroundPermissionsAsync();
   if (!granted) throw new RequestError('NO_LOCATION', 0);
-  const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-  return { lat: coords.latitude, lng: coords.longitude };
+  // Phone masts and Wi-Fi are quick and work indoors. GPS is slower but needs no signal. A recent position is better than none.
+  const found = await position(Location.Accuracy.Balanced, 10_000) ?? await position(Location.Accuracy.High, 20_000)
+    ?? await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 }).catch(() => null);
+  if (!found) throw new RequestError('NO_LOCATION', 0);
+  return { lat: found.coords.latitude, lng: found.coords.longitude };
+}
+/** Null when the phone has no answer in time. Android itself can wait for ever. */
+function position(accuracy: Location.Accuracy, ms: number): Promise<Location.LocationObject | null> {
+  return Promise.race([
+    Location.getCurrentPositionAsync({ accuracy }).catch(() => null),
+    new Promise<null>((done) => { setTimeout(() => done(null), ms); }),
+  ]);
 }
 /** Asked only after the person posts a job or becomes a worker, when the reason is obvious. */
 export async function enablePush(): Promise<void> {

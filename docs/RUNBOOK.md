@@ -63,6 +63,6 @@ Every error response has a `requestId`. Search for it in the Render logs. Logs h
 
 ## Android app
 
-Run the "Android app" workflow and download `pointme-android`. It is signed with a debug key, so it is for testing only.
+Every change to the app on `main` builds it, runs it on an emulator, and replaces the file at https://github.com/leandre000/point-ME/releases/tag/android-test. It is signed with a debug key, so it is for testing only.
 
 For store builds, use EAS: run `npx eas-cli init` in `apps/mobile`, then `npx eas-cli build --platform android --profile production`.

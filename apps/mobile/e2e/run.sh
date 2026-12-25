@@ -1,7 +1,9 @@
 #!/bin/bash
 # Installs the release app on a running emulator and walks through both roles. Needs CODE and app-release.apk.
 adb install app-release.apk
-adb emu geo fix 30.1301 -1.9366
+# A real phone reports its position again and again. The emulator only does so when told.
+(while sleep 2; do adb emu geo fix 30.1301 -1.9366; done) > /dev/null 2>&1 &
+trap 'kill $!' EXIT
 mkdir -p shots; bad=0
 for flow in client worker; do
   maestro test -e CODE="$CODE" --debug-output "$RUNNER_TEMP/$flow" "apps/mobile/e2e/$flow.yaml" && continue

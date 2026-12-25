@@ -158,12 +158,12 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | Data | Kept for | Reason |
 |---|---|---|
 | Phone and name | Until deletion | Account |
-| Exact job place | Until the client deletes the account. Shorten to 90 days before public launch. | Service |
-| Messages | Same. Shorten to 12 months before public launch. | Safety review |
+| Exact job place | 90 days after the job is posted, once it is closed, or until the client deletes the account | Service |
+| Messages | 12 months, or until the account is deleted. Kept longer while a job is active or under review. | Safety review |
 | Payments | As long as tax law requires | Accounting |
 | Sign-in codes | 5 minutes, stored only as a hash | Security |
 
-The two shorter limits are not built yet and are a condition for public launch.
+Both limits are applied by the housekeeping task (`apps/api/src/maintenance`) and tested.
 
 ## 7. Acceptance for the pilot
 
