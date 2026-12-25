@@ -1,0 +1,94 @@
+# Traceability
+
+Every requirement in the [SRS](06-software-requirements-specification.md), where it lives and what checks it.
+
+- **API** means `apps/api/test/flow.e2e-spec.ts`, run on a real PostgreSQL database.
+- **Browser** means `apps/web/e2e/journeys.spec.ts`, run in Chromium.
+- **Live** means `scripts/smoke.mjs`, run against the deployed API.
+- **Unit** means a `*.spec.ts` or `*.test.ts` file beside the code.
+
+## Accounts
+
+| ID | Priority | Status | Code | Check |
+|---|---|---|---|---|
+| FR-01 | Must | Done with sandbox SMS. Real SMS is B1. | `api/src/auth` | API, Browser, Live |
+| FR-02 | Must | Done | `api/src/auth` | API: five wrong guesses in parallel, single use |
+| FR-03 | Must | Done | `api/src/auth` | API: resend limit |
+| FR-04 | Must | Done | `api/src/auth` | API, Live |
+| FR-05 | Must | Done | `api/src/jobs`, web and mobile sign-in | Browser |
+| FR-06 | Must | Done | `api/src/users` | API |
+| FR-07 | Must | Done | `api/src/users` | API: erasure, blocked during a job |
+| FR-08 | Must | Built in all three languages. Needs a native review (B6). | `shared/src/i18n.ts` | Unit: no missing text. Browser: language switch |
+
+## Jobs
+
+| ID | Priority | Status | Code | Check |
+|---|---|---|---|---|
+| FR-10 | Must | Done | `api/src/ai`, `shared` | API, Unit, Browser, Live |
+| FR-11 | Must | Done | `web/src/app/app/new`, `mobile/src/app/new.tsx` | Browser |
+| FR-12 | Must | Done | `api/src/ai`, both "new job" screens | API |
+| FR-13 | Must | Done | `shared` schemas | API |
+| FR-14 | Must | Done | `api/src/maintenance` | API: housekeeping |
+| FR-15 | Should | Done | `api/src/jobs` | API: limit held under load |
+| FR-16 | Must | Alerts are stored and shown. Push needs B4. | `api/src/jobs`, `api/src/alerts` | API |
+| FR-17 | Must | Done | `api/src/jobs` | API, Live |
+| FR-18 | Should | Done | `api/src/jobs/photos.ts` | API, Live |
+
+## Offers and matching
+
+| ID | Priority | Status | Code | Check |
+|---|---|---|---|---|
+| FR-20 | Must | Done | `api/src/jobs`, offer forms | API, Browser, Live |
+| FR-21 | Must | Done | `api/src/jobs` | API, Live |
+| FR-22 | Must | Done | `api/src/jobs` | API: skills and own job |
+| FR-23 | Must | Done | `api/src/jobs` | API: verified trades |
+| FR-24 | Must | Done | `api/src/jobs` | API, Live: two accepts at once |
+| FR-25 | Must | Done | `api/src/jobs` | API, Live |
+
+## Work, chat and reviews
+
+| ID | Priority | Status | Code | Check |
+|---|---|---|---|---|
+| FR-30 | Must | Done | `api/src/jobs` | API, Live |
+| FR-31 | Must | Done | `api/src/realtime`, `api/src/jobs` | API, Browser |
+| FR-32 | Must | Done | `api/src/jobs` | API: both finish at the same moment. Live |
+| FR-33 | Must | Done | `api/src/jobs` | API, Live |
+| FR-34 | Must | Done | `api/src/jobs` | API: cancel after matching |
+
+## Plans
+
+| ID | Priority | Status | Code | Check |
+|---|---|---|---|---|
+| FR-40 | Must | Done | `shared` `needsPlan`, `api/src/billing` | API, Unit, Browser |
+| FR-41 | Must | Done | `api/src/jobs` | API |
+| FR-42 | Must | Done | `api/src/billing` | API |
+| FR-43 | Must | Done with the sandbox. MoMo code has never run against MTN (B2). | `api/src/billing`, `integrations` | API, Browser: declined payment |
+| FR-44 | Must | Done | `api/src/billing` | API |
+| FR-45 | Must | Done | `api/src/billing` | API |
+| FR-46 | Must | Done | `mobile/src/app/index.tsx`, `profile.tsx` | Code review |
+
+## Safety and staff
+
+| ID | Priority | Status | Code | Check |
+|---|---|---|---|---|
+| FR-50 | Must | Done | `api/src/jobs` | API, Browser, Live |
+| FR-51 | Must | Done | Safety panel in web and mobile | Browser screenshot |
+| FR-52 | Must | Done | `api/src/admin` | API, Live |
+| FR-53 | Must | Done | `api/src/admin` | API |
+| FR-54 | Must | Done | `api/src/admin` | Browser, Live |
+| FR-55 | Must | Done | `audit_logs` trigger | API: refused even with direct database access |
+
+## Quality
+
+| ID | Status | Check |
+|---|---|---|
+| NF-01 | See [HANDOVER](HANDOVER.md) | `scripts/load.mjs` |
+| NF-02 | Not checked on phones (B7). The free API also sleeps (B5). | None |
+| NF-03 | Blocked: needs paid hosting and an uptime monitor (B5) | None |
+| NF-04 | See [HANDOVER](HANDOVER.md) | Restore drill in `.github/workflows/drill.yml` |
+| NF-05 | Checked on the web. Mobile was reviewed in code only. | Browser: axe WCAG 2.2 AA on every screen |
+| NF-06 | Done | Log review on the live API |
+| NF-07 | Done | Unit: `config.spec.ts` |
+| NF-08 | Done | Vercel and Render force HTTPS, and HSTS is sent |
+| NF-09 | CI runs on every pull request | `.github/workflows/ci.yml` |
+| NF-10 | Done | Events only cause a reload |

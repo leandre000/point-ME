@@ -12,4 +12,4 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 | B6 | Native Kinyarwanda speaker (FR-08) | Every string exists as a first draft | Review `packages/shared/src/i18n.ts`. |
 | B7 | Two low-cost Android phones (NF-02) | See HANDOVER for what was run | Install the APK and time the first usable screen. |
 | B8 | Data protection registration and lawyer review | Pages are marked as drafts | See your legal starter pack. |
-| B9 | Error tracking account | Structured logs with request IDs | Create a free Sentry project and set `SENTRY_DSN`. |
+| B9 | Error tracking account | Structured logs with request IDs | Create a free Sentry project, then ask for the SDK to be added. No error tracking code is included yet. |

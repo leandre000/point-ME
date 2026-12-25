@@ -17,7 +17,7 @@ Read AGENTS.md and docs/06-software-requirements-specification.md. Run pnpm inst
 ## 1. Any backlog task
 
 ```
-Task: [paste the title and "done when" from docs/project/backlog.csv]
+Task: [paste the title and "done when" from docs/TASKS.md]
 
 1. Find the requirement IDs this touches and the code that already does something similar.
 2. Give me a short plan: files, database changes, risks, and what you will not do.
