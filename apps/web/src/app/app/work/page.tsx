@@ -47,7 +47,7 @@ export default function Work() {
       <ul className="grid gap-4">{jobs?.map((j) => { const mine = j.offers[0]; return (
         <li key={j.id} className="card grid gap-4">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-slate">{getCategory(j.category).label[locale]}. {j.area}{j.distanceKm !== null && `, ${t('kmAway', { km: j.distanceKm })}`}</p><h2 className="mt-1 text-2xl"><Link href={`/app/jobs/${j.id}`} className="hover:underline">{j.title}</Link></h2><p className="mt-1 text-sm font-semibold">{t(j.urgency === 'now' ? 'neededNow' : j.urgency === 'today' ? 'neededToday' : 'flexible')}</p></div><p className="font-display text-3xl font-bold">{formatRwf(j.suggestedPrice)}</p></div>
-          {j.description && <p className="text-slate">{j.description}</p>}<PhotoStrip jobId={j.id} photos={j.photos} />
+          {j.description && j.description !== j.title && <p className="text-slate">{j.description}</p>}<PhotoStrip jobId={j.id} photos={j.photos} />
           {mine && <Notice tone="info">{t('offerSent')} {formatRwf(mine.price)}</Notice>}
           {open === j.id ? <OfferForm job={j} onClose={() => setOpen('')} onSent={() => { setOpen(''); void feed.reload(); }} />
             : <div className="flex flex-wrap gap-3">{!(me.needsPlan && !mine) && <button className={`btn grow ${mine ? 'btn-line' : 'btn-dark'}`} onClick={() => setOpen(j.id)}>{mine ? t('updateOffer') : t('sendOffer')}</button>}{!mine && <button className="btn btn-line" onClick={() => setSkipped([...skipped, j.id])}>{t('skip')}</button>}</div>}

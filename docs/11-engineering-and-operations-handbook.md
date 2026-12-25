@@ -12,6 +12,8 @@ GitHub, testing, releases, security, backups and maintenance
 
 Turn on two-step sign-in for GitHub, Google, Vercel, Render, Neon, Cloudflare, Expo and MTN before anything else. Keep recovery codes offline. Give one trusted person sealed instructions in case you cannot work.
 
+> **How it runs today.** There is one live environment, a test site that deploys from main. The staging and production split described here is the plan for launch. See D3 in [DECISIONS](DECISIONS.md) and the exact steps in the [RUNBOOK](RUNBOOK.md).
+
 ## Branches
 
 ![Flow from branch to pull request, staging and production](images/cicd.png)
@@ -68,7 +70,7 @@ Every bug gets a test that fails first. Every new rule tests the refusal as well
 7. **Backups.** Add the secrets named in backup.yml and set the variable BACKUPS_ENABLED to true.
 8. **First staff account.** Sign in once, then run in the Neon editor: UPDATE users SET "isAdmin" = true WHERE phone = '+2507...';
 
-Staging still needs real SMS and MoMo sandbox keys, because the server refuses test settings outside local use.
+The test site uses `APP_ENV=staging`, which allows stand-in SMS for listed numbers and stand-in payments. `APP_ENV=production` refuses both.
 
 ## Releasing
 
@@ -125,7 +127,7 @@ If personal data is exposed, call your lawyer the same day. Law 058/2021 sets sh
 
 ## Watching the service
 
-Add Sentry for errors and an uptime monitor on /health. Alert on: errors above 1%, no sign-ins for two daytime hours, code requests above three times sign-ins, any service at 70% of its free limit.
+No error tracking account is connected yet (B9). Until then, read the Render logs. Add an uptime monitor on /health. Alert on: errors above 1%, no sign-ins for two daytime hours, code requests above three times sign-ins, any service at 70% of its free limit.
 
 > Uptime checks on a free Render service keep it awake and use its 750 hours. One service fits. Two do not.
 

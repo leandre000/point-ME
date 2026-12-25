@@ -1,0 +1,68 @@
+# Runbook
+
+## Where things are
+
+| Part | Host | Name |
+|---|---|---|
+| API | Render, Frankfurt, free plan | `pointme-api-staging` |
+| Web | Vercel, free plan | `pointme-web`, at https://pointme-web-pi.vercel.app |
+| Database | Neon, Frankfurt, free plan | `pointme-staging` |
+| Android build | GitHub Actions | "Android app" |
+
+## Deploy
+
+1. Open a pull request. CI must pass.
+2. Merge to `main`. Render and Vercel deploy by themselves.
+3. The API runs migrations before it starts. If a migration fails, the new version does not start and the old one keeps serving.
+4. Check `/health/ready` on the API, then sign in on the web app.
+
+## Roll back
+
+1. Render: open the service, choose the last good deploy, and select "Rollback".
+2. Vercel: open the project, choose the last good deployment, and select "Instant Rollback".
+3. Leave the database as it is. Migrations only add things, so the older version keeps working.
+4. Revert the change on `main`, or the next merge deploys it again.
+
+## Back up
+
+Neon keeps a short history for point-in-time restore. The free plan covers 6 hours, which is less than NF-04 asks for.
+
+For a daily backup, set the secrets named in `.github/workflows/backup.yml` and the variable `BACKUPS_ENABLED=true`. By hand, with `pg_dump` and `gpg` installed:
+
+```sh
+DATABASE_URL=... BACKUP_PASSPHRASE=... sh scripts/backup.sh backup.dump.gpg
+```
+
+## Restore
+
+1. Create a new empty database. Never restore over the live one.
+2. Run `sh scripts/restore.sh backup.dump.gpg` with `TARGET_DATABASE_URL` set to the new database.
+3. Check the number of users and jobs.
+4. Point `DATABASE_URL` in Render at the new database.
+
+## Make someone staff
+
+They sign in once. Then run this in the Neon SQL editor:
+
+```sql
+UPDATE users SET "isAdmin" = true WHERE phone = '+2507XXXXXXXX';
+```
+
+## Common failures
+
+| What you see | Cause | Fix |
+|---|---|---|
+| First request takes about a minute | The free API was asleep | Wait. A paid plan removes this. |
+| API will not start, log says "Invalid environment" | A setting is missing or not allowed in this environment | Fix the setting named in the log |
+| "Only the listed test numbers can sign in" | The test site has no SMS provider | Use a number from `SANDBOX_PHONES` |
+| Everyone is signed out | `JWT_SECRET` or `OTP_PEPPER` changed | Expected. People sign in again. |
+| A payment stays pending | The provider has not answered | The server checks again every ten minutes for a day |
+| "Too many attempts" for all web visitors | `WEB_PROXY_SECRET` differs between Vercel and Render | Set the same value in both |
+
+Every error response has a `requestId`. Search for it in the Render logs. Logs hold no phone numbers, codes, tokens or messages.
+
+## Android app
+
+Every change to the app on `main` builds it, runs it on an emulator, and replaces the file at https://github.com/leandre000/point-ME/releases/tag/android-test. It is signed with a debug key, so it is for testing only.
+
+For store builds, use EAS: run `npx eas-cli init` in `apps/mobile`, then `npx eas-cli build --platform android --profile production`.

@@ -1,49 +1,92 @@
-import { colors, formatRwf, radius, space, type JobView, type MessageView } from '@pointme/shared';
-import { useLocalSearchParams } from 'expo-router';
+import { colors, formatRwf, MAX_PHOTOS, radius, REPORT_REASONS, space, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
-import { Button, Card, Chip, Field, Notice, Person, T } from '@/components/ui';
+import { Alert, KeyboardAvoidingView, Linking, Platform, RefreshControl, ScrollView, View } from 'react-native';
+import { OfferBox } from '@/components/offer-box';
+import { Button, Card, Chip, ErrorNote, Field, Notice, Person, PhotoStrip, Pim, STATUS, T, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAction, useApi, useLive } from '@/lib/hooks';
+import { pickPhoto } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 
-const ask = (title: string, action: string, go: () => void) => Alert.alert(title, undefined, [{ text: 'Go back', style: 'cancel' }, { text: action, onPress: go }]);
+const REASON: Record<ReportReason, MessageKey> = { safety: 'reasonSafety', identity: 'reasonIdentity', no_show: 'reasonNoShow', price: 'reasonPrice', other: 'reasonOther' };
+
+function Safety({ jobId, onSent }: { jobId: string; onSent: () => Promise<void> }) {
+  const { t } = useSession();
+  const { busy, error, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<ReportReason>('safety');
+  const [details, setDetails] = useState('');
+  if (!open) return <Button title={t('safety')} tone="danger" onPress={() => setOpen(true)} />;
+  return (
+    <Card style={{ gap: space.md }}><T v="title">{t('youFirst')}</T><T>{t('inDanger')}</T><Button title={t('call112')} tone="danger" onPress={() => void Linking.openURL('tel:112')} />
+      <T v="strong">{t('whatHappened')}</T><View style={{ gap: space.sm, alignItems: 'flex-start' }}>{REPORT_REASONS.map((r) => <Chip key={r} label={t(REASON[r])} on={reason === r} onPress={() => setReason(r)} />)}</View>
+      <Field label={`${t('comment')} (${t('optional')})`} value={details} onChangeText={setDetails} multiline maxLength={1000} /><T v="small">{t('reportEffect')}</T><ErrorNote code={error} />
+      <Button title={t('sendReport')} busy={busy} onPress={() => void run(async () => { await api('POST', '/reports', { jobId, reason, details }); setOpen(false); await onSent(); })} /><Button title={t('goBack')} tone="line" onPress={() => setOpen(false)} />
+    </Card>
+  );
+}
+
+function Review({ job, onSent }: { job: JobView; onSent: () => Promise<void> }) {
+  const { t } = useSession();
+  const { busy, error, run } = useAction();
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState('');
+  return (
+    <Card style={{ gap: space.md }}><Pim mood="happy" /><T v="title" style={{ textAlign: 'center' }}>{t('fixed')}</T><T style={{ textAlign: 'center' }}>{t('keepsAll', { price: formatRwf(job.agreedPrice ?? job.suggestedPrice) })}</T>
+      <T v="strong">{t('howWasIt')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{[1, 2, 3, 4, 5].map((n) => <Chip key={n} label={String(n)} hint={t('starsOf', { n })} on={n <= stars} onPress={() => setStars(n)} />)}</View>
+      <Field label={`${t('comment')} (${t('optional')})`} value={comment} onChangeText={setComment} multiline maxLength={500} /><ErrorNote code={error} />
+      <Button title={t('sendReview')} tone="main" busy={busy} disabled={!stars} onPress={() => void run(async () => { await api('POST', `/jobs/${job.id}/reviews`, { stars, comment }); await onSent(); })} />
+    </Card>
+  );
+}
+
 export default function Job() {
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { me, t, reload: reloadMe } = useSession();
+  const { me, t, eta, reload: reloadMe } = useSession();
   const { data: job, setData, error: loadError, reload } = useApi<JobView>(`/jobs/${id}`);
-  const chatOpen = Boolean(job && job.role !== 'viewer' && (job.status === 'matched' || job.status === 'disputed'));
-  const chat = useApi<MessageView[]>(chatOpen ? `/jobs/${id}/messages` : null);
+  const party = Boolean(job && job.role !== 'viewer');
+  const live = job?.status === 'matched' || job?.status === 'disputed';
+  const chat = useApi<MessageView[]>(party && live ? `/jobs/${id}/messages` : null);
   useLive(() => { void reload(); void chat.reload(); }, id);
   const { busy, error, run } = useAction();
-  const [price, setPrice] = useState('');
-  const [eta, setEta] = useState('30');
-  const [note, setNote] = useState('');
   const [body, setBody] = useState('');
-  const [stars, setStars] = useState(0);
-  const [report, setReport] = useState<string | null>(null);
-  if (!job) return <View style={{ padding: space.lg }}>{loadError ? <Notice>{loadError}</Notice> : <T>Loading</T>}</View>;
-  const act = (path: string, b: object = {}) => run(async () => { setData(await api<JobView>('POST', `/jobs/${id}${path}`, b)); void reloadMe(); });
-  const done = job.role === 'client' ? job.clientDone : job.workerDone;
-  const myOffer = job.role === 'viewer' ? job.offers[0] : undefined;
-  const maps = Platform.OS === 'ios' ? `maps:?daddr=${job.lat},${job.lng}` : `google.navigation:q=${job.lat},${job.lng}`;
+  if (!job) return <View style={{ padding: space.lg }}><Waiting error={loadError} retry={reload} /></View>;
+  const client = job.role === 'client';
+  const act = (path: string) => run(async () => { setData(await api<JobView>('POST', `/jobs/${id}${path}`, {})); void reloadMe().catch(() => undefined); });
+  const ask = (title: string, action: string, go: () => void) => Alert.alert(title, undefined, [{ text: t('goBack'), style: 'cancel' }, { text: action, onPress: go }]);
+  const done = client ? job.clientDone : job.workerDone;
+  const other = client ? job.worker : job.client;
+  const profile = (personId: string) => router.push({ pathname: '/person/[id]', params: { id: personId } });
+  const maps = Platform.OS === 'ios' ? `maps:?daddr=${job.lat},${job.lng}` : `geo:${job.lat},${job.lng}?q=${job.lat},${job.lng}`;
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <T v="small">{job.area}</T><T v="title">{job.title}</T>{job.description ? <T>{job.description}</T> : null}<T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T>
-      {error && <Notice>{error.message}</Notice>}
-      {job.status === 'open' && job.role === 'client' && <><T v="h2">{job.offers.length ? t('offers') : 'Looking for people nearby'}</T>
-        {job.offers.map((o) => <Card key={o.id}><Person p={o.worker} /><T v="price">{formatRwf(o.price)}</T><T v="small">Here in {o.etaMinutes} min</T>{o.message ? <T>{o.message}</T> : null}<Button title={t('accept')} tone="main" busy={busy} onPress={() => ask(`Accept ${o.worker.name} for ${formatRwf(o.price)}?`, 'Accept', () => void act(`/offers/${o.id}/accept`))} /></Card>)}
-        <Button title="Cancel job" tone="line" onPress={() => ask('Cancel this job?', 'Cancel job', () => void act('/cancel'))} /></>}
-      {job.status === 'open' && job.role === 'viewer' && <Card><T v="h2">{myOffer ? 'Your offer is with the client' : 'Send your offer'}</T>{myOffer ? <T v="price">{formatRwf(myOffer.price)}</T> : null}
-        {me?.needsPlan ? <Notice tone="info">{t('planNeeded')}</Notice> : <><Field label={t('price')} value={price} onChangeText={(v) => setPrice(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder={String(job.suggestedPrice)} /><View style={{ flexDirection: 'row', gap: space.sm }}>{['15', '30', '60', '120'].map((m) => <Chip key={m} label={`${m} min`} on={eta === m} onPress={() => setEta(m)} />)}</View><Field label="Message (optional)" value={note} onChangeText={setNote} maxLength={300} /><Button title={myOffer ? 'Update offer' : t('send')} tone="main" busy={busy} onPress={() => void act('/offers', { price: Number(price || job.suggestedPrice), etaMinutes: Number(eta), message: note })} /></>}</Card>}
-      {chatOpen && <>{job.role === 'client' && job.worker ? <Card><Person p={job.worker} /></Card> : <Card><Person p={job.client} /></Card>}
-        <View style={{ flexDirection: 'row', gap: space.sm }}>{job.contactPhone ? <Button style={{ flex: 1 }} title="Call" tone="line" onPress={() => void Linking.openURL(`tel:${job.contactPhone}`)} /> : null}{job.role === 'worker' ? <Button style={{ flex: 1 }} title="Directions" tone="line" onPress={() => void Linking.openURL(maps)} /> : null}</View>
-        {job.status === 'matched' && (done ? <Notice tone="info">You confirmed. Waiting for the other person.</Notice> : <Button title={t('done')} tone="main" busy={busy} onPress={() => ask('Is the work finished and paid?', 'Yes', () => void act('/done'))} />)}
-        {job.status === 'disputed' && <Notice tone="info">Our team is looking into this and will contact you both.</Notice>}
-        <Card><T v="h2">{t('chat')}</T>{chat.data?.map((m) => { const mine = m.senderId === me?.id; return <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', backgroundColor: mine ? colors.pine : colors.mist, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 8 }}><T style={{ color: mine ? colors.white : colors.ink }}>{m.body}</T></View>; })}
-          <Field label="Message" value={body} onChangeText={setBody} maxLength={1000} /><Button title={t('send')} busy={busy} disabled={!body.trim()} onPress={() => void run(async () => { await api('POST', `/jobs/${id}/messages`, { body }); setBody(''); await chat.reload(); })} /></Card></>}
-      {job.status === 'completed' && job.role !== 'viewer' && (job.reviewedByMe ? <Notice tone="info">Finished and reviewed. Thank you.</Notice> : <Card><T v="h2">How did it go?</T><View style={{ flexDirection: 'row', gap: space.sm }}>{[1, 2, 3, 4, 5].map((n) => <Chip key={n} label={String(n)} on={n <= stars} onPress={() => setStars(n)} />)}</View><Field label="Comment (optional)" value={note} onChangeText={setNote} maxLength={500} /><Button title="Send review" busy={busy} disabled={!stars} onPress={() => void act('/reviews', { stars, comment: note })} /></Card>)}
-      {job.worker && job.role !== 'viewer' && job.status !== 'disputed' && (report === null ? <Button title={t('safety')} tone="danger" onPress={() => setReport('')} /> : <Card><Notice>In immediate danger, call the police on 112 first.</Notice><Button title="Call 112" tone="danger" onPress={() => void Linking.openURL('tel:112')} /><Field label="What happened?" value={report} onChangeText={setReport} multiline maxLength={1000} /><Button title="Send report" busy={busy} disabled={!report.trim()} onPress={() => void run(async () => { await api('POST', '/reports', { jobId: id, reason: 'safety', details: report }); setReport(null); await reload(); })} /></Card>)}
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void chat.reload(); }} />}>
+      <ErrorNote code={loadError} />
+      <View style={{ gap: space.sm }}><T v="small">{job.area}. {t(STATUS[job.status])}</T><T v="title">{job.title}</T>{job.description && job.description !== job.title ? <T>{job.description}</T> : null}<T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T></View>
+      <PhotoStrip jobId={id} photos={job.photos} />
+      {client && (job.status === 'open' || job.status === 'matched') && job.photos.length < MAX_PHOTOS ? <Button title={t('addPhoto')} tone="line" busy={busy} onPress={() => void run(async () => { const p = await pickPhoto(); if (p) setData(await api<JobView>('POST', `/jobs/${id}/photos`, p.blob)); })} /> : null}
+      <ErrorNote code={error} />
+      {job.status === 'open' && client ? <>
+        {job.offers.length ? <T v="title">{t('chooseWho')}</T> : <Card style={{ alignItems: 'center', paddingVertical: space.lg }}><Pim /><T v="h2" style={{ textAlign: 'center' }}>{t('asking')}</T><T v="small" style={{ textAlign: 'center' }}>{t('askingHint')}</T></Card>}
+        {job.offers.map((o, i) => <Card key={o.id} style={{ gap: 12 }}><Person p={o.worker} onPress={() => profile(o.worker.id)} /><View><T v="price" style={{ fontSize: 30, lineHeight: 36 }}>{formatRwf(o.price)}</T><T v="small">{t('hereIn', { eta: eta(o.etaMinutes) })}</T></View>{o.message ? <T>{o.message}</T> : null}<Button title={t('accept', { price: formatRwf(o.price) })} tone={i === 0 ? 'main' : 'dark'} busy={busy} onPress={() => ask(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }), t('yes'), () => void act(`/offers/${o.id}/accept`))} /></Card>)}
+      </> : null}
+      {job.status === 'open' && !client ? <Card style={{ gap: space.md }}><T v="h2">{t('yourOffer')}</T>{job.offers.length ? <Notice tone="info">{t('offerSent')}</Notice> : null}
+        {!me?.worker ? <Button title={t('offerSkills')} tone="main" onPress={() => router.push('/worker')} /> : me.needsPlan && !job.offers.length ? <Notice tone="info">{t('planNeededApp')}</Notice> : <OfferBox key={job.offers[0]?.id ?? 'new'} job={job} onSent={setData} />}</Card> : null}
+      {job.role === 'viewer' && job.status !== 'open' ? <Notice tone="info">{t(job.status === 'cancelled' ? 'cancelledNote' : job.status === 'expired' ? 'expiredNote' : 'notChosen')}</Notice> : null}
+      {party && live && other ? <Card style={{ gap: 12 }}><Person p={other} onPress={() => profile(other.id)} />
+        <View style={{ flexDirection: 'row', gap: space.sm }}>{job.contactPhone ? <Button style={{ flex: 1 }} title={t('call')} tone="line" onPress={() => void Linking.openURL(`tel:${job.contactPhone}`)} /> : null}{job.role === 'worker' && job.exactLocation ? <Button style={{ flex: 1 }} title={t('directions')} tone="line" onPress={() => void Linking.openURL(maps)} /> : null}</View></Card> : null}
+      {party && job.status === 'matched' ? <Card style={{ gap: 12 }}><T v="h2">{t('confirmDone')}</T><T v="small">{t(done ? 'waitingOther' : 'bothConfirm')}</T>{done ? null : <Button title={t('done')} tone="main" busy={busy} onPress={() => ask(t('confirmDone'), t('yes'), () => void act('/done'))} />}</Card> : null}
+      {party && job.status === 'disputed' ? <Notice tone="info">{t('disputedNote')}</Notice> : null}
+      {party && live ? <Card style={{ gap: 12 }}><T v="h2">{t('chat')}</T>{chat.data ? <ErrorNote code={chat.error} /> : <Waiting error={chat.error} retry={chat.reload} />}{chat.data?.length === 0 ? <T v="small">{t('chatEmpty')}</T> : null}
+        {chat.data?.map((m) => { const mine = m.senderId === me?.id; return <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', backgroundColor: mine ? colors.pine : colors.mist, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 8 }}><T style={{ color: mine ? colors.white : colors.ink }}>{m.body}</T></View>; })}
+        <Field label={t('writeMessage')} value={body} onChangeText={setBody} maxLength={1000} /><Button title={t('send')} busy={busy} disabled={!body.trim()} onPress={() => void run(async () => { await api('POST', `/jobs/${id}/messages`, { body }); setBody(''); await chat.reload(); })} /></Card> : null}
+      {party && job.status === 'completed' ? (job.reviewedByMe ? <Notice tone="info">{t('reviewed')}</Notice> : <Review job={job} onSent={reload} />) : null}
+      {party && job.status === 'cancelled' ? <Notice tone="info">{t('cancelledNote')}</Notice> : null}
+      {party && job.status === 'expired' ? <Notice tone="info">{t('expiredNote')}</Notice> : null}
+      {client && (job.status === 'cancelled' || job.status === 'expired') ? <Button title={t('postAgain')} tone="main" onPress={() => router.replace('/new')} /> : null}
+      {(client && job.status === 'open') || (party && job.status === 'matched') ? <Button title={t('cancelJob')} tone="line" busy={busy} onPress={() => ask(t('confirmCancel'), t('cancelJob'), () => void act('/cancel'))} /> : null}
+      {job.worker && party && job.status !== 'disputed' ? <Safety jobId={id} onSent={reload} /> : null}
     </ScrollView></KeyboardAvoidingView>
   );
 }

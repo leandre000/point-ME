@@ -34,3 +34,38 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -f apps/api/Dockerfile -t pointme-api .
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: pointme, POSTGRES_PASSWORD: pointme, POSTGRES_DB: pointme_browser }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U pointme" --health-interval 3s --health-retries 20
+    env:
+      E2E_DATABASE_URL: "postgres://pointme:pointme@localhost:5432/pointme_browser"
+      SANDBOX_CODE: "246810" # Throwaway values for a database that lives as long as this job.
+      API_URL: "http://localhost:4000"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pointme/shared --filter @pointme/api --filter @pointme/web build
+      - run: pnpm --filter @pointme/web exec playwright install --with-deps chromium
+      - name: Start the API and the web app
+        run: |
+          export DATABASE_URL="$E2E_DATABASE_URL" JWT_SECRET=$(openssl rand -hex 32) OTP_PEPPER=$(openssl rand -hex 16) WEB_PROXY_SECRET=$(openssl rand -hex 16)
+          pnpm --filter @pointme/api migration:run:prod
+          SMS_PROVIDER=sandbox SANDBOX_PHONES=$(printf '+25078000000%s,' 1 2 3 4 5 6 7 9 | sed 's/,$//') PORT=4000 nohup pnpm --filter @pointme/api start > api.log 2>&1 &
+          WEB_PROXY_SECRET=$WEB_PROXY_SECRET nohup pnpm --filter @pointme/web start > web.log 2>&1 &
+          for i in $(seq 60); do curl -sf localhost:4000/health/ready && curl -sf -o /dev/null localhost:3000 && exit 0; sleep 1; done; cat api.log web.log; exit 1
+      - run: pnpm --filter @pointme/web test:browser
+        timeout-minutes: 10
+      - if: failure()
+        run: for f in api.log web.log; do echo "== $f"; tail -n 40 $f; done
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: screens, path: apps/web/screens, retention-days: 7 }

@@ -54,8 +54,18 @@ export function requestLog(req: Request, res: Response, next: NextFunction) {
   const requestId = randomUUID();
   res.locals['requestId'] = requestId;
   res.setHeader('x-request-id', requestId);
-  res.on('finish', () => log.log(JSON.stringify({ requestId, method: req.method, path: req.path, status: res.statusCode, ms: Date.now() - start })));
+  // The host asks for /health every few seconds. Only a failure is worth a line.
+  res.on('finish', () => (req.path.startsWith('/health') && res.statusCode < 400) || log.log(JSON.stringify({ requestId, method: req.method, path: req.path, status: res.statusCode, ms: Date.now() - start })));
   next();
+}
+
+/**
+ * Render has several proxies of its own, so the nearest address is not the visitor's. Cloudflare, in front of Render,
+ * always overwrites this header. Elsewhere anyone could write it, so it only counts when Render's own marker is set.
+ */
+function hostVisitor(req: Request): string {
+  const real = req.headers['cf-connecting-ip'];
+  return process.env['RENDER'] === 'true' && typeof real === 'string' && real ? real : (req.ip ?? 'unknown');
 }
 
 /** All web traffic arrives from the web server's IP. When it proves itself, we rate limit by the visitor behind it. */
@@ -66,6 +76,6 @@ export class ClientThrottler extends ThrottlerGuard {
   protected override async getTracker(req: Request): Promise<string> {
     const secret = config().WEB_PROXY_SECRET;
     const forwarded = req.headers['x-pm-client-ip'];
-    return secret && req.headers['x-pm-proxy'] === secret && typeof forwarded === 'string' && forwarded ? forwarded : (req.ip ?? 'unknown');
+    return secret && req.headers['x-pm-proxy'] === secret && typeof forwarded === 'string' && forwarded ? forwarded : hostVisitor(req);
   }
 }

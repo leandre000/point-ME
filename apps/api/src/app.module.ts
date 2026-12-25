@@ -37,7 +37,7 @@ class SiteController { @Get() site() { return { sandbox: isSandbox() }; } }
     TypeOrmModule.forRootAsync({ useFactory: () => ({ ...dataSourceOptions(), retryAttempts: 5 }) }),
     TypeOrmModule.forFeature(ENTITIES),
     JwtModule.registerAsync({ useFactory: () => ({ secret: config().JWT_SECRET, signOptions: { expiresIn: '15m' } }) }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
   ],
   controllers: [HealthController, SiteController, AuthController, UsersController, JobsController, PhotosController, AlertsController, BillingController, AdminController],
   providers: [

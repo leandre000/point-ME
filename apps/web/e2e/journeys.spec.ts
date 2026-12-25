@@ -1,0 +1,185 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+
+const PHONE = { width: 360, height: 740 };
+const DESK = { width: 1280, height: 850 };
+const CODE = process.env['SANDBOX_CODE'] ?? '246810';
+const sql = (q: string) => execFileSync('psql', [process.env['E2E_DATABASE_URL']!, '-v', 'ON_ERROR_STOP=1', '-c', q]);
+
+/** Every screen a test stops on is checked the same way: accessible, no sideways scroll, and pictured. */
+async function look(page: Page, name: string) {
+  await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => undefined);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('.maplibregl-map').analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), name).toEqual([]);
+  await page.screenshot({ path: `screens/${name}.png`, fullPage: true });
+}
+async function person(browser: Browser, phone: string, name: string, viewport = PHONE): Promise<Page> {
+  // Each person has their own address, as real visitors do, so the sign-in limit counts them separately.
+  // Only our own site gets the header: the map server's browser rules refuse unknown ones.
+  const context = await browser.newContext({ viewport });
+  await context.route('http://localhost:3000/api/**', (r) => r.continue({ headers: { ...r.request().headers(), 'x-forwarded-for': `10.0.0.${phone.slice(-1)}` } }));
+  const page = await context.newPage();
+  page.on('dialog', (d) => void d.accept());
+  await page.goto('/login');
+  await page.getByLabel('Phone number').fill(phone);
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('6-digit code').fill(CODE);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/app/);
+  const ask = page.getByLabel('Your name');
+  await expect(ask.or(page.getByRole('navigation'))).toBeVisible();
+  if (await ask.isVisible()) { await ask.fill(name); await page.getByRole('button', { name: 'Continue' }).click(); await expect(page.getByRole('navigation')).toBeVisible(); }
+  return page;
+}
+async function becomeWorker(page: Page) {
+  await page.goto('/app/work/profile');
+  await page.getByLabel('What do you do best?').fill('Pipes and taps');
+  await page.getByRole('button', { name: 'Plumbing' }).click();
+  await page.getByRole('button', { name: 'Use my location' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/\/app\/work$/);
+}
+async function postJob(page: Page, words: string): Promise<string> {
+  await page.goto('/app/new');
+  await page.getByLabel('Describe it in your own words').fill(words);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('[data-map=ready]'), 'map tiles are drawn').toBeVisible({ timeout: 30_000 });
+  await page.getByLabel('Neighbourhood').fill('Kimironko');
+  await page.getByRole('button', { name: 'Use my location' }).click();
+  await look(page, `job-form-${page.viewportSize()!.width}`);
+  await page.getByRole('button', { name: 'Send to nearby workers' }).click();
+  await expect(page.getByText('Asking people nearby')).toBeVisible();
+  return page.url();
+}
+
+test('public pages at phone and desktop widths, in three languages', async ({ page }) => {
+  for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) {
+    await page.setViewportSize(viewport);
+    for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
+  }
+  await page.goto('/');
+  for (const [lang, words] of [['rw', 'Injira'], ['fr', 'Se connecter'], ['en', 'Sign in']] as const) { await page.getByRole('combobox').selectOption(lang); await expect(page.getByRole('link', { name: words })).toBeVisible(); }
+});
+
+test('refusals: signed out, unknown number, wrong code, not staff', async ({ page, browser }) => {
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel('Phone number').fill('0788123456');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(page.locator('p[role=alert]')).toBeVisible();
+  await page.getByLabel('Phone number').fill('0780000007');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('6-digit code').fill('000000');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.locator('p[role=alert]')).toBeVisible();
+  await look(page, 'login-wrong-code');
+  const client = await person(browser, '0780000005', 'Uwase Client');
+  await client.goto('/admin');
+  await expect(client.getByText('Reports to resolve')).toHaveCount(0);
+  await expect(client.locator('p[role=alert]')).toBeVisible();
+});
+
+test('client, worker and staff: from request to review, then a report', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const client = await person(browser, '0780000002', 'Aline Client');
+  const worker = await person(browser, '0780000003', 'Eric Plumber');
+  await look(client, 'client-home-empty');
+  await becomeWorker(worker);
+  await look(worker, 'worker-feed-empty');
+
+  const url = await postJob(client, 'My kitchen pipe is leaking a lot');
+  await look(client, 'client-waiting');
+  await worker.reload();
+  await expect(worker.getByRole('heading', { name: /pipe/i })).toBeVisible();
+  await look(worker, 'worker-feed');
+  await worker.getByRole('button', { name: 'Send offer' }).click();
+  await look(worker, 'worker-offer');
+  await worker.getByRole('button', { name: 'Send offer' }).click();
+  // Plumbing needs a checked ID (FR-23), so the first try is refused until staff confirm it.
+  await expect(worker.locator('form p[role=alert]')).toBeVisible();
+  const staff = await person(browser, '0780000001', 'Staff Member', DESK);
+  sql(`UPDATE users SET "isAdmin" = true WHERE phone = '+250780000001'`);
+  await staff.goto('/admin');
+  await staff.getByRole('button', { name: 'ID checked' }).first().click();
+  await expect(staff.getByText('Nobody waiting.')).toBeVisible();
+  await worker.getByRole('button', { name: 'Send offer' }).click();
+  await expect(worker.getByText('Your offer is with the client.')).toBeVisible();
+
+  await expect(client.getByRole('heading', { name: 'Choose who comes' })).toBeVisible();
+  await look(client, 'client-offers');
+  await client.getByRole('button', { name: /^Accept RWF/ }).click();
+  await expect(client.getByRole('heading', { name: 'Is the work finished and paid?' })).toBeVisible();
+  await worker.goto(url);
+  await expect(worker.getByRole('link', { name: /\+250780000002/ })).toBeVisible();
+  await worker.getByLabel('Write a message').fill('On my way');
+  await worker.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(client.getByText('On my way')).toBeVisible();
+  await look(worker, 'worker-matched');
+  await worker.getByRole('button', { name: 'Mark as done' }).click();
+  await client.getByRole('button', { name: 'Mark as done' }).click();
+  await expect(client.getByRole('heading', { name: 'Fixed!' })).toBeVisible();
+  await look(client, 'client-finished');
+  await client.getByRole('radio', { name: '5 of 5' }).check({ force: true });
+  await client.getByRole('button', { name: 'Send review' }).click();
+  await expect(client.getByText('Finished and reviewed.')).toBeVisible();
+  await client.goto('/app/alerts');
+  await look(client, 'client-alerts');
+  await client.goto('/app/account');
+  await look(client, 'client-account');
+
+  const second = await postJob(client, 'The bathroom tap is broken');
+  await worker.goto(second);
+  await worker.getByRole('button', { name: 'Send offer' }).click();
+  await client.getByRole('button', { name: /^Accept RWF/ }).click();
+  await client.getByRole('button', { name: 'Get help' }).click();
+  await look(client, 'client-safety');
+  await client.getByRole('button', { name: 'Send report' }).click();
+  await expect(client.getByText('Our team is looking into this')).toBeVisible();
+
+  await staff.reload();
+  await expect(staff.getByRole('button', { name: 'Resolve', exact: true })).toBeVisible();
+  await look(staff, 'staff-desktop');
+  await staff.getByLabel('What did you find and do?').fill('Called both people');
+  await staff.getByRole('button', { name: 'Resolve', exact: true }).click();
+  await expect(staff.getByText('None open.')).toBeVisible();
+  await client.reload();
+  await expect(client.getByText('Our team is looking into this')).toHaveCount(0);
+});
+
+test('paywall: free jobs used, a declined payment gives nothing, a paid plan opens offers', async ({ browser }) => {
+  const worker = await person(browser, '0780000009', 'Jean Declined', DESK); // sandbox payments decline numbers ending in 9
+  await becomeWorker(worker);
+  sql(`UPDATE worker_profiles SET "jobsCompleted" = 2 WHERE "userId" = (SELECT id FROM users WHERE phone = '+250780000009')`);
+  await worker.reload();
+  await expect(worker.getByRole('link', { name: 'Choose a plan to send more offers' })).toBeVisible();
+  await look(worker, 'worker-plan-needed-desktop');
+  await worker.goto('/plan');
+  await worker.getByRole('button').filter({ hasText: 'Pay (test, no real money)' }).first().click();
+  await expect(worker.getByText('The payment did not go through. No plan was added.')).toBeVisible();
+  await look(worker, 'plan-declined-desktop');
+
+  const paid = await person(browser, '0780000004', 'Marie Paid');
+  await becomeWorker(paid);
+  sql(`UPDATE worker_profiles SET "jobsCompleted" = 2 WHERE "userId" = (SELECT id FROM users WHERE phone = '+250780000004')`);
+  await paid.goto('/plan');
+  await paid.getByRole('button').filter({ hasText: 'Pay (test, no real money)' }).first().click();
+  await expect(paid.getByText(/^Plan active until/).first()).toBeVisible();
+  await paid.goto('/app/work');
+  await expect(paid.getByRole('link', { name: 'Choose a plan to send more offers' })).toHaveCount(0);
+});
+
+test('offline: the page says so and keeps what was typed', async ({ browser }) => {
+  const client = await person(browser, '0780000006', 'Offline Client');
+  await client.goto('/app/new');
+  await client.getByLabel('Describe it in your own words').fill('The door lock is stuck');
+  await client.context().setOffline(true);
+  await client.getByRole('button', { name: 'Continue' }).click();
+  await expect(client.locator('p[role=alert]')).toBeVisible();
+  await expect(client.getByLabel('Describe it in your own words')).toHaveValue('The door lock is stuck');
+  await look(client, 'offline');
+  await client.context().setOffline(false);
+  await client.getByRole('button', { name: 'Continue' }).click();
+  await expect(client.getByLabel('Neighbourhood')).toBeVisible();
+});

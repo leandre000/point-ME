@@ -21,3 +21,7 @@ ios/
 .vercel
 backups/
 .DS_Store
+
+test-results
+screens
+apps/web/public/map-worker.mjs

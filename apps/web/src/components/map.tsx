@@ -16,6 +16,7 @@ export function MapPicker({ value, onChange, label }: { value: Spot | null; onCh
     let gone = false;
     void import('maplibre-gl').then((gl) => {
       if (gone || !box.current) return;
+      gl.setWorkerUrl(`/map-worker.mjs?v=${gl.getVersion()}`); // Copied there by scripts/map-worker.mjs.
       const map = new gl.Map({ container: box.current, style: 'https://tiles.openfreemap.org/styles/positron', center: [KIGALI.lng, KIGALI.lat], zoom: 12 });
       map.addControl(new gl.NavigationControl({ showCompass: false }));
       const pin = new gl.Marker({ color: '#FF6A3D' });
@@ -24,6 +25,8 @@ export function MapPicker({ value, onChange, label }: { value: Spot | null; onCh
       map.getCanvas().addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const c = map.getCenter(); cb.current({ lat: c.lat, lng: c.lng }); } });
       if (first.current) place.current(first.current);
       map.on('click', (e) => cb.current({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
+      const frame = box.current;
+      map.on('load', () => { frame.dataset['map'] = 'ready'; }); // Fires once the first tiles are drawn. The browser tests wait for it.
       stop = () => map.remove();
     });
     return () => { gone = true; stop(); };

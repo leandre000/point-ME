@@ -1,46 +1,59 @@
-import { CATEGORIES, formatRwf, space, type JobDraft, type JobView } from '@pointme/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { Button, Chip, Field, Notice, T } from '@/components/ui';
+import { CATEGORIES, formatRwf, MAX_PHOTOS, radius, space, type JobDraft, type JobView } from '@pointme/shared';
+import { useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Alert, Image, KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
+import { PlacePicker, type Spot } from '@/components/place';
+import { Button, Chip, ErrorNote, Field, Notice, PriceStepper, T } from '@/components/ui';
 import { api } from '@/lib/api';
-import { enablePush, locate } from '@/lib/device';
+import { enablePush } from '@/lib/device';
 import { useAction } from '@/lib/hooks';
+import { newKey } from '@/lib/key';
+import { pickPhoto, type Photo } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 
-const WHEN = [['now', 'Right now'], ['today', 'Today'], ['flexible', 'In 3 days']] as const;
 export default function NewJob() {
   const router = useRouter();
-  const { t } = useSession();
-  const from = useLocalSearchParams<{ lat?: string; lng?: string }>();
+  const { t, locale } = useSession();
   const { busy, error, run } = useAction();
   const [text, setText] = useState('');
   const [draft, setDraft] = useState<JobDraft | null>(null);
   const [price, setPrice] = useState(0);
   const [area, setArea] = useState('');
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  // The same key goes out when "Send" is pressed again after a dropped connection, so the job is made once.
+  const requestKey = useRef('');
+  const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', { text: text.trim() }); setDraft(d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
   if (!draft) return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
-      <T v="title">{t('describe')}</T><Field label="Describe it in your own words" value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder="The kitchen pipe is leaking since this morning" autoFocus />
-      {error && <Notice>{error.message}</Notice>}<Button title="Continue" busy={busy} disabled={text.trim().length < 5} onPress={() => void run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', { text }); setDraft(d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); })} />
+    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <T v="title">{t('describe')}</T><Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder={t('describeHint')} autoFocus />
+      <ErrorNote code={error} /><Button title={t('continue')} tone="main" busy={busy} disabled={text.trim().length < 5} onPress={() => void read()} />
     </ScrollView>
   );
   const post = () => run(async () => {
-    // Use a fresh fix when we can: the exact place matters once a worker is on the way.
-    const here = await locate().catch((e: unknown) => { if (from.lat && from.lng) return { lat: Number(from.lat), lng: Number(from.lng) }; throw e; });
-    const j = await api<JobView>('POST', '/jobs', { category: draft.category, title: draft.title, description: text, suggestedPrice: price, urgency: draft.urgency, area, ...here });
+    const j = await api<JobView>('POST', '/jobs', { category: draft.category, title: draft.title, description: text, suggestedPrice: price, urgency: draft.urgency, area, requestKey: requestKey.current, ...spot });
+    let failed = false;
+    for (const p of photos.slice(j.photos.length)) await api('POST', `/jobs/${j.id}/photos`, p.blob).catch(() => { failed = true; });
+    if (failed) Alert.alert(t('photos'), t('photoFailed'));
     void enablePush().catch(() => undefined);
     router.replace({ pathname: '/job/[id]', params: { id: j.id } });
   });
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
-      <T v="title">Check the details</T>{draft.safetyNote && <Notice>{draft.safetyNote}</Notice>}
-      <Field label="Title" value={draft.title} onChangeText={(title) => setDraft({ ...draft, title })} maxLength={80} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label.en} on={draft.category === c.id} onPress={() => setDraft({ ...draft, category: c.id })} />)}</View>
-      <View style={{ flexDirection: 'row', gap: space.sm }}>{WHEN.map(([id, l]) => <Chip key={id} label={l} on={draft.urgency === id} onPress={() => setDraft({ ...draft, urgency: id })} />)}</View>
-      <View style={{ gap: space.sm }}><T v="strong">{t('price')}</T><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Button title="- 500" tone="line" disabled={price <= 1000} onPress={() => setPrice(Math.max(1000, price - 500))} /><T v="title">{formatRwf(price)}</T><Button title="+ 500" tone="line" onPress={() => setPrice(price + 500)} /></View><T v="small">Starting guide: {formatRwf(draft.priceMin)} to {formatRwf(draft.priceMax)}. Workers can answer with their own price.</T></View>
-      <Field label="Neighbourhood" value={area} onChangeText={setArea} placeholder="Kimironko" maxLength={80} />
-      <T v="small">We use your current location. Only the worker you choose sees the exact place.</T>
-      {error && <Notice>{error.message}</Notice>}<Button title={t('post')} tone="main" busy={busy} disabled={area.trim().length < 2 || draft.title.length < 5} onPress={() => void post()} />
-    </ScrollView>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <View style={{ gap: space.sm }}><T v="title">{t('understood')}</T><T>{t('canChange')}</T></View>
+      {draft.safetyNote ? <View style={{ gap: space.sm }}><Notice>{t('safetyWarning')}</Notice><Button title={t('call112')} tone="danger" onPress={() => void Linking.openURL('tel:112')} /></View> : null}
+      <Field label={t('title')} value={draft.title} onChangeText={(title) => setDraft({ ...draft, title })} maxLength={80} />
+      <Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={1000} style={{ minHeight: 90, textAlignVertical: 'top' }} />
+      <View style={{ gap: space.sm }}><T v="strong">{t('kindOfWork')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label[locale]} on={draft.category === c.id} onPress={() => setDraft({ ...draft, category: c.id })} />)}</View></View>
+      <View style={{ gap: space.sm }}><T v="strong">{t('when')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{(['now', 'today', 'flexible'] as const).map((u) => <Chip key={u} label={t(u)} on={draft.urgency === u} onPress={() => setDraft({ ...draft, urgency: u })} />)}</View></View>
+      <View style={{ gap: space.sm }}><T v="strong">{t('wouldPay')}</T><PriceStepper label={t('wouldPay')} value={price} onChange={setPrice} /><T v="small">{t('guide', { min: formatRwf(draft.priceMin), max: formatRwf(draft.priceMax) })}. {t('guideHint')}</T></View>
+      <Field label={t('area')} value={area} onChangeText={setArea} placeholder="Kimironko" maxLength={80} />
+      <PlacePicker label={t('exactPlace')} hint={t('placeHint')} value={spot} onChange={setSpot} />
+      <View style={{ gap: 12 }}><T v="strong">{t('photos')} ({t('optional')})</T>
+        {photos.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{photos.map((p, i) => <View key={p.uri} style={{ gap: space.xs }}><Image source={{ uri: p.uri }} accessibilityLabel={`${t('photos')} ${i + 1}`} style={{ width: 140, height: 105, borderRadius: radius.md }} /><Button title={t('remove')} tone="line" onPress={() => setPhotos(photos.filter((x) => x !== p))} /></View>)}</View> : null}
+        {photos.length < MAX_PHOTOS ? <Button title={t('addPhoto')} tone="line" busy={busy} onPress={() => void run(async () => { const p = await pickPhoto(); if (p) setPhotos((all) => [...all, p]); })} /> : null}<T v="small">{t('photoHint')}</T></View>
+      <ErrorNote code={error} />{spot ? null : <T v="small">{t('setPlace')}</T>}
+      <Button title={t('post')} tone="main" busy={busy} disabled={!spot || area.trim().length < 2 || draft.title.trim().length < 5 || price < 1000} onPress={() => void post()} />
+    </ScrollView></KeyboardAvoidingView>
   );
 }

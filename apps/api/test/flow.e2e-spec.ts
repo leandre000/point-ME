@@ -178,6 +178,10 @@ describe('rate limits', () => {
     const track = (headers: object) => (ClientThrottler.prototype as unknown as { getTracker(r: object): Promise<string> }).getTracker({ headers, ip: '10.0.0.1' });
     expect(await track({ 'x-pm-client-ip': '41.0.0.9', 'x-pm-proxy': 'proxy-secret' })).toBe('41.0.0.9');
     expect(await track({ 'x-pm-client-ip': '41.0.0.9', 'x-pm-proxy': 'guess' })).toBe('10.0.0.1');
+    // Cloudflare's header counts on Render only. Anywhere else a visitor could write it themselves.
+    expect(await track({ 'cf-connecting-ip': '41.0.0.7' })).toBe('10.0.0.1');
+    process.env['RENDER'] = 'true';
+    try { expect(await track({ 'cf-connecting-ip': '41.0.0.7' })).toBe('41.0.0.7'); } finally { delete process.env['RENDER']; }
   });
 });
 

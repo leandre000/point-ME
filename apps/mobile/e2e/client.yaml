@@ -1,0 +1,43 @@
+# The release app against the live test API: sign in, post a job, cancel it, look at the worker side.
+appId: rw.pointme.app
+---
+- launchApp: { clearState: true, permissions: { all: allow } }
+- extendedWaitUntil: { visible: "English", timeout: 120000 } # The free API may be waking up.
+- takeScreenshot: 01-sign-in
+- tapOn: "English"
+- extendedWaitUntil: { visible: "Test site.*", timeout: 90000 } # Only shows when the API has answered.
+- tapOn: { below: "Phone number" }
+- inputText: "0780000002"
+- tapOn: "Phone number"
+- tapOn: "Send code"
+- extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
+- inputText: ${CODE}
+- tapOn: "Enter your code" # Closes the keyboard. Maestro's hideKeyboard presses Back.
+- tapOn: "Sign in"
+- extendedWaitUntil: { visible: "I need help", timeout: 60000 }
+- takeScreenshot: 02-home
+- tapOn: "Get help"
+- extendedWaitUntil: { visible: "Describe it in your own words", timeout: 20000 }
+- inputText: "Emulator test: kitchen pipe is leaking"
+- tapOn: "Describe it in your own words"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Here is what we understood", timeout: 60000 }
+- takeScreenshot: 03-draft
+- scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
+- tapOn: { below: "Neighbourhood" }
+- inputText: "Kimironko"
+# Scrolling closes the keyboard. Before that was built, it covered the send button.
+- scrollUntilVisible: { element: "Use my location", centerElement: true }
+- tapOn: "Use my location"
+- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
+- scrollUntilVisible: { element: "Send to nearby workers" }
+- takeScreenshot: 04-ready
+- tapOn: "Send to nearby workers"
+- extendedWaitUntil: { visible: "Asking people nearby", timeout: 60000 }
+- takeScreenshot: 05-asking
+- scrollUntilVisible: { element: "Cancel job" }
+- tapOn: "Cancel job"
+- extendedWaitUntil: { visible: "Cancel this job.*", timeout: 10000 }
+- tapOn: { text: "(?i)cancel job", index: 0 }
+- extendedWaitUntil: { visible: ".*(?i)cancelled.*", timeout: 60000 }
+- takeScreenshot: 06-cancelled
