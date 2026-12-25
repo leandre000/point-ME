@@ -1,0 +1,39 @@
+// Plays the other person through the API while Maestro drives the phone. STEP says what they do next.
+function call(token, method, path, body) {
+  var headers = { 'content-type': 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  var r = http.request(API_URL + '/v1' + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(STEP + ': ' + method + ' ' + path + ' answered ' + r.status);
+  return r.body ? json(r.body) : null;
+}
+function signIn(phone) {
+  call(null, 'POST', '/auth/otp', { phone: phone });
+  return call(null, 'POST', '/auth/verify', { phone: phone, code: CODE }).accessToken;
+}
+function pay(token) {
+  if (!call(token, 'GET', '/me').needsPlan) return;
+  call(token, 'POST', '/billing/payments/' + call(token, 'POST', '/billing/checkout', { plan: 'weekly' }).id + '/confirm', {});
+}
+var place = { lat: -1.9366, lng: 30.1301 };
+var steps = {
+  prepare: function () { pay(signIn('0780000003')); output.rival = signIn('0780000004'); pay(output.rival); },
+  rivalOffers: function () {
+    var jobs = call(output.rival, 'GET', '/jobs/nearby?lat=' + place.lat + '&lng=' + place.lng + '&radiusKm=5');
+    var job = jobs.filter(function (j) { return j.title.indexOf('Emulator test') === 0; })[0];
+    output.job = job.id;
+    call(output.rival, 'POST', '/jobs/' + job.id + '/offers', { price: 7000, etaMinutes: 30, message: 'I have the parts' });
+  },
+  rivalReplies: function () {
+    var got = call(output.rival, 'GET', '/jobs/' + output.job + '/messages');
+    if (!got.some(function (m) { return m.body.indexOf('Are you coming') === 0; })) throw new Error('The message did not arrive');
+    call(output.rival, 'POST', '/jobs/' + output.job + '/messages', { body: 'On my way now' });
+  },
+  rivalDone: function () { call(output.rival, 'POST', '/jobs/' + output.job + '/done', {}); },
+  clientPosts: function () {
+    output.client = signIn('0780000002');
+    output.job = call(output.client, 'POST', '/jobs', { category: 'plumbing', title: 'Emulator test: tap is broken', suggestedPrice: 6000, urgency: 'today', area: 'Kimironko', requestKey: 'e0000000-0000-4000-8000-' + String(Date.now()).slice(-12), lat: place.lat, lng: place.lng }).id;
+  },
+  clientAccepts: function () { call(output.client, 'POST', '/jobs/' + output.job + '/offers/' + call(output.client, 'GET', '/jobs/' + output.job).offers[0].id + '/accept', {}); },
+  clientDone: function () { call(output.client, 'POST', '/jobs/' + output.job + '/done', {}); }
+};
+steps[STEP]();

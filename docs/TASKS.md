@@ -10,8 +10,8 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 4 | Web journeys in three languages | Every role can finish its journey | FR-05 to FR-55 | Done |
 | 5 | Deploy the web app | Public pages and the gateway answer | NF-08 | Done |
 | 6 | Core flow on the live API | `scripts/smoke.mjs` passes | All core FRs | Done |
-| 7 | Mobile journeys | Type check and bundle pass | FR-05 to FR-51 | In review |
-| 8 | Browser tests with accessibility checks | CI job `browser` passes | NF-05 | In review |
-| 9 | Load check and restore drill | CI job `drill` passes | NF-01, NF-04 | In review |
-| 10 | Installable Android app | CI job `apk` gives an APK | All mobile FRs | In review |
-| 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | To do |
+| 7 | Mobile journeys | Type check and bundle pass | FR-05 to FR-51 | Done |
+| 8 | Browser tests with accessibility checks | CI job `browser` passes | NF-05 | Done |
+| 9 | Load check and restore drill | CI job `drill` passes | NF-01, NF-04 | Done |
+| 10 | Installable Android app | CI job `apk` gives an APK | All mobile FRs | Done |
+| 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | Done. What is left needs the owner: see `BLOCKERS.md` |

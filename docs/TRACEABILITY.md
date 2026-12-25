@@ -5,6 +5,7 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 - **API** means `apps/api/test/flow.e2e-spec.ts`, run on a real PostgreSQL database.
 - **Browser** means `apps/web/e2e/journeys.spec.ts`, run in Chromium.
 - **Live** means `scripts/smoke.mjs`, run against the deployed API.
+- **Emulator** means `apps/mobile/e2e`, the Android app on an emulator against the live API.
 - **Unit** means a `*.spec.ts` or `*.test.ts` file beside the code.
 
 ## Accounts
@@ -82,11 +83,11 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 
 | ID | Status | Check |
 |---|---|---|
-| NF-01 | See [HANDOVER](HANDOVER.md) | `scripts/load.mjs` |
+| NF-01 | Met in a container the size of the free plan: 95% of requests under 13 ms with 50 people. Not measured on Render. | `scripts/load.mjs` |
 | NF-02 | Not checked on phones (B7). The free API also sleeps (B5). | None |
 | NF-03 | Blocked: needs paid hosting and an uptime monitor (B5) | None |
-| NF-04 | See [HANDOVER](HANDOVER.md) | Restore drill in `.github/workflows/drill.yml` |
-| NF-05 | Checked on the web. Mobile was reviewed in code only. | Browser: axe WCAG 2.2 AA on every screen |
+| NF-04 | Restore takes seconds. Nightly copies need a storage account (B10). | Restore drill in `.github/workflows/drill.yml` |
+| NF-05 | Checked on the web. Mobile was reviewed in code and emulator pictures. | Browser: axe WCAG 2.2 AA on every screen |
 | NF-06 | Done | Log review on the live API |
 | NF-07 | Done | Unit: `config.spec.ts` |
 | NF-08 | Done | Vercel and Render force HTTPS, and HSTS is sent |
