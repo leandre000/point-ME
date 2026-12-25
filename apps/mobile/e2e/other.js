@@ -19,7 +19,7 @@ var steps = {
   prepare: function () { pay(signIn('0780000003')); output.rival = signIn('0780000004'); pay(output.rival); },
   rivalOffers: function () {
     var jobs = call(output.rival, 'GET', '/jobs/nearby?lat=' + place.lat + '&lng=' + place.lng + '&radiusKm=5');
-    var job = jobs.filter(function (j) { return j.title.indexOf('Emulator test') === 0; })[0];
+    var job = jobs.filter(function (j) { return j.title.indexOf('Emulator test: kitchen') === 0; })[0];
     output.job = job.id;
     call(output.rival, 'POST', '/jobs/' + job.id + '/offers', { price: 7000, etaMinutes: 30, message: 'I have the parts' });
   },
@@ -31,6 +31,10 @@ var steps = {
   rivalDone: function () { call(output.rival, 'POST', '/jobs/' + output.job + '/done', {}); },
   clientPosts: function () {
     output.client = signIn('0780000002');
+    // A run that was cut off leaves its job behind.
+    call(output.client, 'GET', '/jobs/mine').forEach(function (j) {
+      if (j.role === 'client' && j.title.indexOf('Emulator test') === 0 && (j.status === 'open' || j.status === 'matched')) call(output.client, 'POST', '/jobs/' + j.id + '/cancel', {});
+    });
     output.job = call(output.client, 'POST', '/jobs', { category: 'plumbing', title: 'Emulator test: tap is broken', suggestedPrice: 6000, urgency: 'today', area: 'Kimironko', requestKey: 'e0000000-0000-4000-8000-' + String(Date.now()).slice(-12), lat: place.lat, lng: place.lng }).id;
   },
   clientAccepts: function () { call(output.client, 'POST', '/jobs/' + output.job + '/offers/' + call(output.client, 'GET', '/jobs/' + output.job).offers[0].id + '/accept', {}); },

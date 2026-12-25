@@ -1,6 +1,9 @@
 #!/bin/bash
 # Installs the release app on a running emulator and walks through both roles with other.js as the other person. Needs CODE and app-release.apk.
 adb install app-release.apk
+# A slow test machine makes Android's own home screen freeze, and its warning covers the app. A crash of our app still fails the steps below.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 # A real phone reports its position again and again. The emulator only does so when told.
 (while sleep 2; do adb emu geo fix 30.1301 -1.9366; done) > /dev/null 2>&1 &
 trap 'kill $!' EXIT
