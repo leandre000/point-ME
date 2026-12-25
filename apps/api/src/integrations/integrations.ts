@@ -1,11 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { CATEGORY_IDS, draftJob, getCategory, type JobDraft } from '@pointme/shared';
-import { In, Repository } from 'typeorm';
 import { z } from 'zod';
 import { AppError } from '../common/http.js';
 import { config } from '../config.js';
-import { PushToken } from '../db/entities.js';
 
 /** Every outside service sits behind one of these classes, so a provider can be swapped without touching business code. */
 const timeout = (ms: number) => ({ signal: AbortSignal.timeout(ms) });
@@ -13,15 +10,26 @@ const timeout = (ms: number) => ({ signal: AbortSignal.timeout(ms) });
 @Injectable()
 export class SmsService {
   private readonly log = new Logger('SMS');
+  /** Staging has no SMS account. Listed test numbers use the code from the host settings, and nothing is sent. */
+  code(to: string, random: string): string {
+    const c = config();
+    if (c.SMS_PROVIDER !== 'sandbox') return random;
+    if (!c.SANDBOX_PHONES!.split(',').map((p) => p.trim()).includes(to)) throw new AppError(403, 'TEST_NUMBERS_ONLY', 'This is a test site. Only the listed test numbers can sign in.');
+    return c.SANDBOX_CODE!;
+  }
   async send(to: string, text: string): Promise<void> {
     const c = config();
+    if (c.SMS_PROVIDER === 'sandbox') return;
     if (c.SMS_PROVIDER === 'console') { this.log.warn(`[dev only] ${to}: ${text}`); return; }
-    const res = await fetch('https://api.africastalking.com/version1/messaging', {
+    // Their test host answers only to the username "sandbox".
+    const host = c.AT_USERNAME === 'sandbox' ? 'api.sandbox.africastalking.com' : 'api.africastalking.com';
+    const failed = (why: string) => { this.log.error(why); return new AppError(502, 'SMS_FAILED', 'We could not send the code. Please try again.'); };
+    const res = await fetch(`https://${host}/version1/messaging`, {
       method: 'POST', ...timeout(10_000),
       headers: { apiKey: c.AT_API_KEY ?? '', accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ username: c.AT_USERNAME ?? '', to, message: text, ...(c.AT_SENDER_ID ? { from: c.AT_SENDER_ID } : {}) }),
-    });
-    if (!res.ok) { this.log.error(`provider returned ${res.status}`); throw new AppError(502, 'SMS_FAILED', 'We could not send the code. Please try again.'); }
+    }).catch((e: unknown) => { throw failed(`provider unreachable: ${e instanceof Error ? e.name : 'error'}`); });
+    if (!res.ok) throw failed(`provider returned ${res.status}`);
   }
 }
 
@@ -45,14 +53,11 @@ export class EmailService {
 @Injectable()
 export class PushService {
   private readonly log = new Logger('Push');
-  constructor(@InjectRepository(PushToken) private readonly tokens: Repository<PushToken>) {}
   /** Best effort: a failed push must never fail the request that caused it. */
-  async notify(userIds: string[], title: string, body: string, data: Record<string, string> = {}): Promise<void> {
-    if (!userIds.length) return;
+  async send(rows: Array<{ to: string; body: string; data: Record<string, string> }>): Promise<void> {
     try {
-      const rows = await this.tokens.find({ where: { userId: In(userIds) } });
       for (let i = 0; i < rows.length; i += 100) {
-        const res = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', ...timeout(8000), headers: { 'content-type': 'application/json' }, body: JSON.stringify(rows.slice(i, i + 100).map((r) => ({ to: r.token, title, body, data, sound: 'default' }))) });
+        const res = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', ...timeout(8000), headers: { 'content-type': 'application/json' }, body: JSON.stringify(rows.slice(i, i + 100).map((r) => ({ ...r, title: 'PointMe', sound: 'default' }))) });
         if (!res.ok) this.log.warn(`expo returned ${res.status}`);
       }
     } catch (e) { this.log.warn(`push failed: ${String(e)}`); }
@@ -62,32 +67,40 @@ export class PushService {
 export type PaymentState = 'pending' | 'paid' | 'failed';
 @Injectable()
 export class PaymentGateway {
+  private readonly log = new Logger('Payments');
   get name() { return config().PAYMENT_PROVIDER; }
   private async momoToken(): Promise<string> {
     const c = config();
-    const res = await fetch(`${c.MOMO_BASE_URL}/collection/token/`, { method: 'POST', ...timeout(10_000), headers: { authorization: `Basic ${Buffer.from(`${c.MOMO_API_USER}:${c.MOMO_API_KEY}`).toString('base64')}`, 'ocp-apim-subscription-key': c.MOMO_SUBSCRIPTION_KEY ?? '' } });
-    if (!res.ok) throw new AppError(502, 'PAYMENT_UNAVAILABLE', 'Mobile Money is not answering. Please try again.');
+    const res = await fetch(`${c.MOMO_BASE_URL}/collection/token/`, { method: 'POST', ...timeout(10_000), headers: { authorization: `Basic ${Buffer.from(`${c.MOMO_API_USER}:${c.MOMO_API_KEY}`).toString('base64')}`, 'ocp-apim-subscription-key': c.MOMO_SUBSCRIPTION_KEY ?? '' } }).catch(() => null);
+    if (!res?.ok) throw new AppError(502, 'PAYMENT_UNAVAILABLE', 'Mobile Money is not answering. Please try again.');
     return ((await res.json()) as { access_token: string }).access_token;
   }
   private headers(token: string) { const c = config(); return { authorization: `Bearer ${token}`, 'x-target-environment': c.MOMO_TARGET_ENV ?? 'sandbox', 'ocp-apim-subscription-key': c.MOMO_SUBSCRIPTION_KEY ?? '' }; }
 
-  /** Sends a payment prompt to the customer's phone. */
+  /**
+   * Sends a payment prompt to the customer's phone.
+   * Throws only when MTN clearly refused. If the answer never arrives, the prompt may still be on the phone, so the payment must stay pending.
+   */
   async request(reference: string, phone: string, amount: number, note: string): Promise<void> {
     if (this.name === 'mock') return;
     const c = config();
     const res = await fetch(`${c.MOMO_BASE_URL}/collection/v1_0/requesttopay`, {
       method: 'POST', ...timeout(15_000), headers: { ...this.headers(await this.momoToken()), 'x-reference-id': reference, 'content-type': 'application/json' },
       body: JSON.stringify({ amount: String(amount), currency: c.MOMO_TARGET_ENV === 'sandbox' ? 'EUR' : 'RWF', externalId: reference, payer: { partyIdType: 'MSISDN', partyId: phone.replace('+', '') }, payerMessage: note, payeeNote: note }),
-    });
+    }).catch(() => null);
+    if (!res || res.status >= 500) { this.log.warn(`request ${reference} has no clear answer yet`); return; }
     if (res.status !== 202) throw new AppError(502, 'PAYMENT_UNAVAILABLE', 'Mobile Money did not accept the request. Please try again.');
   }
   /** We always ask the provider. A webhook body or the app is never trusted as proof of payment. */
-  async status(reference: string): Promise<PaymentState> {
-    if (this.name === 'mock') return 'paid';
-    const res = await fetch(`${config().MOMO_BASE_URL}/collection/v1_0/requesttopay/${reference}`, { ...timeout(10_000), headers: this.headers(await this.momoToken()) });
-    if (!res.ok) return 'pending';
-    const s = ((await res.json()) as { status: string }).status;
-    return s === 'SUCCESSFUL' ? 'paid' : s === 'FAILED' ? 'failed' : 'pending';
+  async status(reference: string, phone: string): Promise<PaymentState> {
+    // The sandbox approves everyone except numbers ending in 9, so the refusal can be tried too.
+    if (this.name === 'mock') return phone.endsWith('9') ? 'failed' : 'paid';
+    try {
+      const res = await fetch(`${config().MOMO_BASE_URL}/collection/v1_0/requesttopay/${reference}`, { ...timeout(10_000), headers: this.headers(await this.momoToken()) });
+      if (!res.ok) return 'pending';
+      const s = ((await res.json()) as { status: string }).status;
+      return s === 'SUCCESSFUL' ? 'paid' : s === 'FAILED' ? 'failed' : 'pending';
+    } catch { this.log.warn(`status of ${reference} is unknown for now`); return 'pending'; }
   }
 }
 
@@ -119,14 +132,16 @@ export class AiService {
   }
 }
 
+/** Photo bytes go to S3-compatible storage (Cloudflare R2) when its keys are set, and into the database until then. */
 @Injectable()
 export class StorageService {
-  async presign(userId: string, contentType: string, bytes: number): Promise<{ key: string; uploadUrl: string }> {
+  get kind(): 'db' | 's3' { const c = config(); return c.S3_ENDPOINT && c.S3_BUCKET && c.S3_ACCESS_KEY_ID && c.S3_SECRET_ACCESS_KEY ? 's3' : 'db'; }
+  private async client() {
     const c = config();
-    if (!c.S3_ENDPOINT || !c.S3_BUCKET || !c.S3_ACCESS_KEY_ID || !c.S3_SECRET_ACCESS_KEY) throw new AppError(503, 'STORAGE_OFF', 'Photo upload is not set up yet.');
-    const [{ S3Client, PutObjectCommand }, { getSignedUrl }] = await Promise.all([import('@aws-sdk/client-s3'), import('@aws-sdk/s3-request-presigner')]);
-    const s3 = new S3Client({ endpoint: c.S3_ENDPOINT, region: c.S3_REGION, forcePathStyle: true, credentials: { accessKeyId: c.S3_ACCESS_KEY_ID, secretAccessKey: c.S3_SECRET_ACCESS_KEY } });
-    const key = `uploads/${userId}/${crypto.randomUUID()}`;
-    return { key, uploadUrl: await getSignedUrl(s3, new PutObjectCommand({ Bucket: c.S3_BUCKET, Key: key, ContentType: contentType, ContentLength: bytes }), { expiresIn: 300 }) };
+    const sdk = await import('@aws-sdk/client-s3');
+    return { sdk, bucket: c.S3_BUCKET!, s3: new sdk.S3Client({ endpoint: c.S3_ENDPOINT!, region: c.S3_REGION, forcePathStyle: true, credentials: { accessKeyId: c.S3_ACCESS_KEY_ID!, secretAccessKey: c.S3_SECRET_ACCESS_KEY! } }) };
   }
+  async put(id: string, bytes: Buffer): Promise<void> { const { sdk, s3, bucket } = await this.client(); await s3.send(new sdk.PutObjectCommand({ Bucket: bucket, Key: `photos/${id}`, Body: bytes, ContentType: 'image/jpeg' })); }
+  async get(id: string): Promise<Buffer> { const { sdk, s3, bucket } = await this.client(); const r = await s3.send(new sdk.GetObjectCommand({ Bucket: bucket, Key: `photos/${id}` })); return Buffer.from(await r.Body!.transformToByteArray()); }
+  async remove(ids: string[]): Promise<void> { if (!ids.length) return; const { sdk, s3, bucket } = await this.client(); await s3.send(new sdk.DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: ids.map((id) => ({ Key: `photos/${id}` })) } })); }
 }

@@ -29,16 +29,19 @@ export const createJobSchema = z.object({
   urgency: z.enum(['now', 'today', 'flexible']).default('today'),
   area: z.string().trim().min(2).max(80),
   ...point,
+  /** Made by the client. Sending the same form twice returns the first job instead of making a second. */
+  requestKey: z.uuid().optional(),
 });
 export const nearbySchema = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180), radiusKm: z.coerce.number().min(1).max(20).default(5), category: z.enum(CATEGORY_IDS).optional() });
 export const createOfferSchema = z.object({ price: z.number().int().min(1000).max(2_000_000), etaMinutes: z.number().int().min(5).max(10080), message: z.string().trim().max(300).default('') });
 export const messageSchema = z.object({ body: z.string().trim().min(1).max(1000) });
 export const reviewSchema = z.object({ stars: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default('') });
-export const reportSchema = z.object({ jobId: z.uuid(), reason: z.enum(['safety', 'no_show', 'fraud', 'abuse', 'other']), details: z.string().trim().max(1000).default('') });
+export const REPORT_REASONS = ['safety', 'identity', 'no_show', 'price', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const reportSchema = z.object({ jobId: z.uuid(), reason: z.enum(REPORT_REASONS), details: z.string().trim().max(1000).default('') });
 export const checkoutSchema = z.object({ plan: z.enum(['weekly', 'monthly']) });
 export const draftSchema = z.object({ text: z.string().trim().min(5).max(500) });
 export const pushTokenSchema = z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/) });
-export const presignSchema = z.object({ contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']), bytes: z.number().int().positive().max(5_000_000) });
 export const resolveReportSchema = z.object({ note: z.string().trim().min(3).max(500), suspendUserId: z.uuid().optional(), outcome: z.enum(['completed', 'cancelled']).default('cancelled') });
 
 export type CreateJob = z.infer<typeof createJobSchema>;

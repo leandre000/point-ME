@@ -3,6 +3,8 @@ import { z } from 'zod';
 const optional = z.string().optional().transform((v) => (v ? v : undefined));
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /** staging allows the labelled sandbox providers on a public test site. production never does. */
+  APP_ENV: z.enum(['local', 'staging', 'production']).optional(),
   PORT: z.coerce.number().default(4000),
   DATABASE_URL: z.string().min(1),
   DATABASE_SSL: z.enum(['true', 'false']).default('false'),
@@ -11,7 +13,9 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
   /** Shared with the web server so it can pass on the real visitor's IP for rate limiting. */
   WEB_PROXY_SECRET: optional,
-  SMS_PROVIDER: z.enum(['console', 'africastalking']).default('console'),
+  SMS_PROVIDER: z.enum(['console', 'sandbox', 'africastalking']).default('console'),
+  /** Staging only: the numbers that may sign in, separated by commas, and the one code they all use. */
+  SANDBOX_PHONES: optional, SANDBOX_CODE: optional,
   AT_USERNAME: optional, AT_API_KEY: optional, AT_SENDER_ID: optional,
   PAYMENT_PROVIDER: z.enum(['mock', 'momo']).default('mock'),
   MOMO_BASE_URL: optional, MOMO_SUBSCRIPTION_KEY: optional, MOMO_API_USER: optional, MOMO_API_KEY: optional, MOMO_TARGET_ENV: optional,
@@ -19,8 +23,15 @@ const schema = z.object({
   S3_ENDPOINT: optional, S3_REGION: z.string().default('auto'), S3_BUCKET: optional, S3_ACCESS_KEY_ID: optional, S3_SECRET_ACCESS_KEY: optional,
   AI_PROVIDER: z.enum(['rules', 'gemini']).default('rules'), AI_API_KEY: optional, AI_MODEL: optional,
 }).superRefine((c, ctx) => {
+  const fail = (message: string) => ctx.addIssue({ code: 'custom', message });
+  if (c.SMS_PROVIDER === 'sandbox' && (!c.SANDBOX_PHONES || !/^\d{6}$/.test(c.SANDBOX_CODE ?? ''))) fail('SMS_PROVIDER=sandbox needs SANDBOX_PHONES and a 6-digit SANDBOX_CODE.');
+  if (c.SMS_PROVIDER === 'africastalking' && c.NODE_ENV === 'production' && (!c.AT_USERNAME || !c.AT_API_KEY)) fail('SMS_PROVIDER=africastalking needs AT_USERNAME and AT_API_KEY.');
+  if (c.PAYMENT_PROVIDER === 'momo' && c.NODE_ENV === 'production' && !(c.MOMO_BASE_URL && c.MOMO_SUBSCRIPTION_KEY && c.MOMO_API_USER && c.MOMO_API_KEY && c.MOMO_TARGET_ENV)) fail('PAYMENT_PROVIDER=momo needs every MOMO_ setting.');
   if (c.NODE_ENV !== 'production') return;
-  if (c.SMS_PROVIDER === 'console') ctx.addIssue({ code: 'custom', message: 'SMS_PROVIDER=console would print login codes to the logs. Set a real provider in production.' });
+  if (c.SMS_PROVIDER === 'console') fail('SMS_PROVIDER=console would print login codes to the logs. Set a real provider in production.');
+  if (c.APP_ENV === 'staging') return;
+  if (c.SMS_PROVIDER === 'sandbox') fail('SMS_PROVIDER=sandbox lets listed numbers in with a shared code. It is for APP_ENV=staging only.');
+  if (c.PAYMENT_PROVIDER === 'momo' && c.MOMO_TARGET_ENV === 'sandbox') fail('MOMO_TARGET_ENV=sandbox is for APP_ENV=staging only.');
   if (c.PAYMENT_PROVIDER === 'mock') ctx.addIssue({ code: 'custom', message: 'PAYMENT_PROVIDER=mock gives plans away for free. Set a real provider in production.' });
 });
 
@@ -32,3 +43,5 @@ export function parseConfig(env: NodeJS.ProcessEnv): Config {
   return parsed.data;
 }
 export function config(): Config { return (cached ??= parseConfig(process.env)); }
+/** True when money or SMS are pretend. The apps show a banner. */
+export const isSandbox = (c = config()): boolean => c.SMS_PROVIDER !== 'africastalking' || c.PAYMENT_PROVIDER === 'mock' || c.MOMO_TARGET_ENV === 'sandbox';

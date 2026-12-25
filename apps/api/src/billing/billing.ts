@@ -4,7 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
 import { checkoutSchema, formatRwf, needsPlan, PLANS, type PlanId } from '@pointme/shared';
 import { randomUUID } from 'node:crypto';
-import { DataSource, MoreThan, Repository } from 'typeorm';
+import { Between, DataSource, MoreThan, Repository } from 'typeorm';
 import { CurrentUser } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
 import { Payment, Subscription, User } from '../db/entities.js';
@@ -18,25 +18,33 @@ export class BillingService {
     return this.subs.findOne({ where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } });
   }
 
-  /** Called before a NEW offer only. Jobs already matched can always be finished. */
-  async assertCanOffer(user: User): Promise<void> {
+  /** Asked before a NEW offer only. Jobs already matched can always be finished. */
+  async canOffer(user: User): Promise<boolean> {
     const sub = await this.active(user.id);
-    if (needsPlan(user.worker?.jobsCompleted ?? 0, sub?.endsAt ?? null)) throw new AppError(402, 'PLAN_REQUIRED', 'You have finished your two free jobs. Choose a plan to keep sending offers.', { plans: PLANS });
+    return !needsPlan(user.worker?.jobsCompleted ?? 0, sub?.endsAt ?? null);
   }
+  planRequired() { return new AppError(402, 'PLAN_REQUIRED', 'You have finished your two free jobs. Choose a plan to keep sending offers.', { plans: PLANS }); }
 
   async checkout(user: User, plan: PlanId): Promise<Payment> {
     if (!user.worker) throw new AppError(409, 'NOT_A_WORKER', 'Only people who offer services need a plan. Asking for help is always free.');
-    const payment = await this.payments.save({ id: randomUUID(), userId: user.id, plan, amount: PLANS[plan].priceRwf, provider: this.gateway.name, status: 'pending' });
+    const { payment, repeated } = await this.db.transaction(async (tx) => {
+      await tx.findOneOrFail(User, { where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
+      // A second tap while the first prompt is still on the phone continues that payment instead of asking twice.
+      const waiting = await tx.findOneBy(Payment, { userId: user.id, plan, status: 'pending', createdAt: MoreThan(new Date(Date.now() - 5 * 60_000)) });
+      if (waiting) return { payment: waiting, repeated: true };
+      return { payment: await tx.save(Payment, { id: randomUUID(), userId: user.id, plan, amount: PLANS[plan].priceRwf, provider: this.gateway.name, status: 'pending' as const }), repeated: false };
+    });
+    if (repeated) return payment;
     try { await this.gateway.request(payment.id, user.phone, payment.amount, `PointMe ${PLANS[plan].name}`); } catch (e) { await this.payments.update(payment.id, { status: 'failed' }); throw e; }
     return payment;
   }
 
   /** Idempotent. The row lock means two polls can never grant two plans for one payment. */
-  async confirm({ id: userId, email }: User, id: string): Promise<{ status: string; endsAt: Date | null }> {
+  async confirm({ id: userId, email, phone }: Pick<User, 'id' | 'email' | 'phone'>, id: string): Promise<{ status: string; endsAt: Date | null }> {
     const known = await this.payments.findOneBy({ id, userId });
     if (!known) throw new AppError(404, 'NOT_FOUND', 'Payment not found.');
     if (known.status !== 'pending') return { status: known.status, endsAt: (await this.active(userId))?.endsAt ?? null };
-    const state = await this.gateway.status(id);
+    const state = await this.gateway.status(id, phone);
     const result = await this.db.transaction(async (tx) => {
       // Lock the person, not just the payment, so two different payments still stack instead of overlapping.
       await tx.findOneOrFail(User, { where: { id: userId }, lock: { mode: 'pessimistic_write' } });
@@ -52,6 +60,14 @@ export class BillingService {
     });
     if ('granted' in result && email) void this.email.send(email, 'Your PointMe receipt', `We received ${formatRwf(known.amount)} for your ${PLANS[known.plan].name} plan. It is active until ${result.endsAt?.toDateString()}. Reference: ${id}`);
     return { status: result.status, endsAt: result.endsAt };
+  }
+
+  /** Finds approvals that arrived after the person closed the page. MTN gives up on a prompt long before a day has passed. */
+  async settlePending(): Promise<number> {
+    const rows = await this.payments.find({ where: { status: 'pending', createdAt: Between(new Date(Date.now() - 86_400_000), new Date(Date.now() - 60_000)) }, relations: { user: true }, order: { createdAt: 'ASC' }, take: 50 });
+    let settled = 0;
+    for (const p of rows) if ((await this.confirm(p.user, p.id)).status !== 'pending') settled++;
+    return settled;
   }
 }
 

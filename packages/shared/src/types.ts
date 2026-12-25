@@ -1,5 +1,6 @@
 import type { CategoryId, PlanId } from './catalog.js';
 import type { JobStatus, TrustLevel } from './domain.js';
+import type { MessageKey } from './i18n.js';
 
 /** Response shapes shared by the API, web and mobile clients. */
 export interface PersonView { id: string; name: string; ratingAvg: number; ratingCount: number; jobsCompleted: number; idVerified: boolean; trustLevel: TrustLevel; headline: string | null }
@@ -9,10 +10,20 @@ export interface JobView {
   urgency: 'now' | 'today' | 'flexible'; status: JobStatus; area: string; lat: number; lng: number; exactLocation: boolean;
   distanceKm: number | null; createdAt: string; expiresAt: string; role: 'client' | 'worker' | 'viewer';
   clientDone: boolean; workerDone: boolean; client: PersonView; worker: PersonView | null; offers: OfferView[]; offerCount: number; reviewedByMe: boolean;
-  /** Only present for the two matched parties. */
+  /** Photo IDs. Load each from /jobs/:id/photos/:photoId. */
+  photos: string[];
+  /** Only present for the two matched people, while the job is active. */
   contactPhone: string | null;
 }
 export interface MessageView { id: string; jobId: string; senderId: string; body: string; createdAt: string }
-export interface MeView { id: string; phone: string; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; worker: (PersonView & { skills: CategoryId[]; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean }
+export interface MeView { id: string; phone: string; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; worker: (PersonView & { skills: CategoryId[]; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
+export interface AlertView { id: string; key: MessageKey; values: Record<string, string>; jobId: string | null; createdAt: string; read: boolean }
+export interface WorkerNearView extends PersonView { skills: CategoryId[]; lat: number; lng: number }
+export interface ReviewView { id: string; stars: number; comment: string; createdAt: string }
+export interface ProfileView extends PersonView { skills: CategoryId[]; reviews: ReviewView[] }
+export interface SiteView { sandbox: boolean }
+export interface AdminReportView { id: string; reason: string; details: string; createdAt: string; jobId: string; jobTitle: string; jobStatus: JobStatus; reporter: { id: string; name: string; phone: string }; subject: { id: string; name: string; phone: string } }
+export interface AdminWorkerView { id: string; name: string; phone: string; headline: string; skills: CategoryId[] }
+export interface AuditView { id: string; action: string; actorName: string; targetId: string; note: string; createdAt: string }
 export interface Tokens { accessToken: string; refreshToken: string }
 export interface ApiError { code: string; message: string; requestId?: string; details?: unknown }

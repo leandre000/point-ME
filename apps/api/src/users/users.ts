@@ -1,12 +1,13 @@
 import { Controller, Delete, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, FREE_WORKER_JOBS, inServiceArea, nearbySchema, needsPlan, presignSchema, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type CategoryId, type MeView, type PersonView, type WorkerProfileInput } from '@pointme/shared';
+import { approximate, FREE_WORKER_JOBS, inServiceArea, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
 import { DataSource, In, Repository } from 'typeorm';
+import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { CurrentUser } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
-import { AuditLog, Job, Message, OtpCode, Payment, PushToken, RefreshToken, Review, User, WorkerProfile } from '../db/entities.js';
+import { Alert, AuditLog, Job, JobPhoto, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, User, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/integrations.js';
 
 export function personView(u: User): PersonView {
@@ -25,18 +26,20 @@ export interface Nearby { lat: number; lng: number; radiusKm: number; category?:
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly db: DataSource, private readonly billing: BillingService, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>) {}
+  constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly alerts: AlertsService, private readonly storage: StorageService, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>) {}
 
   async me(id: string): Promise<MeView> {
     const u = await this.users.findOneOrFail({ where: { id }, relations: { worker: true } });
     const sub = await this.billing.active(id);
     const w = u.worker;
     const done = w?.jobsCompleted ?? 0;
+    const week = w ? await this.db.getRepository(Job).createQueryBuilder('j').select('count(*)::int', 'jobs').addSelect('coalesce(sum(j."agreedPrice"), 0)::int', 'earned').where(`j."workerId" = :id AND j.status = 'completed' AND j."completedAt" > now() - interval '7 days'`, { id }).getRawOne<{ jobs: number; earned: number }>() : null;
     return {
       id, phone: u.phone, name: u.name, email: u.email, locale: u.locale, isAdmin: u.isAdmin,
       worker: w ? { ...personView(u), skills: w.skills, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
       freeJobsLeft: Math.max(0, FREE_WORKER_JOBS - done), needsPlan: Boolean(w) && needsPlan(done, sub?.endsAt ?? null),
+      week: week ?? { jobs: 0, earned: 0 }, unreadAlerts: await this.alerts.unread(id),
     };
   }
 
@@ -47,7 +50,7 @@ export class UsersService {
     return this.me(user.id);
   }
 
-  async nearbyWorkers(viewerId: string, q: Nearby) {
+  async nearbyWorkers(viewerId: string, q: Nearby): Promise<WorkerNearView[]> {
     const qb = this.workers.createQueryBuilder('w').innerJoinAndSelect('w.user', 'u')
       .where(boxSql('w')).andWhere(`${distanceSql('w')} <= :r`).andWhere('w."isAvailable" AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND w."userId" <> :viewerId')
       .setParameters({ lat: q.lat, lng: q.lng, r: q.radiusKm, viewerId }).take(50);
@@ -55,26 +58,39 @@ export class UsersService {
     return (await qb.getMany()).map((w) => ({ ...personView(Object.assign(w.user, { worker: w })), skills: w.skills, ...approximate(w) }));
   }
 
-  async profile(id: string) {
+  async profile(id: string): Promise<ProfileView> {
     const u = await this.users.findOne({ where: { id }, relations: { worker: true } });
     if (!u || u.deletedAt) throw new AppError(404, 'NOT_FOUND', 'Profile not found.');
     const reviews = await this.db.getRepository(Review).find({ where: { subjectId: id }, order: { createdAt: 'DESC' }, take: 20, select: { id: true, stars: true, comment: true, createdAt: true } });
-    return { ...personView(u), skills: u.worker?.skills ?? [], reviews };
+    return { ...personView(u), skills: u.worker?.skills ?? [], reviews: reviews.map((r) => ({ id: r.id, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })) };
   }
 
   /** Data access right: everything we hold that the person gave us. */
   async exportData(id: string) {
-    const [me, jobs, messages, reviews, payments] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy([{ clientId: id }, { workerId: id }]), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id })]);
-    return { exportedAt: new Date(), me, jobs, messages, reviews, payments };
+    const [me, jobs, work, offers, messages, reviews, payments] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
+      // The client's exact place belongs to the client, so a worker's copy leaves it out.
+      this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id })]);
+    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments };
   }
 
   /** Erasure right: identity is removed; job and payment records stay without a name for accounting and safety. */
   async erase(user: User): Promise<void> {
-    await this.db.transaction(async (tx) => {
+    const files = await this.db.transaction(async (tx) => {
+      // The same lock that posting a job takes, so no new job can slip in while the account closes.
+      await tx.findOneOrFail(User, { where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
       const live = await tx.countBy(Job, [{ clientId: user.id, status: In(['matched', 'disputed']) }, { workerId: user.id, status: In(['matched', 'disputed']) }]);
       if (live) throw new AppError(409, 'ACTIVE_JOB', 'Finish or cancel your current job before deleting your account.');
       await tx.update(Job, { clientId: user.id, status: 'open' }, { status: 'cancelled' });
-      await tx.update(Job, { clientId: user.id }, { description: '', lat: 0, lng: 0, area: 'removed' });
+      await tx.update(Job, { clientId: user.id }, { title: 'Removed', description: '', lat: 0, lng: 0, area: 'removed' });
+      const photos = await tx.find(JobPhoto, { where: { job: { clientId: user.id } } });
+      if (photos.length) await tx.delete(JobPhoto, photos.map((p) => p.id));
+      await tx.update(Offer, { workerId: user.id }, { message: '' });
+      await tx.update(Review, { authorId: user.id }, { comment: '' });
+      await tx.delete(Alert, { userId: user.id });
+      // Alerts already sent to other people carry this person's name.
+      await tx.query(`UPDATE alerts a SET "values" = a."values" || '{"name":"Deleted member"}' FROM jobs j WHERE a."jobId" = j.id AND a."values"->>'name' = $2 AND (j."clientId" = $1 OR j."workerId" = $1 OR EXISTS (SELECT 1 FROM offers o WHERE o."jobId" = j.id AND o."workerId" = $1))`, [user.id, user.name]);
+      // After the alerts, because the offers are how they are found.
+      await tx.query(`DELETE FROM offers o USING jobs j WHERE o."jobId" = j.id AND o."workerId" = $1 AND j.status = 'open'`, [user.id]);
       await tx.update(Message, { senderId: user.id }, { body: '[deleted]' });
       await tx.delete(RefreshToken, { userId: user.id });
       await tx.delete(PushToken, { userId: user.id });
@@ -82,20 +98,23 @@ export class UsersService {
       await tx.delete(OtpCode, { phone: user.phone });
       await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', email: null, deletedAt: new Date() });
       await tx.insert(AuditLog, { actorId: user.id, action: 'account.erased', targetId: user.id, data: {} });
+      return photos.filter((p) => p.storage === 's3').map((p) => p.id);
     });
+    await this.storage.remove(files);
   }
 }
 
 @ApiTags('people') @ApiBearerAuth() @Controller()
 export class UsersController {
-  constructor(private readonly svc: UsersService, private readonly storage: StorageService, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(PushToken) private readonly tokens: Repository<PushToken>) {}
+  constructor(private readonly svc: UsersService, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(PushToken) private readonly tokens: Repository<PushToken>) {}
   @Get('me') me(@CurrentUser() u: User) { return this.svc.me(u.id); }
   @Patch('me') async update(@CurrentUser() u: User, @ZBody(updateMeSchema) b: Partial<User>) { if (Object.keys(b).length) await this.users.update(u.id, b); return this.svc.me(u.id); }
   @Get('me/export') export(@CurrentUser() u: User) { return this.svc.exportData(u.id); }
   @Delete('me') @HttpCode(204) erase(@CurrentUser() u: User) { return this.svc.erase(u); }
   @Put('me/worker') worker(@CurrentUser() u: User, @ZBody(workerProfileSchema) b: WorkerProfileInput) { return this.svc.upsertWorker(u, b); }
   @Post('me/push-tokens') @HttpCode(204) async push(@CurrentUser() u: User, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.save({ token: b.token, userId: u.id }); }
-  @Post('files/presign') presign(@CurrentUser() u: User, @ZBody(presignSchema) b: { contentType: string; bytes: number }) { return this.storage.presign(u.id, b.contentType, b.bytes); }
+  /** On sign-out, so the next person on this phone does not get these alerts. */
+  @Delete('me/push-tokens') @HttpCode(204) async unpush(@CurrentUser() u: User, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.delete({ token: b.token, userId: u.id }); }
   @Get('workers/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearbyWorkers(u.id, q); }
   @Get('people/:id') profile(@Param('id', ParseUUIDPipe) id: string) { return this.svc.profile(id); }
 }

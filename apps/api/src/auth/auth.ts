@@ -22,9 +22,9 @@ export class AuthService {
   async requestOtp(phone: string): Promise<{ sent: true }> {
     const last = await this.otps.findOneBy({ phone });
     if (last && Date.now() - last.sentAt.getTime() < MIN) throw new AppError(429, 'OTP_TOO_SOON', 'A code was just sent. Wait one minute before asking for another.');
-    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const code = this.sms.code(phone, randomInt(0, 1_000_000).toString().padStart(6, '0'));
     await this.otps.save({ phone, codeHash: hash(`${phone}:${code}`), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + 5 * MIN) });
-    await this.sms.send(phone, `${code} is your PointMe code. It expires in 5 minutes. Never share it.`);
+    try { await this.sms.send(phone, `${code} is your PointMe code. It expires in 5 minutes. Never share it.`); } catch (e) { await this.otps.delete({ phone }); throw e; } // Nothing arrived, so the one-minute wait does not apply.
     return { sent: true };
   }
 

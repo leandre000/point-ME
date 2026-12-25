@@ -32,5 +32,7 @@ export class RealtimeGateway implements OnGatewayConnection {
   }
 
   toJob(jobId: string, event: string, data: unknown) { this.server?.to(`job:${jobId}`).emit(event, data); }
+  /** A suspended person must not keep listening on an old connection. */
+  disconnect(userId: string) { this.server?.in(`user:${userId}`).disconnectSockets(true); }
   toUser(userId: string, event: string, data: unknown) { this.server?.to(`user:${userId}`).emit(event, data); }
 }

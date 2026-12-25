@@ -37,6 +37,12 @@ export class ErrorFilter implements ExceptionFilter {
       const status = error.getStatus();
       return res.status(status).json({ code: status === 429 ? 'RATE_LIMITED' : `HTTP_${status}`, message: status === 429 ? 'Too many attempts. Wait a minute and try again.' : error.message, requestId });
     }
+    // Body parser errors (too large, cut off) carry their own status.
+    const status = (error as { statusCode?: unknown } | null)?.statusCode;
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      const photo = status === 413 && ctx.getRequest<Request>().headers['content-type'] === 'image/jpeg';
+      return res.status(status).json({ code: photo ? 'PHOTO_INVALID' : `HTTP_${status}`, message: photo ? 'Use a JPEG photo under 600 KB.' : 'We could not read that request.', requestId });
+    }
     log.error(JSON.stringify({ requestId, error: error instanceof Error ? error.stack : String(error) }));
     return res.status(500).json({ code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.', requestId });
   }
