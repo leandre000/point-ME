@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { io } from 'socket.io-client';
-import { api, API_URL, getAccess, RequestError } from './api';
+import { api, API_URL, getAccess, refresh, RequestError } from './api';
 
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
@@ -29,6 +30,14 @@ export function useLive(onChange: () => void, jobId?: string) {
     const socket = io(API_URL, { auth: (send) => send({ token: getAccess() }), transports: ['websocket'] });
     socket.on('ready', () => { if (jobId) socket.emit('job:join', jobId); cb.current(); });
     for (const e of ['offer:new', 'job:update', 'message', 'alert']) socket.on(e, () => cb.current());
-    return () => { socket.close(); };
+    // The server hangs up when the 15-minute pass has run out, and the library does not try again after that.
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const renew = () => { refresh().then((ok) => { if (ok && !gone) socket.connect(); }).catch(() => { if (!gone) retry = setTimeout(renew, 10_000); }); };
+    let last = 0;
+    let gone = false;
+    socket.on('disconnect', (why) => { if (why !== 'io server disconnect') return; const wait = Date.now() - last < 30_000 ? 30_000 : 0; last = Date.now(); retry = setTimeout(renew, wait); });
+    // Nothing arrives while the phone sleeps, so ask again as soon as the app is back in front.
+    const front = AppState.addEventListener('change', (s) => { if (s === 'active') cb.current(); });
+    return () => { gone = true; clearTimeout(retry); front.remove(); socket.off('disconnect'); socket.close(); };
   }, [jobId]);
 }
