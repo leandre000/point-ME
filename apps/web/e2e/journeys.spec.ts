@@ -17,7 +17,10 @@ async function look(page: Page, name: string) {
 }
 async function person(browser: Browser, phone: string, name: string, viewport = PHONE): Promise<Page> {
   // Each person has their own address, as real visitors do, so the sign-in limit counts them separately.
-  const page = await (await browser.newContext({ viewport, extraHTTPHeaders: { 'x-forwarded-for': `10.0.0.${phone.slice(-1)}` } })).newPage();
+  // Only our own site gets the header: the map server's browser rules refuse unknown ones.
+  const context = await browser.newContext({ viewport });
+  await context.route('http://localhost:3000/api/**', (r) => r.continue({ headers: { ...r.request().headers(), 'x-forwarded-for': `10.0.0.${phone.slice(-1)}` } }));
+  const page = await context.newPage();
   page.on('dialog', (d) => void d.accept());
   await page.goto('/login');
   await page.getByLabel('Phone number').fill(phone);

@@ -54,10 +54,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_4a
-          script: |
-            adb install app-release.apk
-            adb emu geo fix 30.1301 -1.9366
-            mkdir -p shots && (cd shots && maestro test -e CODE="$CODE" --debug-output debug ../apps/mobile/e2e/client.yaml) || (adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -60; adb exec-out screencap -p > shots/last.png; exit 1)
+          script: bash apps/mobile/e2e/run.sh
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: android-screens, path: "shots/**/*.png", retention-days: 7 }
+        with: { name: android-screens, path: "shots/*.png", retention-days: 7 }

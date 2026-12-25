@@ -1,6 +1,6 @@
 import { colors, LOCALE_NAMES, LOCALES, space, type MeView, type Tokens } from '@pointme/shared';
-import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Image, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Chip, ErrorNote, Field, Notice, T } from '@/components/ui';
 import { api, saveTokens } from '@/lib/api';
@@ -16,6 +16,13 @@ export default function Login() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [sent, setSent] = useState(false);
+  const askAgain = () => { setSent(false); setCode(''); setError(null); };
+  // On Android, Back on the code step returns to the number instead of leaving the app.
+  useEffect(() => {
+    if (!sent || me) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { setSent(false); setCode(''); return true; });
+    return () => back.remove();
+  }, [sent, me]);
   const next = () => run(async () => {
     if (me) return setMe(await api<MeView>('PATCH', '/me', { name, locale }));
     if (!sent) { await api('POST', '/auth/otp', { phone }); return setSent(true); }
@@ -32,7 +39,7 @@ export default function Login() {
           : <Field label={t('phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="078 000 0000" />}
       <ErrorNote code={error} />
       <Button title={t(me ? 'getStarted' : sent ? 'signIn' : 'sendCode')} tone="main" busy={busy} disabled={me ? name.trim().length < 2 : sent ? code.length !== 6 : phone.length < 9} onPress={() => void next()} />
-      {sent && !me ? <Button title={t('otherNumber')} tone="line" onPress={() => { setSent(false); setCode(''); setError(null); }} /> : null}
+      {sent && !me ? <Button title={t('otherNumber')} tone="line" onPress={askAgain} /> : null}
       {sandbox ? <Notice tone="info">{t('sandbox')}</Notice> : null}
     </ScrollView></KeyboardAvoidingView></SafeAreaView>
   );

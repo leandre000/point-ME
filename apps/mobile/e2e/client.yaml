@@ -8,25 +8,25 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 } # Only shows when the API has answered.
 - tapOn: { below: "Phone number" }
 - inputText: "0780000002"
-- hideKeyboard
+- tapOn: "Phone number"
 - tapOn: "Send code"
 - extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
 - inputText: ${CODE}
-- hideKeyboard
+- tapOn: "Enter your code" # Closes the keyboard. Maestro's hideKeyboard presses Back.
 - tapOn: "Sign in"
 - extendedWaitUntil: { visible: "I need help", timeout: 60000 }
 - takeScreenshot: 02-home
 - tapOn: "Get help"
 - extendedWaitUntil: { visible: "Describe it in your own words", timeout: 20000 }
 - inputText: "Emulator test: kitchen pipe is leaking"
-- hideKeyboard
+- tapOn: "Describe it in your own words"
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Here is what we understood", timeout: 60000 }
 - takeScreenshot: 03-draft
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
 - tapOn: { below: "Neighbourhood" }
 - inputText: "Kimironko"
-- hideKeyboard
+- tapOn: "Neighbourhood"
 - scrollUntilVisible: { element: "Use my location", centerElement: true }
 - tapOn: "Use my location"
 - scrollUntilVisible: { element: "Send to nearby workers" }

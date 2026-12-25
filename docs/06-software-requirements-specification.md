@@ -63,32 +63,32 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | FR-02 | A code expires after 5 minutes, works once, and locks after 5 wrong tries, including tries sent at the same moment | Must | Tested |
 | FR-03 | A new code can be requested only once a minute for each number | Must | Tested |
 | FR-04 | A session renews itself. Reusing an old renewal token signs out that whole session. | Must | Tested |
-| FR-05 | A person sets a name before posting or offering | Must | Built |
+| FR-05 | A person sets a name before posting or offering | Must | Tested in the browser |
 | FR-06 | A person can export their data | Must | Tested |
 | FR-07 | A person can delete their account when no job is active. Name, phone, messages and places are removed. | Must | Tested |
-| FR-08 | The app works in Kinyarwanda, English and French | Must | Built in part: core labels only |
+| FR-08 | The app works in Kinyarwanda, English and French | Must | Tested. Kinyarwanda needs a native check (B6). |
 
 ### 3.2 Jobs
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-10 | Plain words become a draft with trade, title, urgency and price guide | Must | Tested |
-| FR-11 | The client can change every field of the draft | Must | Built |
+| FR-11 | The client can change every field of the draft | Must | Tested in the browser |
 | FR-12 | Words such as smoke, sparks or gas show a safety warning first | Must | Tested |
 | FR-13 | Jobs outside the pilot area are refused with a clear message | Must | Tested |
-| FR-14 | A job expires after 2, 12 or 72 hours depending on urgency | Must | Built |
-| FR-15 | A client can have up to 5 open jobs | Should | Built |
-| FR-16 | Available workers in range with the right skill get an alert | Must | Built |
+| FR-14 | A job expires after 2, 12 or 72 hours depending on urgency | Must | Tested |
+| FR-15 | A client can have up to 5 open jobs | Should | Tested |
+| FR-16 | Available workers in range with the right skill get an alert | Must | Tested in the app. Phone push needs an Expo account (B4). |
 | FR-17 | Before a match, others see only an approximate place and no phone number | Must | Tested |
-| FR-18 | A client can add photos | Should | Planned |
+| FR-18 | A client can add photos | Should | Tested |
 
 ### 3.3 Offers and matching
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-20 | A worker sends a price, arrival time and optional message. Sending again updates the offer. | Must | Built |
+| FR-20 | A worker sends a price, arrival time and optional message. Sending again updates the offer. | Must | Tested |
 | FR-21 | A worker sees only their own offer. The client sees all. | Must | Tested |
-| FR-22 | A worker cannot offer on a trade that is not in their profile, or on their own job | Must | Tested in part |
+| FR-22 | A worker cannot offer on a trade that is not in their profile, or on their own job | Must | Tested |
 | FR-23 | Plumbing, electrical and cleaning offers need a checked ID | Must | Tested |
 | FR-24 | Only the client can accept, and two accepts at once produce one match | Must | Tested |
 | FR-25 | A match reveals the exact place and both phone numbers to those two people only | Must | Tested |
@@ -101,7 +101,7 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | FR-31 | Messages arrive live and are also stored | Must | Tested |
 | FR-32 | A job completes only when both sides confirm, and counts once | Must | Tested |
 | FR-33 | Each side can review once, after completion | Must | Tested |
-| FR-34 | Either side can cancel a matched job | Must | Built |
+| FR-34 | Either side can cancel a matched job | Must | Tested |
 
 ### 3.5 Plans and payment
 
@@ -120,11 +120,11 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-50 | Either matched person can report a problem. The job becomes under review. | Must | Tested |
-| FR-51 | The report screen shows the police number, 112, first | Must | Built |
+| FR-51 | The report screen shows the police number, 112, first | Must | Tested in the browser |
 | FR-52 | Only staff can close a job under review | Must | Tested |
 | FR-53 | Staff can suspend only a person named in the report. Suspension ends sessions at once. | Must | Tested |
-| FR-54 | Staff confirm an ID check without storing the ID number | Must | Built |
-| FR-55 | Every staff action is written to a permanent record | Must | Built |
+| FR-54 | Staff confirm an ID check without storing the ID number | Must | Tested |
+| FR-55 | Every staff action is written to a permanent record | Must | Tested |
 
 ## 4. Quality requirements
 
@@ -135,10 +135,10 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | NF-03 | Service is available 99.5% of each month after launch | Uptime monitor | Planned |
 | NF-04 | A lost database can be restored in 1 hour, losing at most 24 hours of data | Restore drill each quarter | Scripts tested locally |
 | NF-05 | Text contrast meets WCAG 2.2 AA, and touch targets are at least 44 px | Accessibility scan and review | Built in part |
-| NF-06 | No code, token, phone number or message body in production logs | Log review before launch | Built |
+| NF-06 | No code, token, phone number or message body in production logs | Log review before launch | Checked on the live test API logs, 25 December 2026 |
 | NF-07 | Production refuses to start with test payment or test SMS settings | Automated test | Tested |
 | NF-08 | All traffic uses HTTPS | Host settings | Planned |
-| NF-09 | Every change passes lint, types, tests and build before merging | CI | Built |
+| NF-09 | Every change passes lint, types, tests and build before merging | CI | In use on every pull request |
 | NF-10 | A missed live event never leaves wrong information on screen | Events only trigger a reload | Built |
 
 ## 5. Outside connections

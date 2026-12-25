@@ -65,7 +65,7 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-43 | Must | Done with the sandbox. MoMo code has never run against MTN (B2). | `api/src/billing`, `integrations` | API, Browser: declined payment |
 | FR-44 | Must | Done | `api/src/billing` | API |
 | FR-45 | Must | Done | `api/src/billing` | API |
-| FR-46 | Must | Done | `mobile/src/app/index.tsx`, `profile.tsx` | Code review |
+| FR-46 | Must | Done | `mobile/src/app/index.tsx`, `profile.tsx` | Emulator: `apps/mobile/e2e/worker.yaml` |
 
 ## Safety and staff
 
