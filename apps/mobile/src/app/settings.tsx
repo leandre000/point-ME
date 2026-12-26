@@ -1,5 +1,6 @@
-import { ALERT_TYPES, colors, LOCALE_NAMES, LOCALES, space, SUPPORT_EMAIL, WEB_URL, type AlertType, type BlockedView, type MessageKey, type MeView, type SessionView } from '@pointme/shared';
+import { ALERT_TYPES, colors, LOCALE_NAMES, LOCALES, sessionsToShow, space, SUPPORT_EMAIL, WEB_URL, type AlertType, type BlockedView, type MessageKey, type MeView, type SessionView } from '@pointme/shared';
 import Constants from 'expo-constants';
+import { useState } from 'react';
 import { Alert, Linking, Switch, View } from 'react-native';
 import { WaysIn } from '@/components/sign-in';
 import { Button, Card, Chip, ErrorNote, Form, T, Waiting } from '@/components/ui';
@@ -35,12 +36,15 @@ function Devices() {
   const { data, error: loadError, reload } = useApi<SessionView[]>('/me/sessions');
   const { busy, error, run } = useAction();
   const end = (id?: string) => run(async () => { await api('DELETE', id ? `/me/sessions/${id}` : '/me/sessions'); await reload(); });
+  const [all, setAll] = useState(false);
   const others = data?.filter((x) => !x.current) ?? [];
+  const shown = sessionsToShow(data ?? [], all);
   const everywhere = () => Alert.alert(t('signOutOthers'), t('confirmOthers'), [{ text: t('goBack'), style: 'cancel' }, { text: t('signOut'), style: 'destructive', onPress: () => void end() }]);
   return (
     <Card><T v="h2">{t('devices')}</T><T v="small">{t(data && !others.length ? 'onlyHere' : 'devicesHint')}</T>
       {data ? <ErrorNote code={error ?? loadError} /> : <Waiting error={loadError} retry={reload} />}
-      {data?.map((x) => { const name = x.device || t('unknownDevice'); return <View key={x.id} style={line}><View><T v="strong">{name}</T><T v="small">{x.current ? t('thisDevice') : t('lastUsed', { when: date(x.lastUsed) })}</T></View>{x.current ? null : <Button title={`${t('signOut')}: ${name}`} tone="line" disabled={busy} onPress={() => void end(x.id)} />}</View>; })}
+      {shown.map((x) => { const name = x.device || t('unknownDevice'); return <View key={x.id} style={line}><View><T v="strong">{name}</T><T v="small">{x.current ? t('thisDevice') : t('lastUsed', { when: date(x.lastUsed) })}</T></View>{x.current ? null : <Button title={`${t('signOut')}: ${name}`} tone="line" disabled={busy} onPress={() => void end(x.id)} />}</View>; })}
+      {data && shown.length < data.length ? <Button title={t('showAll', { n: data.length })} tone="line" onPress={() => setAll(true)} /> : null}
       {others.length ? <Button title={t('signOutOthers')} icon="signOut" tone="danger" busy={busy} onPress={everywhere} /> : null}
     </Card>
   );

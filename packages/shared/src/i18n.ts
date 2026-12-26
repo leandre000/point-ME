@@ -303,6 +303,7 @@ const text = {
   unknownDevice: ['A phone or browser', 'Telefone cyangwa mushakisha', 'Un téléphone ou un navigateur'],
   thisDevice: ['This one', 'Iyi ukoresha', 'Celui-ci'],
   lastUsed: ['Last used {when}', 'Iheruka gukoreshwa {when}', 'Dernière utilisation : {when}'],
+  showAll: ['Show all ({n})', 'Erekana byose ({n})', 'Tout afficher ({n})'],
   signOutOthers: ['Sign out everywhere else', 'Sohoka ahandi hose', 'Déconnecter partout ailleurs'],
   confirmOthers: ['Sign out on every other phone and browser?', 'Usohoke ku zindi telefone na mushakisha zose?', 'Se déconnecter de tous les autres appareils ?'],
   onlyHere: ['You are signed in only here.', 'Winjiriye hano honyine.', 'Vous êtes connecté ici seulement.'],
