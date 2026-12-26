@@ -1,4 +1,4 @@
-import { formatRwf, minutesUntil, space, type JobView } from '@pointme/shared';
+import { colors, formatRwf, minutesUntil, priceParts, space, type JobView } from '@pointme/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from '@/lib/api';
@@ -14,15 +14,18 @@ export function OfferBox({ job, onSent, onSkip }: { job: JobView; onSent: (j: Jo
   const { busy, error, run } = useAction();
   const [own, setOwn] = useState(Boolean(mine));
   const [price, setPrice] = useState(mine?.price ?? job.suggestedPrice);
+  const [materials, setMaterials] = useState(mine?.materials ?? 0);
+  const parts = priceParts({ price, materials });
+  const tooMuch = materials > 0 && materials >= price;
   const [eta, setEta] = useState(mine?.etaMinutes ?? 30);
   const [message, setMessage] = useState(mine?.message ?? '');
-  const send = (amount: number) => run(async () => onSent(await api<JobView>('POST', `/jobs/${job.id}/offers`, { price: amount, etaMinutes: job.startsAt ? minutesUntil(job.startsAt) : eta, message })));
+  const send = (amount: number) => run(async () => onSent(await api<JobView>('POST', `/jobs/${job.id}/offers`, { price: amount, materials: own ? materials : 0, etaMinutes: job.startsAt ? minutesUntil(job.startsAt) : eta, message })));
   return (
     <View style={{ gap: space.md }}>
       {job.startsAt ? null : <View style={{ gap: space.sm }}><T v="strong">{t('whenArrive')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{[...new Set([...ETAS, eta])].map((m) => <Chip key={m} label={etaLabel(m)} on={eta === m} onPress={() => setEta(m)} />)}</View></View>}
-      {own ? <><PriceStepper label={t('price')} value={price} onChange={setPrice} /><T v="small">{t('noCommission', { price: formatRwf(price) })}</T><Field label={`${t('message')} (${t('optional')})`} value={message} onChangeText={setMessage} maxLength={300} multiline /></> : null}
+      {own ? <><PriceStepper label={t('price')} value={price} onChange={setPrice} /><T v="small">{t('noCommission', { price: formatRwf(price) })}</T><Field label={`${t('materials')} (${t('optional')})`} value={materials ? String(materials) : ''} onChangeText={(v) => setMaterials(Math.min(2_000_000, Number(v.replace(/\D/g, ''))))} keyboardType="number-pad" />{parts ? <T v="small" style={tooMuch ? { color: colors.danger } : undefined}>{tooMuch ? t('materialsTooMuch') : t('priceParts', parts)}</T> : null}<Field label={`${t('message')} (${t('optional')})`} value={message} onChangeText={setMessage} maxLength={300} multiline /></> : null}
       <ErrorNote code={error} />
-      <Button title={own ? t(mine ? 'updateOffer' : 'sendOffer') : t('accept', { price: formatRwf(job.suggestedPrice) })} tone="main" busy={busy} disabled={own && price < 1000} onPress={() => void send(own ? price : job.suggestedPrice)} />
+      <Button title={own ? t(mine ? 'updateOffer' : 'sendOffer') : t('accept', { price: formatRwf(job.suggestedPrice) })} tone="main" busy={busy} disabled={own && (price < 1000 || tooMuch)} onPress={() => void send(own ? price : job.suggestedPrice)} />
       {mine ? null : <View style={{ flexDirection: 'row', gap: space.sm }}><Button style={{ flex: 1 }} title={t(own ? 'back' : 'otherPrice')} tone="line" onPress={() => setOwn(!own)} />{onSkip ? <Button style={{ flex: 1 }} title={t('skip')} tone="line" onPress={onSkip} /> : null}</View>}
     </View>
   );

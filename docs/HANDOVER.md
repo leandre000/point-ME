@@ -60,12 +60,12 @@ What I recommend next, and which paid plans to take when, is in the [roadmap](RO
 
 | What | How | Result |
 |---|---|---|
-| Rules and settings | 39 unit tests | All passed |
-| API with a real PostgreSQL | 32 tests: every role, wrong role, bad input, double send, expired session, two accepts at once, declined payment, erasure | All passed |
-| Web app in Chromium | 6 journeys at phone and desktop width: client, worker and staff from request to review and report, hire again, paywall and declined payment, offline, wrong code, language switch | All passed |
+| Rules and settings | 71 unit tests | All passed |
+| API with a real PostgreSQL | 47 tests: every role, every way to sign in, who can hear a voice note, wrong role, bad input, double send, expired session, two accepts at once, declined payment, erasure | All passed |
+| Web app in Chromium | 7 journeys at phone and desktop width: voice note from a simulated microphone, client, worker and staff from request to review and report, hire again, paywall and declined payment, offline, wrong code, language switch | All passed |
 | Accessibility on the web | axe, WCAG 2.2 AA, on every screen those journeys stop on | No violations |
-| Live API, full core flow | `scripts/smoke.mjs`, 32 checks with four accounts | All passed after the last deploy of the API |
-| Live web app, full core flow | The same checks sent through the website and its cookies, plus 13 pages and files, 47 in all | All passed. The public pages were also opened in a browser. |
+| Live API, full core flow | `scripts/smoke.mjs`, 39 checks with four accounts | All passed after the last deploy of the API |
+| Live web app, full core flow | The same checks sent through the website and its cookies, plus 13 pages and files, 54 in all | All passed. The public pages were also opened in a browser. |
 | Android app | Release build on an Android 14 emulator against the live API. Client: sign in, send a job, cancel one, accept an offer, chat, finish, review, save the worker, ask them by name for the next day. Worker: sign in, offer, match, finish, account, sign out. Offers and messages arrived live. | All passed |
 | iPhone app | Release build on a simulator with Xcode 26: first start, language, answer from the API, typing | All passed |
 | Speed (NF-01) | 50 people at once on the production container, 512 MB and 1 CPU, on GitHub | 95% of requests under 13 ms. The goal is 500 ms. |
@@ -95,7 +95,8 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 **Not checked**
 
 - A real phone, and the 3-second opening time in NF-02 (B7).
-- iPhone: the app builds and opens on an iPhone simulator, reaches the API and accepts typing. Signing in, jobs, maps and photos were never tried there, and it has never run on a real iPhone (B12).
+- A voice note was never recorded on a real phone. The emulator's microphone is simulated.
+- iPhone: the app builds and opens on an iPhone simulator, reaches the API and accepts typing. Signing in, jobs, maps and photos and voice notes were never tried there, and it has never run on a real iPhone (B12).
 - Kinyarwanda and French by a native speaker (B6).
 - Speed under load on Render itself. The load check ran in a container with the same memory on GitHub.
 - A review by a lawyer (B8) or an outside security tester.

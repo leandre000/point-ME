@@ -9,7 +9,7 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 trap 'kill $!' EXIT
 mkdir -p shots; bad=0
 api="${API_URL:-https://pointme-api-staging.onrender.com}"
-for flow in client match worker; do
+for flow in client match worker voice signin; do
   maestro test -e CODE="$CODE" -e API_URL="$api" --debug-output "$RUNNER_TEMP/$flow" "apps/mobile/e2e/$flow.yaml" && continue
   bad=1; echo "== $flow failed"
   adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -40
@@ -18,5 +18,5 @@ for flow in client match worker; do
   if ! grep -q "$CODE" "$RUNNER_TEMP/last.xml"; then adb exec-out screencap -p > "shots/$flow-last.png"; grep -oE 'text="[^"]+"' "$RUNNER_TEMP/last.xml" | head -40; fi
 done
 # Only the named pictures, for the same reason.
-find . "$RUNNER_TEMP" -name '[012][0-9]-*.png' -not -path './node_modules/*' -exec cp -n {} shots/ \;
+find . "$RUNNER_TEMP" -name '[0-3][0-9]-*.png' -not -path './node_modules/*' -exec cp -n {} shots/ \;
 exit $bad
