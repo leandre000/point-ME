@@ -41,6 +41,7 @@ jobs:
           xcrun simctl install "$id" $app
           curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
           mkdir -p shots; cd shots; "$HOME/.maestro/bin/maestro" test "$GITHUB_WORKSPACE/apps/mobile/e2e/iphone.yaml"
+          find "$HOME/.maestro" -name iphone-start.png -exec cp {} . \;
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: iphone-screens, path: apps/mobile/ios/shots, retention-days: 7 }
