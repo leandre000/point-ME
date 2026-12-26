@@ -113,7 +113,7 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | FR-43 | A plan starts only after the payment provider confirms | Must | Tested with a stand-in provider. MoMo code is written, not yet run against MTN. |
 | FR-44 | Checking one payment many times adds time once | Must | Tested |
 | FR-45 | Paying early adds to the remaining time | Must | Tested |
-| FR-46 | The mobile app shows plan status without selling or linking to a plan | Must | Built |
+| FR-46 | The mobile app shows plan status without selling or linking to a plan | Must | Tested on an Android emulator |
 
 ### 3.6 Safety and staff
 
@@ -130,14 +130,14 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 
 | ID | Requirement | How it is checked | Status |
 |---|---|---|---|
-| NF-01 | 95% of requests finish in under 500 ms with 50 people active | Load check on staging | Planned |
-| NF-02 | The app opens to a usable screen within 3 seconds on a low-cost phone, once the server is awake | Timed on two phones | Planned |
-| NF-03 | Service is available 99.5% of each month after launch | Uptime monitor | Planned |
-| NF-04 | A lost database can be restored in 1 hour, losing at most 24 hours of data | Restore drill each quarter | Scripts tested locally |
-| NF-05 | Text contrast meets WCAG 2.2 AA, and touch targets are at least 44 px | Accessibility scan and review | Built in part |
+| NF-01 | 95% of requests finish in under 500 ms with 50 people active | Load check on staging | Met in a container of the same size: 13 ms. Not measured on Render. |
+| NF-02 | The app opens to a usable screen within 3 seconds on a low-cost phone, once the server is awake | Timed on two phones | Not checked. Needs two phones (B7). |
+| NF-03 | Service is available 99.5% of each month after launch | Uptime monitor | Not started. Needs paid hosting and a monitor (B5). |
+| NF-04 | A lost database can be restored in 1 hour, losing at most 24 hours of data | Restore drill each quarter | Restore tested on every pull request. Nightly copies need an account (B10). |
+| NF-05 | Text contrast meets WCAG 2.2 AA, and touch targets are at least 44 px | Accessibility scan and review | Web scan passed. Mobile was reviewed by eye, not scanned. |
 | NF-06 | No code, token, phone number or message body in production logs | Log review before launch | Checked on the live test API logs, 25 December 2026 |
 | NF-07 | Production refuses to start with test payment or test SMS settings | Automated test | Tested |
-| NF-08 | All traffic uses HTTPS | Host settings | Planned |
+| NF-08 | All traffic uses HTTPS | Host settings | Met: both hosts force HTTPS |
 | NF-09 | Every change passes lint, types, tests and build before merging | CI | In use on every pull request |
 | NF-10 | A missed live event never leaves wrong information on screen | Events only trigger a reload | Built |
 

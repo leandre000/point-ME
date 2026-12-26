@@ -1,18 +1,20 @@
 /**
  * Runs the core flow for every role against a running test site.
  * API_URL=https://... SANDBOX_CODE=... node scripts/smoke.mjs
+ * With WEB_URL=https://... instead of API_URL, everything goes through the website and its cookies.
  * Uses the test accounts only. 0780000001 must be staff (docs/RUNBOOK.md).
  */
-const { API_URL, SANDBOX_CODE } = process.env;
-if (!API_URL || !SANDBOX_CODE) throw new Error('Set API_URL and SANDBOX_CODE.');
+const { API_URL, WEB_URL, SANDBOX_CODE } = process.env;
+if (!(API_URL || WEB_URL) || !SANDBOX_CODE) throw new Error('Set SANDBOX_CODE, and API_URL or WEB_URL.');
+const base = WEB_URL ? `${WEB_URL}/api` : `${API_URL}/v1`;
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${JSON.stringify(detail)}`}`); };
 async function call(token, method, path, body) {
   const photo = body instanceof Uint8Array;
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await fetch(`${API_URL}/v1${path}`, { method, headers: { ...(body ? { 'content-type': photo ? 'image/jpeg' : 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: photo ? body : body && JSON.stringify(body), signal: AbortSignal.timeout(75_000) });
-      return { status: r.status, body: r.headers.get('content-type')?.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
+      const r = await fetch(`${base}${path}`, { method, headers: { ...(body ? { 'content-type': photo ? 'image/jpeg' : 'application/json' } : {}), ...(token ? { [WEB_URL ? 'cookie' : 'authorization']: WEB_URL ? token : `Bearer ${token}` } : {}) }, body: photo ? body : body && JSON.stringify(body), signal: AbortSignal.timeout(75_000) });
+      return { status: r.status, cookies: r.headers.getSetCookie(), body: r.headers.get('content-type')?.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
     } catch (e) {
       // A name lookup that failed never reached the server, so any request may be sent again. Other failures only repeat reads.
       const unsent = ['EAI_AGAIN', 'ENOTFOUND'].includes(e.cause?.code);
@@ -24,12 +26,12 @@ async function call(token, method, path, body) {
 async function login(phone, name) {
   const sent = await call(null, 'POST', '/auth/otp', { phone });
   if (sent.status !== 200 && sent.body.code !== 'OTP_TOO_SOON') throw new Error(`Code for ${name}: ${sent.body.code}`);
-  const { status, body } = await call(null, 'POST', '/auth/verify', { phone, code: SANDBOX_CODE });
+  const { status, body, cookies } = await call(null, 'POST', '/auth/verify', { phone, code: SANDBOX_CODE });
   if (status !== 200) throw new Error(`Sign in for ${name}: ${body.code}`);
-  const as = (method, path, b) => call(body.accessToken, method, path, b);
+  const as = (method, path, b) => call(WEB_URL ? cookies.map((c) => c.split(';')[0]).join('; ') : body.accessToken, method, path, b);
   const me = await as('GET', '/me');
   if (!me.body.name) await as('PATCH', '/me', { name, locale: 'en' });
-  return { as, id: me.body.id, isAdmin: me.body.isAdmin, tokens: body };
+  return { as, id: me.body.id, isAdmin: me.body.isAdmin, tokens: body, cookies };
 }
 const place = { lat: -1.93781, lng: 30.12624 };
 const [staff, client, worker, rival] = await Promise.all([login('0780000001', 'Test Staff'), login('0780000002', 'Test Client'), login('0780000003', 'Test Plumber'), login('0780000004', 'Test Rival')]);
@@ -79,6 +81,14 @@ check('the worker cannot close it', (await free.as('POST', `/jobs/${second}/canc
 const report = (await staff.as('GET', '/admin/reports')).body.find?.((r) => r.jobId === second);
 check('staff resolves it', report && (await staff.as('POST', `/admin/reports/${report.id}/resolve`, { note: 'Smoke test', outcome: 'cancelled' })).status === 204);
 check('the job is closed', (await client.as('GET', `/jobs/${second}`)).body.status === 'cancelled');
+if (WEB_URL) {
+  check('the session is kept away from scripts', !client.tokens.accessToken && client.cookies.length === 2 && client.cookies.every((c) => /httponly/i.test(c) && /secure/i.test(c) && /samesite/i.test(c)));
+  const cookie = client.cookies.map((c) => c.split(';')[0]).join('; ');
+  for (const page of ['/', '/login', '/app', '/app/new', '/app/work', '/plan', '/privacy', '/terms']) check(`page ${page} opens`, (await fetch(WEB_URL + page, { headers: { cookie } })).status === 200);
+  await client.as('POST', '/auth/logout');
+  check('signing out ends the session', (await call(cookie.split('; ').find((c) => c.startsWith('pm_refresh')), 'GET', '/me')).status === 401);
+} else {
 const renewed = await call(null, 'POST', '/auth/refresh', { refreshToken: client.tokens.refreshToken });
 check('session renews, and the old token stops working', renewed.status === 200 && (await call(null, 'POST', '/auth/refresh', { refreshToken: client.tokens.refreshToken })).status === 401);
+}
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED'); process.exitCode = failed ? 1 : 0;

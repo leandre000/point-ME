@@ -14,7 +14,12 @@
 1. Open a pull request. CI must pass.
 2. Merge to `main`. Render and Vercel deploy by themselves.
 3. The API runs migrations before it starts. If a migration fails, the new version does not start and the old one keeps serving.
-4. Check `/health/ready` on the API, then sign in on the web app.
+4. Check `/health/ready` on the API, then run the live check twice, a minute apart. The code is `SANDBOX_CODE` in Render.
+
+```sh
+SANDBOX_CODE=... WEB_URL=https://pointme-web-pi.vercel.app node scripts/smoke.mjs
+SANDBOX_CODE=... API_URL=https://pointme-api-staging.onrender.com node scripts/smoke.mjs
+```
 
 ## Roll back
 

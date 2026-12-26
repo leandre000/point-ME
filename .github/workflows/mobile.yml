@@ -49,6 +49,7 @@ jobs:
           gh release upload android-test pointme-test.apk --clobber
   emulator:
     needs: apk
+    concurrency: { group: live-test-accounts, cancel-in-progress: false } # Two runs would sign in as the same people.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

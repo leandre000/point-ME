@@ -1,6 +1,7 @@
-# The worker side against the live test API: jobs near me, my account, and no plan for sale in the app (FR-46).
+# The worker on the phone, the client through the API: offer, match, finish. Then my account, with no plan for sale (FR-46).
 appId: rw.pointme.app
 ---
+- runScript: { file: other.js, env: { STEP: clientPosts } }
 - launchApp: { clearState: true, permissions: { all: allow } }
 - extendedWaitUntil: { visible: "English", timeout: 120000 }
 - tapOn: "English"
@@ -17,6 +18,22 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Jobs near you", timeout: 60000 }
 - takeScreenshot: 11-worker-home
 - assertNotVisible: "Choose a plan.*"
+- scrollUntilVisible: { element: "Accept RWF 6,000" }
+- tapOn: "Accept RWF 6,000"
+- extendedWaitUntil: { notVisible: "Accept RWF 6,000", timeout: 30000 }
+- runScript: { file: other.js, env: { STEP: clientAccepts } }
+- extendedWaitUntil: { visible: ".*In progress", timeout: 30000 } # Arrives live.
+- tapOn: "Emulator test: tap is broken"
+- extendedWaitUntil: { visible: "Directions", timeout: 30000 }
+- takeScreenshot: 13-worker-matched
+- scrollUntilVisible: { element: "Mark as done" }
+- tapOn: "Mark as done"
+- tapOn: "(?i)yes"
+- extendedWaitUntil: { visible: "You confirmed.*", timeout: 30000 }
+- runScript: { file: other.js, env: { STEP: clientDone } }
+- extendedWaitUntil: { visible: "Fixed!", timeout: 30000 }
+- takeScreenshot: 14-worker-finished
+- back
 - tapOn: "Your account"
 - extendedWaitUntil: { visible: "Plan active until.*|Free jobs left.*", timeout: 30000 }
 - assertNotVisible: "Choose a plan.*"
