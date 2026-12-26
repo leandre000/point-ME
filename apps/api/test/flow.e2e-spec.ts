@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { Tokens } from '@pointme/shared';
+import { WAV_RATE, wavFile, type Tokens } from '@pointme/shared';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { io } from 'socket.io-client';
@@ -269,13 +269,71 @@ describe('photos', () => {
     await upload(w, j.id, JPEG).expect(404);
     await upload(client, j.id, Buffer.from('<script>alert(1)</script>')).expect(422);
     await upload(client, j.id, JPEG, 'image/svg+xml').expect(422);
-    await upload(client, j.id, Buffer.alloc(700_000)).expect(413);
+    expect((await upload(client, j.id, Buffer.alloc(700_000)).expect(413)).body.code).toBe('PHOTO_INVALID');
     await upload(client, j.id, JPEG).expect(201); await upload(client, j.id, JPEG).expect(201);
     expect((await upload(client, j.id, JPEG).expect(409)).body.code).toBe('TOO_MANY_PHOTOS');
     await client.del(`/jobs/${j.id}/photos/${v.photos[0]}`).expect(200);
     await w.del(`/jobs/${j.id}/photos/${v.photos[0]}`).expect(404);
     await client.post(`/jobs/${j.id}/cancel`).expect(200);
     await late.get(`/jobs/${j.id}`).expect(404);
+  });
+});
+
+const VOICE = Buffer.from(wavFile(new Float32Array(WAV_RATE * 3).map((_, i) => Math.sin(i / 3) / 2)));
+const say = (u: Actor, jobId: string, body: Buffer, type = 'audio/wav') => api().post(`/v1/jobs/${jobId}/voice`).set('authorization', `Bearer ${u.tokens.accessToken}`).set('content-type', type).send(body);
+
+describe('voice notes', () => {
+  it('lets workers listen while the job is open, then only the one who was chosen, then nobody but the client', async () => {
+    const [client, w, rival, visitor] = [await login('Speaker'), await worker('Listener'), await worker('Rival'), await login('Not A Worker')];
+    const { body: j } = await client.post('/jobs', job).expect(201);
+    expect(j.voice).toBeNull();
+    await client.get(`/jobs/${j.id}/voice`).expect(404);
+    const { body: v } = await say(client, j.id, VOICE).expect(201);
+    expect(v.voice).toMatchObject({ seconds: 3, type: 'wav' });
+    const { body: bytes, headers } = await w.get(`/jobs/${j.id}/voice`).expect(200);
+    expect(headers['content-type']).toBe('audio/wav');
+    expect(headers['cache-control']).toBe('no-store');
+    expect(Buffer.compare(Buffer.from(bytes), VOICE)).toBe(0);
+    const near = (await w.get(`/jobs/nearby?lat=${job.lat}&lng=${job.lng}&radiusKm=5`)).body as Array<{ id: string; voice: unknown }>;
+    expect(near.find((x) => x.id === j.id)?.voice).toMatchObject({ seconds: 3 });
+    // Someone without a worker profile has no price to give, so no reason to listen.
+    expect((await visitor.get(`/jobs/${j.id}`).expect(200)).body.voice).toBeNull();
+    await visitor.get(`/jobs/${j.id}/voice`).expect(404);
+    await api().get(`/v1/jobs/${j.id}/voice`).expect(401);
+
+    const { body: offered } = await w.post(`/jobs/${j.id}/offers`, { price: 9000, etaMinutes: 30 }).expect(201);
+    await rival.post(`/jobs/${j.id}/offers`, { price: 9500, etaMinutes: 30 }).expect(201);
+    await client.post(`/jobs/${j.id}/offers/${offered.offers[0].id}/accept`).expect(200);
+    await w.get(`/jobs/${j.id}/voice`).expect(200);
+    expect((await rival.get(`/jobs/${j.id}`).expect(200)).body.voice).toBeNull(); // still sees the job, no longer the voice
+    await rival.get(`/jobs/${j.id}/voice`).expect(404);
+    await client.post(`/jobs/${j.id}/done`).expect(200); await w.post(`/jobs/${j.id}/done`).expect(200);
+    await w.get(`/jobs/${j.id}/voice`).expect(404);
+    await client.get(`/jobs/${j.id}/voice`).expect(200);
+    await say(client, j.id, VOICE).expect(409);
+    await client.del('/me').expect(204);
+    expect(await db.query('SELECT 1 FROM job_voices WHERE "jobId" = $1', [j.id])).toEqual([]);
+  });
+  it('replaces, deletes, and refuses what is not a short recording or not your job', async () => {
+    const [client, w] = [await login('Again'), await worker('Nosy')];
+    const { body: j } = await client.post('/jobs', job).expect(201);
+    await say(w, j.id, VOICE).expect(404);
+    const first = (await say(client, j.id, VOICE).expect(201)).body.voice.id;
+    const second = (await say(client, j.id, Buffer.from(wavFile(new Float32Array(WAV_RATE * 5)))).expect(201)).body.voice;
+    expect(second).toMatchObject({ seconds: 5 }); expect(second.id).not.toBe(first);
+    expect((await say(client, j.id, Buffer.from('<script>alert(1)</script>')).expect(422)).body.code).toBe('VOICE_INVALID');
+    expect((await say(client, j.id, VOICE, 'application/octet-stream').expect(422)).body.code).toBe('VOICE_INVALID');
+    expect((await say(client, j.id, Buffer.alloc(700_000)).expect(413)).body.code).toBe('VOICE_INVALID');
+    await w.del(`/jobs/${j.id}/voice`).expect(404);
+    expect((await client.del(`/jobs/${j.id}/voice`).expect(200)).body.voice).toBeNull();
+    await client.del(`/jobs/${j.id}/voice`).expect(404);
+  });
+  it('drafts a job from the kind of work alone', async () => {
+    const c = await login('Few Words');
+    expect((await c.post('/ai/draft-job', { category: 'plumbing' }).expect(200)).body).toMatchObject({ category: 'plumbing', title: 'Plumbing' });
+    expect((await c.post('/ai/draft-job', { text: 'My door is broken', category: 'plumbing' }).expect(200)).body.category).toBe('plumbing');
+    await c.post('/ai/draft-job', {}).expect(422);
+    await c.post('/ai/draft-job', { text: 'abc', category: 'plumbing' }).expect(422);
   });
 });
 

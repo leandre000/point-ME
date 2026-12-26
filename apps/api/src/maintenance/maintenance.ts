@@ -4,7 +4,7 @@ import { DataSource, In } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { config } from '../config.js';
-import { JobPhoto } from '../db/entities.js';
+import { JobPhoto, JobVoice } from '../db/entities.js';
 import { StorageService } from '../integrations/integrations.js';
 
 const EVERY = 10 * 60_000;
@@ -40,14 +40,17 @@ export class MaintenanceService implements OnApplicationBootstrap, OnApplication
     return rows.length;
   }
 
-  /** The exact place becomes a point about a kilometre wide, and photos of the home are deleted. */
+  /** The exact place becomes a point about a kilometre wide, and photos and voice notes are deleted. */
   async forgetPlaces(): Promise<number> {
     const old = `status IN ('completed', 'cancelled', 'expired') AND "createdAt" < now() - interval '${KEEP_PLACE_DAYS} days'`;
     const photos = await this.db.query(`SELECT id, storage FROM job_photos WHERE "jobId" IN (SELECT id FROM jobs WHERE ${old}) LIMIT 500`) as Array<{ id: string; storage: string }>;
     await this.storage.remove(photos.filter((p) => p.storage === 's3').map((p) => p.id));
     if (photos.length) await this.db.getRepository(JobPhoto).delete({ id: In(photos.map((p) => p.id)) });
+    const voices = await this.db.query(`SELECT id, storage FROM job_voices WHERE "jobId" IN (SELECT id FROM jobs WHERE ${old}) LIMIT 500`) as Array<{ id: string; storage: string }>;
+    await this.storage.remove(voices.filter((v) => v.storage === 's3').map((v) => v.id), 'voices');
+    if (voices.length) await this.db.getRepository(JobVoice).delete({ id: In(voices.map((v) => v.id)) });
     const [, n] = await this.db.query(`UPDATE jobs SET lat = round(lat::numeric, 2), lng = round(lng::numeric, 2) WHERE ${old} AND (lat <> round(lat::numeric, 2)::float8 OR lng <> round(lng::numeric, 2)::float8)`) as [unknown, number];
-    return n + photos.length;
+    return n + photos.length + voices.length;
   }
 
   async forgetMessages(): Promise<number> {

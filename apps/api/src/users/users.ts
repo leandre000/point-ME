@@ -7,7 +7,7 @@ import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { CurrentUser } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
-import { Alert, AuditLog, Job, JobPhoto, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
+import { Alert, AuditLog, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/integrations.js';
 
 export function personView(u: User): PersonView {
@@ -95,6 +95,8 @@ export class UsersService {
       await tx.update(Job, { clientId: user.id }, { title: 'Removed', description: '', lat: 0, lng: 0, area: 'removed' });
       const photos = await tx.find(JobPhoto, { where: { job: { clientId: user.id } } });
       if (photos.length) await tx.delete(JobPhoto, photos.map((p) => p.id));
+      const voices = await tx.find(JobVoice, { where: { job: { clientId: user.id } } });
+      if (voices.length) await tx.delete(JobVoice, voices.map((v) => v.id));
       await tx.update(Offer, { workerId: user.id }, { message: '' });
       await tx.update(Review, { authorId: user.id }, { comment: '' });
       await tx.delete(Alert, { userId: user.id });
@@ -111,9 +113,11 @@ export class UsersService {
       await tx.delete(OtpCode, { phone: user.phone });
       await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', email: null, deletedAt: new Date() });
       await tx.insert(AuditLog, { actorId: user.id, action: 'account.erased', targetId: user.id, data: {} });
-      return photos.filter((p) => p.storage === 's3').map((p) => p.id);
+      const stored = (rows: Array<{ id: string; storage: string }>) => rows.filter((r) => r.storage === 's3').map((r) => r.id);
+      return { photos: stored(photos), voices: stored(voices) };
     });
-    await this.storage.remove(files);
+    await this.storage.remove(files.photos);
+    await this.storage.remove(files.voices, 'voices');
   }
 }
 

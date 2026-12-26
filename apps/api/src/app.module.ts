@@ -16,6 +16,7 @@ import { ENTITIES } from './db/entities.js';
 import { AiService, EmailService, PaymentGateway, PushService, SmsService, StorageService } from './integrations/integrations.js';
 import { JobsController, JobsService } from './jobs/jobs.js';
 import { PhotosController, PhotosService } from './jobs/photos.js';
+import { VoiceController, VoiceService } from './jobs/voice.js';
 import { MaintenanceService } from './maintenance/maintenance.js';
 import { RealtimeGateway } from './realtime/realtime.js';
 import { UsersController, UsersService } from './users/users.js';
@@ -39,9 +40,9 @@ class SiteController { @Get() site() { return { sandbox: isSandbox() }; } }
     JwtModule.registerAsync({ useFactory: () => ({ secret: config().JWT_SECRET, signOptions: { expiresIn: '15m' } }) }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
   ],
-  controllers: [HealthController, SiteController, AuthController, UsersController, JobsController, PhotosController, AlertsController, BillingController, AdminController],
+  controllers: [HealthController, SiteController, AuthController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController],
   providers: [
-    AuthGuard, AuthService, UsersService, JobsService, PhotosService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, PushService, PaymentGateway, AiService, StorageService,
+    AuthGuard, AuthService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, PushService, PaymentGateway, AiService, StorageService,
     { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter },
   ],
 })
