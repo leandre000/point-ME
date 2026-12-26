@@ -112,14 +112,18 @@ describe('job lifecycle', () => {
     expect(seen.lat).not.toBe(KIMIRONKO.lat);
     expect(seen.contactPhone).toBeNull();
 
-    const { body: offered } = await w.post(`/jobs/${j.id}/offers`, { price: 9000, etaMinutes: 30, message: 'I have the parts' }).expect(201);
-    await stranger.post(`/jobs/${j.id}/offers`, { price: 7000, etaMinutes: 60 }).expect(201);
+    const { body: offered } = await w.post(`/jobs/${j.id}/offers`, { price: 9000, materials: 3500, etaMinutes: 30, message: 'I have the parts' }).expect(201);
+    expect(offered.offers[0]).toMatchObject({ price: 9000, materials: 3500 });
+    await w.post(`/jobs/${j.id}/offers`, { price: 9000, materials: 9000, etaMinutes: 30 }).expect(422);
+    const { body: plain } = await stranger.post(`/jobs/${j.id}/offers`, { price: 7000, etaMinutes: 60 }).expect(201);
+    expect(plain.offers[0].materials).toBe(0);
     expect((await stranger.get(`/jobs/${j.id}`)).body.offers).toHaveLength(1); // workers never see rival bids
     expect((await client.get(`/jobs/${j.id}`)).body.offers).toHaveLength(2);
     await stranger.post(`/jobs/${j.id}/offers/${offered.offers[0].id}/accept`).expect(404);
 
     const { body: m } = await client.post(`/jobs/${j.id}/offers/${offered.offers[0].id}/accept`).expect(200);
     expect(m).toMatchObject({ status: 'matched', agreedPrice: 9000, contactPhone: w.phone });
+    expect(m.offers.find((o: { status: string }) => o.status === 'accepted')).toMatchObject({ price: 9000, materials: 3500 });
     const { body: wv } = await w.get(`/jobs/${j.id}`).expect(200);
     expect(wv).toMatchObject({ exactLocation: true, lat: KIMIRONKO.lat, contactPhone: client.phone });
     expect((await stranger.get(`/jobs/${j.id}`)).body).toMatchObject({ exactLocation: false, contactPhone: null, agreedPrice: null });

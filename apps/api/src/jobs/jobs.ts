@@ -34,7 +34,7 @@ export class JobsService {
       startsAt: job.startsAt?.toISOString() ?? null, askedForMe: job.askedWorkerId === viewer.id,
       distanceKm: from ? Math.round(distanceKm(from, job) * 10) / 10 : null, createdAt: job.createdAt.toISOString(), expiresAt: job.expiresAt.toISOString(), role,
       clientDone: Boolean(job.clientDoneAt), workerDone: Boolean(job.workerDoneAt), client: personView(job.client), worker: job.worker ? personView(job.worker) : null,
-      offers: offers.toSorted((a, b) => a.price - b.price).map((o) => ({ id: o.id, price: o.price, etaMinutes: o.etaMinutes, message: o.message, status: o.status, createdAt: o.createdAt.toISOString(), worker: personView(o.worker) })),
+      offers: offers.toSorted((a, b) => a.price - b.price).map((o) => ({ id: o.id, price: o.price, materials: o.materials, etaMinutes: o.etaMinutes, message: o.message, status: o.status, createdAt: o.createdAt.toISOString(), worker: personView(o.worker) })),
       offerCount: (job.offers ?? []).filter((o) => o.status === 'pending').length, reviewedByMe: reviewed,
       photos: (job.photos ?? []).toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((p) => p.id),
       contactPhone: live && role === 'client' ? (job.worker?.phone ?? null) : live && role === 'worker' ? job.client.phone : null,
