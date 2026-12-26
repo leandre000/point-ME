@@ -25,3 +25,4 @@ Choices made while building without the owner present. Newest last.
 | D19 | The price guide uses finished jobs only after 10 in the same trade | With fewer, one odd price would mislead, and could reveal what one person paid. |
 | D20 | The store profile in `eas.json` points at the test API | There is no production API yet. Change it when real SMS and payments are on. |
 | D21 | The site check runs four times a day | The free hosts give limited hours each month. Checking every few minutes would use them up. |
+| D22 | The test site sends real SMS only to numbers in `SANDBOX_SMS_PHONES` | The owner can try real codes without opening the site to everyone, spending credit on strangers, or losing the test numbers. |

@@ -145,7 +145,7 @@ Connect with a token, then send **job:join** with a job ID. The server sends **o
 | DATABASE_URL, DATABASE_SSL | Database connection |
 | JWT_SECRET, OTP_PEPPER | Signing secrets, made with openssl |
 | WEB_PROXY_SECRET | Same on API and website, so limits apply to each visitor |
-| SMS_PROVIDER, AT_* | Code delivery |
+| SMS_PROVIDER, AT_*, SANDBOX_* | Code delivery. SANDBOX_* is for the test site only. |
 | PAYMENT_PROVIDER, MOMO_* | Plan payments |
 | RESEND_API_KEY, BREVO_API_KEY, EMAIL_FROM | Email |
 | S3_* | File storage |
