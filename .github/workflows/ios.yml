@@ -1,0 +1,47 @@
+name: iPhone app
+# Apart from the Android build, because free Macs are sometimes busy.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["apps/mobile/**", "packages/shared/**", ".github/workflows/ios.yml", "pnpm-lock.yaml"]
+  pull_request:
+    paths: ["apps/mobile/**", ".github/workflows/ios.yml"]
+permissions: { contents: read }
+concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  # Proves the iPhone app builds and opens. A real iPhone needs a paid Apple account (docs/store/app-store.md).
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pointme/shared build
+      - run: ls -d /Applications/Xcode_26*.app | sort -V | tail -1 | xargs -I{} sudo xcode-select -s {} && xcodebuild -version
+      - run: pnpm exec expo prebuild --platform ios --no-install && cd ios && pod install
+        working-directory: apps/mobile
+      - run: |
+          set -o pipefail
+          xcodebuild -workspace PointMe.xcworkspace -scheme PointMe -configuration Release -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet 2>&1 | grep -vE "warning:|note:" | tail -60
+        working-directory: apps/mobile/ios
+      - name: Open it on a simulator
+        working-directory: apps/mobile/ios
+        run: |
+          app=build/Build/Products/Release-iphonesimulator/PointMe.app
+          plutil -p $app/PrivacyInfo.xcprivacy | head -5
+          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw $app/Info.plist)" = false
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
+          xcrun simctl install "$id" $app
+          xcrun simctl launch "$id" rw.pointme.app
+          sleep 40; mkdir -p shots; xcrun simctl io "$id" screenshot shots/iphone-start.png
+          xcrun simctl spawn "$id" launchctl list | grep rw.pointme.app # Gone if it crashed.
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: iphone-screens, path: apps/mobile/ios/shots, retention-days: 7 }
