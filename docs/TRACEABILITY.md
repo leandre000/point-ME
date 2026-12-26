@@ -104,5 +104,5 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-63 | Should | Done. Live sites show the starting guide until a trade has 10 finished jobs. | `api/src/jobs` `price` | API |
 | FR-64 | Should | Done | Job screens in web and mobile | Browser: no phone number or place in the text |
 | FR-65 | Must | Done. Kinyarwanda and French need a native review (B6). | `web/src/app/get`, `help`, `delete-account` | Browser, Live |
-| FR-66 | Should | Done | `shared` `createOfferSchema`, offer forms, job screens | Unit, API: limits and older apps. Browser |
+| FR-66 | Should | Done | `shared` `createOfferSchema`, offer forms, job screens | Unit, API: limits and older apps. Browser, Live, Emulator |
 | FR-67 | Should | Done on the web | `api/src/jobs/voice.ts`, `web/src/components/voice.tsx` | Unit: files cleaned and refused. API: who can hear it at each stage. Browser |
