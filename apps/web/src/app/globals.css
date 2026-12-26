@@ -22,7 +22,7 @@
 @keyframes drop { from { opacity: 0; transform: translateY(-46px); } }
 .pin { animation: drop .6s cubic-bezier(.34, 1.4, .64, 1) backwards; }
 @layer components {
-  .btn { @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-6 font-semibold transition-[background-color,filter,scale] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn { @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full max-w-full px-[min(1.5rem,7vw)] font-semibold transition-[background-color,filter,scale] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-main { @apply bg-hivis text-pine-deep hover:brightness-95; }
   .btn-dark { @apply bg-pine text-white hover:bg-moss; }
   .btn-line { @apply border border-line bg-white hover:bg-mist; }

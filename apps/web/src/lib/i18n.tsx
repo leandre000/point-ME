@@ -31,7 +31,7 @@ export function LanguagePicker({ light = false, refresh = false }: { light?: boo
   };
   return (
     <select aria-label={say('language')} value={locale} onChange={(e) => choose(e.target.value as Locale)}
-      className={`min-h-11 max-w-full cursor-pointer rounded-full border px-3 text-sm font-medium max-sm:w-30 max-sm:px-2 ${light ? 'border-white/40 bg-pine text-white' : 'border-slate/50 bg-white'}`}>
+      className={`min-h-11 min-w-0 max-w-full cursor-pointer rounded-full border px-3 text-sm font-medium max-sm:w-30 max-sm:px-2 ${light ? 'border-white/40 bg-pine text-white' : 'border-slate/50 bg-white'}`}>
       {LOCALES.map((l) => <option key={l} value={l} lang={l}>{LOCALE_NAMES[l]}</option>)}
     </select>
   );
