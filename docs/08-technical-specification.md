@@ -44,7 +44,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | Website | Vercel Hobby | Personal, non-commercial use only | Before the pilot |
 | API | Render Free | 750 hours a month. Sleeps after 15 minutes and takes about a minute to wake. | Before the closed test |
 | Database | Neon Free | 1 GB and 100 compute hours for each project | At 70% of either |
-| Files | Cloudflare R2 | 10 GB, no charge for downloads | Over 10 GB |
+| Files | Neon Object Storage | 5 GB in each project | Over 5 GB |
 | Email | Resend | 3,000 a month, 100 a day | Over 100 a day |
 | Backup email | Brevo | 300 a day | Rarely |
 | Push | Expo push service | No charge that we found | |
@@ -55,7 +55,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 
 **Why Neon and not Render's database?** Render's free database is deleted 30 days after it is created.
 
-**Why R2 and not MinIO?** MinIO is software you must host and protect yourself. It is useful on your own computer, and the code works with both.
+**Why Neon and not MinIO, SeaweedFS or R2?** The first two are software you must host and protect yourself. SeaweedFS is used on your own computer and in the tests. R2 works with the same code, but asks for a card.
 
 **Why not Supabase or Neon for sign-in?** Either would work. Keeping sessions in NestJS avoids tying every user account to one host.
 

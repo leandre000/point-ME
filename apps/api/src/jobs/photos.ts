@@ -8,7 +8,7 @@ import { DataSource } from 'typeorm';
 import { CurrentUser } from '../common/auth.js';
 import { AppError } from '../common/http.js';
 import { Job, JobPhoto, User } from '../db/entities.js';
-import { StorageService } from '../integrations/integrations.js';
+import { StorageService } from '../integrations/storage.js';
 import { JobsService } from './jobs.js';
 
 const invalid = () => new AppError(422, 'PHOTO_INVALID', 'Use a JPEG photo under 600 KB.');
@@ -51,16 +51,15 @@ export class PhotosService {
     const bytes = cleanJpeg(body);
     const id = randomUUID();
     const kind = this.storage.kind;
-    if (kind === 's3') { await this.owned(user, jobId); await this.storage.put(id, bytes); }
-    try {
-      await this.db.transaction(async (tx) => {
-        const job = await tx.findOne(Job, { where: { id: jobId, clientId: user.id }, lock: { mode: 'pessimistic_write' } });
-        if (!job) throw new AppError(404, 'NOT_FOUND', 'Job not found.');
-        if (!canTransition(job.status, 'cancelled')) throw new AppError(409, 'BAD_STATE', 'Photos can only be added while the job is active.');
-        if ((await tx.countBy(JobPhoto, { jobId })) >= MAX_PHOTOS) throw new AppError(409, 'TOO_MANY_PHOTOS', 'A job can have up to 3 photos.');
-        await tx.insert(JobPhoto, { id, jobId, storage: kind, data: kind === 'db' ? bytes : null });
-      });
-    } catch (e) { if (kind === 's3') await this.storage.remove([id]).catch(() => undefined); throw e; }
+    if (kind === 's3') { await this.owned(user, jobId); await this.storage.put(id, bytes, 'photos'); }
+    await this.db.transaction(async (tx) => {
+      const job = await tx.findOne(Job, { where: { id: jobId, clientId: user.id }, lock: { mode: 'pessimistic_write' } });
+      if (!job) throw new AppError(404, 'NOT_FOUND', 'Job not found.');
+      if (!canTransition(job.status, 'cancelled')) throw new AppError(409, 'BAD_STATE', 'Photos can only be added while the job is active.');
+      if ((await tx.countBy(JobPhoto, { jobId })) >= MAX_PHOTOS) throw new AppError(409, 'TOO_MANY_PHOTOS', 'A job can have up to 3 photos.');
+      await tx.insert(JobPhoto, { id, jobId, storage: kind, data: kind === 'db' ? bytes : null });
+      if (kind === 's3') await this.storage.keep(tx, id, 'photos');
+    });
     return this.jobs.get(jobId, user);
   }
 
@@ -69,15 +68,15 @@ export class PhotosService {
     await this.jobs.get(jobId, user);
     const photo = await this.db.getRepository(JobPhoto).findOne({ where: { id, jobId }, select: { id: true, storage: true, data: true } });
     if (!photo) throw new AppError(404, 'NOT_FOUND', 'Photo not found.');
-    return photo.storage === 's3' ? this.storage.get(id) : photo.data!;
+    return this.storage.read(photo, 'photos');
   }
 
   async remove(user: User, jobId: string, id: string): Promise<JobView> {
     await this.owned(user, jobId);
     const photo = await this.db.getRepository(JobPhoto).findOneBy({ id, jobId });
     if (!photo) throw new AppError(404, 'NOT_FOUND', 'Photo not found.');
-    if (photo.storage === 's3') await this.storage.remove([id]);
-    await this.db.getRepository(JobPhoto).delete(id);
+    await this.db.transaction(async (tx) => { await tx.delete(JobPhoto, id); await this.storage.remove(tx, [photo], 'photos'); });
+    this.storage.sweepSoon();
     return this.jobs.get(jobId, user);
   }
 

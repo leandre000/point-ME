@@ -59,3 +59,17 @@ jobs:
           [ "$before" = "$after" ]
           SH
           docker run --rm --network host -e DATABASE_URL -e TARGET_DATABASE_URL -e BACKUP_PASSPHRASE -v "$PWD:/w" -w /w postgres:17 sh drill.sh
+      - name: A whole night of backups, with a local bucket, and an old backup that must go
+        env: { BACKUP_ENDPOINT: "http://localhost:9000", BACKUP_BUCKET: backups, AWS_ACCESS_KEY_ID: pointme, AWS_SECRET_ACCESS_KEY: pointme-local, AWS_DEFAULT_REGION: eu-central-1 }
+        run: |
+          sh scripts/test-bucket.sh
+          list() { aws s3 ls s3://backups/daily/ --endpoint-url $BACKUP_ENDPOINT; }
+          aws s3 mb s3://backups --endpoint-url $BACKUP_ENDPOINT
+          for day in 45 29; do echo old | aws s3 cp - "s3://backups/daily/$(date -u -d "$day days ago" +%F).dump.gpg" --endpoint-url $BACKUP_ENDPOINT; done
+          psql "$DATABASE_URL" -qc 'create database night'
+          TARGET_DATABASE_URL="postgres://pointme:pointme@localhost:5432/night" bash scripts/nightly.sh
+          list; [ "$(list | wc -l)" = 2 ]
+          # The wrong passphrase must not open it.
+          psql "$DATABASE_URL" -qc 'create database wrong'
+          aws s3 cp --only-show-errors "s3://backups/daily/$(date -u +%F).dump.gpg" stolen.gpg --endpoint-url $BACKUP_ENDPOINT
+          ! TARGET_DATABASE_URL="postgres://pointme:pointme@localhost:5432/wrong" BACKUP_PASSPHRASE=guess sh scripts/restore.sh stolen.gpg
