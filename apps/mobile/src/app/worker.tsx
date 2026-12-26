@@ -3,13 +3,16 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { PlacePicker, type Spot } from '@/components/place';
+import { NeedsPhone } from '@/components/sign-in';
 import { Button, Chip, ErrorNote, Form, Field, Notice, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { enablePush } from '@/lib/device';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 
-export default function WorkerSetup() {
+export default function Page() { return <NeedsPhone><WorkerSetup /></NeedsPhone>; }
+
+function WorkerSetup() {
   const router = useRouter();
   const { me, setMe, t, locale } = useSession();
   const w = me?.worker;

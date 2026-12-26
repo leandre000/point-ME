@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Image, Linking, View } from 'react-native';
 import { PlacePicker, type Spot } from '@/components/place';
+import { NeedsPhone } from '@/components/sign-in';
 import { Button, Chip, ErrorNote, Form, Field, Notice, PriceStepper, T } from '@/components/ui';
 import { sendVoice, VoicePlayer, VoiceRecorder, type Voice } from '@/components/voice';
 import { api } from '@/lib/api';
@@ -17,7 +18,9 @@ const HOURS = ['08', '10', '12', '14', '16', '18'];
 /** The next six days, as Kigali dates. */
 const days = () => [1, 2, 3, 4, 5, 6].map((n) => toKigali(new Date(Date.now() + n * 86_400_000)).slice(0, 10));
 
-export default function NewJob() {
+export default function Page() { return <NeedsPhone><NewJob /></NeedsPhone>; }
+
+function NewJob() {
   const router = useRouter();
   const { ask } = useLocalSearchParams<{ ask?: string }>();
   const { t, locale, date } = useSession();
@@ -41,7 +44,7 @@ export default function NewJob() {
   const requestKey = useRef('');
   const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', onlyVoice ? { category: spoken } : { text: words }); setDraft(onlyVoice ? { ...d, title: voiceTitle(d.category) } : d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
   if (!draft) return (
-    <Form contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
+    <Form key="ask" contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
       <T v="title">{t('describe')}</T>{asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}<Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder={t('describeHint')} autoFocus />
       <View style={{ gap: space.sm }}><T v="strong">{t('orSayIt')}</T><VoiceRecorder value={voice} onChange={setVoice} /></View>
       {onlyVoice ? <View style={{ gap: space.sm }}><T v="strong">{t('chooseKind')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label[locale]} icon={c.id} on={spoken === c.id} onPress={() => setSpoken(c.id)} />)}</View></View> : null}
@@ -58,8 +61,9 @@ export default function NewJob() {
     void enablePush().catch(() => undefined);
     router.replace({ pathname: '/job/[id]', params: { id: j.id } });
   });
+  // Its own key, so this step opens at the top and not where the last one was scrolled to.
   return (
-    <Form contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }}>
+    <Form key="check" contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }}>
       <View style={{ gap: space.sm }}><T v="title">{t(onlyVoice ? 'checkRequest' : 'understood')}</T><T>{t('canChange')}</T></View>
       {asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}
       {draft.safetyNote ? <View style={{ gap: space.sm }}><Notice>{t('safetyWarning')}</Notice><Button title={t('call112')} tone="danger" onPress={() => void Linking.openURL('tel:112')} /></View> : null}

@@ -18,7 +18,7 @@ const type: Record<'title' | 'h2' | 'price' | 'body' | 'strong' | 'small', TextS
 export const T = ({ v = 'body', style, children, lines }: { v?: keyof typeof type; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number }) => <Text style={[type[v], style]} numberOfLines={lines} accessibilityRole={v === 'title' || v === 'h2' ? 'header' : undefined}>{children}</Text>;
 
 const tones = { main: [colors.hivis, colors.pineDeep], dark: [colors.pine, colors.white], line: [colors.white, colors.ink], danger: [colors.signalSoft, colors.signalInk] } as const;
-export function Button({ title, icon, onPress, tone = 'dark', busy, disabled, style }: { title: string; icon?: IconName; onPress: () => void; tone?: keyof typeof tones; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Button({ title, icon, mark, onPress, tone = 'dark', busy, disabled, style }: { title: string; icon?: IconName; mark?: ReactNode; onPress: () => void; tone?: keyof typeof tones; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
   const scale = useSharedValue(1);
   const still = useReducedMotion();
   const press = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -26,7 +26,7 @@ export function Button({ title, icon, onPress, tone = 'dark', busy, disabled, st
   return (
     <Animated.View style={[press, style]}>
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} onPressIn={() => { if (!still) scale.value = withTiming(0.97, { duration: 100 }); }} onPressOut={() => { scale.value = withTiming(1, { duration: 140 }); }}
-        style={[s.button, { backgroundColor: bg, opacity: disabled ? 0.45 : 1 }, tone === 'line' && s.outline]}>{busy ? <ActivityIndicator color={fg} /> : <>{icon ? <Icon name={icon} color={fg} /> : null}<Text style={{ fontFamily: font.bold, fontSize: 16, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}</Pressable>
+        style={[s.button, { backgroundColor: bg, opacity: disabled ? 0.45 : 1 }, tone === 'line' && s.outline]}>{busy ? <ActivityIndicator color={fg} /> : <>{mark}{icon ? <Icon name={icon} color={fg} /> : null}<Text style={{ fontFamily: font.bold, fontSize: 16, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}</Pressable>
     </Animated.View>
   );
 }
