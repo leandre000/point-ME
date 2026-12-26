@@ -18,5 +18,5 @@
     "db:migrate": "pnpm --filter @pointme/api migration:run",
     "db:seed": "pnpm --filter @pointme/api seed"
   },
-  "devDependencies": { "oxlint": "^1.58.0", "turbo": "^2.11.17", "typescript": "~6.0.3" }
+  "devDependencies": { "oxlint": "^1.58.0", "turbo": "^2.11.17", "typescript": "~7.1.2" }
 }
