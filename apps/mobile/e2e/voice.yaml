@@ -18,6 +18,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Describe it in your own words", timeout: 20000 }
 - tapOn: "Describe it in your own words" # Closes the keyboard.
 - scrollUntilVisible: { element: "Record a voice note" }
+- waitForAnimationToEnd
 - tapOn: "Record a voice note"
 - extendedWaitUntil: { visible: "Recording. 0:0[3-9] of 1:00", timeout: 30000 }
 - takeScreenshot: 28-recording
@@ -27,14 +28,17 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Pause voice note", timeout: 10000 }
 - extendedWaitUntil: { visible: "Play voice note, 0:.*", timeout: 30000 } # It reached the end.
 - scrollUntilVisible: { element: "Search for a service", centerElement: true }
+- waitForAnimationToEnd
 - tapOn: { below: "Search for a service" }
 - inputText: "robine"
 - extendedWaitUntil: { notVisible: "Cleaning", timeout: 10000 } # Only the match is left.
 - tapOn: "Search for a service" # Closes the keyboard.
 - scrollUntilVisible: { element: "Plumbing", centerElement: true }
+- waitForAnimationToEnd
 - tapOn: "Plumbing"
 - takeScreenshot: 29-voice-ready
 - scrollUntilVisible: { element: "Continue" }
+- waitForAnimationToEnd
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Check your request", timeout: 60000 }
 - scrollUntilVisible: { element: "What would you like to pay.: 500", centerElement: true }
@@ -68,6 +72,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Pause voice note", timeout: 30000 } # Loaded back from the server.
 - takeScreenshot: 20-voice-sent
 - scrollUntilVisible: { element: "Cancel job" }
+- waitForAnimationToEnd
 - tapOn: "Cancel job"
 - extendedWaitUntil: { visible: "Cancel this job.*", timeout: 10000 }
 - tapOn: { text: "(?i)cancel job", index: 0 }
