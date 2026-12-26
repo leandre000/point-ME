@@ -36,7 +36,8 @@ async function person(browser: Browser, phone: string, name: string, viewport = 
 async function becomeWorker(page: Page) {
   await page.goto('/app/work/profile');
   await page.getByLabel('What do you do best?').fill('Pipes and taps');
-  await page.getByRole('button', { name: 'Plumbing' }).click();
+  const plumbing = page.getByRole('button', { name: 'Plumbing' });
+  if (await plumbing.getAttribute('aria-pressed') !== 'true') await plumbing.click(); // An earlier test may have chosen it already.
   await page.getByRole('button', { name: 'Use my location' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(/\/app\/work$/);
