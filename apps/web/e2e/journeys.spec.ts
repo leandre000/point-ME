@@ -10,6 +10,8 @@ const sql = (q: string) => execFileSync('psql', [process.env['E2E_DATABASE_URL']
 /** Every screen a test stops on is checked the same way: accessible, no sideways scroll, and pictured. */
 async function look(page: Page, name: string) {
   await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => undefined);
+  // An offer that has just arrived fades in. Colours are measured once it is there.
+  await page.waitForFunction(() => ![...document.querySelectorAll('[style*=opacity]')].some((e) => getComputedStyle(e).opacity !== '1'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('.maplibregl-map').analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), name).toEqual([]);
