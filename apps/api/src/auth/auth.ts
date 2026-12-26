@@ -1,18 +1,20 @@
-import { Controller, Get, Header, HttpCode, Injectable, Post, Query, Redirect, Req } from '@nestjs/common';
+import { Controller, Delete, Get, Header, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Query, Redirect, Req } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { googleFinishSchema, googleStartSchema, refreshSchema, requestOtpSchema, verifyOtpSchema, type Contact, type Locale, type Tokens } from '@pointme/shared';
+import { googleFinishSchema, googleStartSchema, refreshSchema, requestOtpSchema, verifyOtpSchema, type Contact, type Locale, type SessionView, type Tokens } from '@pointme/shared';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
-import { IsNull, Repository } from 'typeorm';
-import { CurrentUser, Public } from '../common/auth.js';
+import { In, IsNull, MoreThan, Repository } from 'typeorm';
+import { CurrentUser, Public, SessionId } from '../common/auth.js';
+import { deviceName } from '../common/device.js';
 import { AppError, visitor, ZBody, ZQuery } from '../common/http.js';
 import { config, webUrl } from '../config.js';
-import { GoogleCode, OtpCode, RefreshToken, User } from '../db/entities.js';
+import { GoogleCode, OtpCode, PushToken, RefreshToken, User } from '../db/entities.js';
 import { EmailBudget } from '../integrations/email-budget.js';
 import { EmailService, GoogleService, SmsService } from '../integrations/integrations.js';
+import { RealtimeGateway } from '../realtime/realtime.js';
 
 const MIN = 60_000;
 const TRIES = { default: { limit: 30, ttl: 10 * MIN } }, CHECKS = { default: { limit: 60, ttl: 10 * MIN } };
@@ -27,7 +29,7 @@ const clash = (e: unknown) => (e as { code?: string } | null)?.code === '23505';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly jwt: JwtService, private readonly sms: SmsService, private readonly mail: EmailService, private readonly budget: EmailBudget, private readonly google: GoogleService, @InjectRepository(OtpCode) private readonly otps: Repository<OtpCode>, @InjectRepository(GoogleCode) private readonly googles: Repository<GoogleCode>, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(RefreshToken) private readonly refresh: Repository<RefreshToken>) {}
+  constructor(private readonly jwt: JwtService, private readonly sms: SmsService, private readonly mail: EmailService, private readonly budget: EmailBudget, private readonly google: GoogleService, private readonly live: RealtimeGateway, @InjectRepository(PushToken) private readonly pushes: Repository<PushToken>, @InjectRepository(OtpCode) private readonly otps: Repository<OtpCode>, @InjectRepository(GoogleCode) private readonly googles: Repository<GoogleCode>, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(RefreshToken) private readonly refresh: Repository<RefreshToken>) {}
 
   /** With a user, the code only adds the contact to that account. It cannot sign anyone in, and a sign-in code cannot add. */
   async requestOtp(c: Contact & { locale?: Locale }, from: string, addTo?: string): Promise<{ sent: true }> {
@@ -54,12 +56,12 @@ export class AuthService {
     if (!used.affected) throw wrongCode();
   }
 
-  async verifyOtp(c: Contact, code: string): Promise<Tokens> {
+  async verifyOtp(c: Contact, code: string, device: string): Promise<Tokens> {
     if (c.phone !== undefined) phoneIsOn();
     const to = c.phone ?? c.email;
     await this.useCode(to, code);
     await this.users.createQueryBuilder().insert().values(c.phone !== undefined ? { phone: to } : { loginEmail: to, email: to }).orIgnore().execute();
-    return this.enter(await this.users.findOneByOrFail(c.phone !== undefined ? { phone: to } : { loginEmail: to }));
+    return this.enter(await this.users.findOneByOrFail(c.phone !== undefined ? { phone: to } : { loginEmail: to }), device);
   }
 
   /** Adds a proven phone number or email address to the account, or replaces the one it had. */
@@ -93,17 +95,17 @@ export class AuthService {
     return row;
   }
 
-  async googleSignIn(b: { code: string; verifier: string }): Promise<Tokens> {
+  async googleSignIn(b: { code: string; verifier: string }, device: string): Promise<Tokens> {
     const g = await this.collect(b);
     const known = await this.users.findOneBy({ googleId: g.googleId });
-    if (known) return this.enter(known);
+    if (known) return this.enter(known, device);
     const loginEmail = g.ownsEmail ? g.email : null;
     // The same mailbox, proven both ways, is the same person. An address only typed for receipts never counts.
     if (loginEmail) await this.users.update({ loginEmail, googleId: IsNull() }, { googleId: g.googleId });
     if (!await this.users.existsBy({ googleId: g.googleId })) await this.users.createQueryBuilder().insert().values({ googleId: g.googleId, loginEmail, email: g.email, name: g.name }).orIgnore().execute();
     const user = await this.users.findOneBy({ googleId: g.googleId });
     if (!user) throw taken(); // The address belongs to an account with a different Google account.
-    return this.enter(user);
+    return this.enter(user, device);
   }
   async addGoogle(user: User, b: { code: string; verifier: string }): Promise<void> {
     const g = await this.collect(b);
@@ -111,15 +113,15 @@ export class AuthService {
     if (g.ownsEmail && g.email && !user.loginEmail && !await this.users.existsBy({ loginEmail: g.email })) await this.users.update({ id: user.id, loginEmail: IsNull() }, { loginEmail: g.email, ...(user.email ? {} : { email: g.email }) }).catch(() => undefined);
   }
 
-  private async enter(user: User): Promise<Tokens> {
+  private async enter(user: User, device: string): Promise<Tokens> {
     if (user.suspendedAt) throw new AppError(403, 'SUSPENDED', 'This account is suspended. Contact support.');
-    return this.issue(user.id, randomUUID());
+    return this.issue(user.id, randomUUID(), device);
   }
 
-  private async issue(userId: string, familyId: string): Promise<Tokens> {
+  private async issue(userId: string, familyId: string, device: string): Promise<Tokens> {
     const refreshToken = randomBytes(32).toString('base64url');
-    await this.refresh.insert({ tokenHash: hash(refreshToken), familyId, userId, expiresAt: new Date(Date.now() + 30 * 24 * 60 * MIN), usedAt: null });
-    return { accessToken: await this.jwt.signAsync({ sub: userId }), refreshToken };
+    await this.refresh.insert({ tokenHash: hash(refreshToken), familyId, userId, device, expiresAt: new Date(Date.now() + 30 * 24 * 60 * MIN), usedAt: null });
+    return { accessToken: await this.jwt.signAsync({ sub: userId, sid: familyId }), refreshToken };
   }
 
   /** Each refresh token works once. Reusing one means it leaked, so the whole session family is revoked. */
@@ -129,12 +131,32 @@ export class AuthService {
     if (!row || row.expiresAt < new Date()) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in again.');
     const claimed = await this.refresh.update({ tokenHash, usedAt: IsNull() }, { usedAt: new Date() });
     if (!claimed.affected) { await this.refresh.delete({ familyId: row.familyId }); throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in again.'); }
-    return this.issue(row.userId, row.familyId);
+    return this.issue(row.userId, row.familyId, row.device);
   }
 
   async logout(token: string): Promise<void> {
     const row = await this.refresh.findOneBy({ tokenHash: hash(token) });
-    if (row) await this.refresh.delete({ familyId: row.familyId });
+    if (row) await this.end(row.userId, [row.familyId]);
+  }
+
+  /** One row for each place where this account is signed in. A session's newest token was made when it was last used. */
+  async sessions(userId: string, current: string | null): Promise<SessionView[]> {
+    const rows = await this.refresh.find({ where: { userId, usedAt: IsNull(), expiresAt: MoreThan(new Date()) }, order: { createdAt: 'DESC' } });
+    return rows.map((r) => ({ id: r.familyId, device: r.device, lastUsed: r.createdAt.toISOString(), current: r.familyId === current }));
+  }
+  /** Without `only`, every session but the current one ends. Phones from before sessions had a name lose their alerts too, and get them back when the app opens. */
+  async signOutOthers(userId: string, current: string | null, only?: string): Promise<void> {
+    const all = await this.refresh.find({ where: { userId }, select: { tokenHash: true, familyId: true } });
+    const ids = [...new Set(all.map((r) => r.familyId))].filter((id) => only ? id === only : id !== current);
+    if (only && !ids.length) throw new AppError(404, 'NOT_FOUND', 'That device is not signed in.');
+    await this.end(userId, ids);
+    if (!only) await this.pushes.delete({ userId, familyId: IsNull() });
+  }
+  private async end(userId: string, familyIds: string[]): Promise<void> {
+    if (!familyIds.length) return;
+    await this.refresh.delete({ userId, familyId: In(familyIds) });
+    await this.pushes.delete({ userId, familyId: In(familyIds) });
+    for (const id of familyIds) this.live.endSession(id);
   }
 }
 
@@ -142,10 +164,10 @@ export class AuthService {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
   @Post('otp') @HttpCode(200) @Throttle(TRIES) request(@ZBody(requestOtpSchema) b: Contact & { locale?: Locale }, @Req() req: Request) { return this.auth.requestOtp(b, visitor(req)); }
-  @Post('verify') @HttpCode(200) @Throttle(CHECKS) verify(@ZBody(verifyOtpSchema) b: Contact & { code: string }) { return this.auth.verifyOtp(b, b.code); }
+  @Post('verify') @HttpCode(200) @Throttle(CHECKS) verify(@ZBody(verifyOtpSchema) b: Contact & { code: string }, @Req() req: Request) { return this.auth.verifyOtp(b, b.code, deviceName(req.headers)); }
   @Get('google/start') @Redirect() @Header('cache-control', 'no-store') @Throttle(CHECKS) async start(@ZQuery(googleStartSchema) q: { challenge: string; to: 'web' | 'app' }) { return { url: await this.auth.googlePage(q) }; }
   @Get('google/callback') @Redirect() @Header('cache-control', 'no-store') @Throttle(CHECKS) async back(@Query() q: Record<string, unknown>) { return { url: await this.auth.googleBack(q) }; }
-  @Post('google') @HttpCode(200) @Throttle(CHECKS) google(@ZBody(googleFinishSchema) b: { code: string; verifier: string }) { return this.auth.googleSignIn(b); }
+  @Post('google') @HttpCode(200) @Throttle(CHECKS) google(@ZBody(googleFinishSchema) b: { code: string; verifier: string }, @Req() req: Request) { return this.auth.googleSignIn(b, deviceName(req.headers)); }
   @Post('refresh') @HttpCode(200) rotate(@ZBody(refreshSchema) b: { refreshToken: string }) { return this.auth.rotate(b.refreshToken); }
   @Post('logout') @HttpCode(204) logout(@ZBody(refreshSchema) b: { refreshToken: string }) { return this.auth.logout(b.refreshToken); }
 }
@@ -157,4 +179,8 @@ export class SignInController {
   @Post('contact') @HttpCode(200) @Throttle(TRIES) request(@CurrentUser() u: User, @ZBody(requestOtpSchema) b: Contact & { locale?: Locale }, @Req() req: Request) { return this.auth.requestOtp({ ...b, locale: b.locale ?? u.locale }, visitor(req), u.id); }
   @Post('contact/verify') @HttpCode(204) @Throttle(CHECKS) verify(@CurrentUser() u: User, @ZBody(verifyOtpSchema) b: Contact & { code: string }) { return this.auth.addContact(u, b, b.code); }
   @Post('google') @HttpCode(204) @Throttle(CHECKS) google(@CurrentUser() u: User, @ZBody(googleFinishSchema) b: { code: string; verifier: string }) { return this.auth.addGoogle(u, b); }
+  @Get('sessions') sessions(@CurrentUser() u: User, @SessionId() sid: string | null) { return this.auth.sessions(u.id, sid); }
+  /** Everywhere but here. */
+  @Delete('sessions') @HttpCode(204) endOthers(@CurrentUser() u: User, @SessionId() sid: string | null) { return this.auth.signOutOthers(u.id, sid); }
+  @Delete('sessions/:id') @HttpCode(204) endOne(@CurrentUser() u: User, @SessionId() sid: string | null, @Param('id', ParseUUIDPipe) id: string) { return this.auth.signOutOthers(u.id, sid, id); }
 }

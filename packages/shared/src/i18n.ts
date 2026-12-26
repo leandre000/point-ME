@@ -269,6 +269,7 @@ const text = {
   alertResolved: ['Our review of "{title}" is finished', 'Isuzuma rya "{title}" ryarangiye', 'Notre examen de « {title} » est terminé'],
   alertVerified: ['Your ID check is recorded. You can now send offers for work that needs it.', 'Indangamuntu yawe yemejwe. Ubu ushobora gutanga ibiciro ku mirimo iyisaba.', 'Votre identité est vérifiée. Vous pouvez faire des offres pour les travaux qui l’exigent.'],
   alertAsked: ['{name} asked for you: {title}', '{name} yagusabye: {title}', '{name} vous demande : {title}'],
+  alertReminder: ['Today at {time}: {title}', 'Uyu munsi saa {time}: {title}', 'Aujourd’hui à {time} : {title}'],
   alertServiceHere: ['Someone near you now offers this: {service}', 'Hari umuntu uri hafi yawe watangiye gukora ibi: {service}', 'Quelqu’un près de vous propose maintenant : {service}'],
   alertLicence: ['Your licence is recorded: {service}. You can now send offers for it.', 'Uruhushya rwawe rwanditswe: {service}. Ubu ushobora gutanga ibiciro.', 'Votre licence est enregistrée : {service}. Vous pouvez maintenant faire des offres.'],
   alertSameNumber: ['Staff: {name} uses the phone number of a suspended account. See Operations.', 'Abakozi ba PointMe: {name} akoresha numero ya konti yahagaritswe. Reba Operations.', 'Équipe : {name} utilise le numéro d’un compte suspendu. Voir Operations.'],
@@ -297,6 +298,7 @@ const text = {
   menu: ['Menu', 'Ibikubiyemo', 'Menu'],
   // Errors, by server code
   'error.ASKED_SKILL': ['This worker does not do that kind of work. Pick another kind, or send it to everyone.', 'Uyu mukozi ntakora uwo murimo. Hitamo undi, cyangwa ubyohereze bose.', 'Cet artisan ne fait pas ce type de travail. Changez-le ou envoyez à tous.'],
+  'error.TOO_MANY_BLOCKED': ['Your list is full. Remove someone first.', 'Urutonde rwuzuye. Banza ukuremo umwe.', 'Votre liste est pleine. Retirez d’abord quelqu’un.'],
   'error.NETWORK': ['No connection. Check your internet and try again.', 'Nta interineti. Reba umurongo wawe wongere ugerageze.', 'Pas de connexion. Vérifiez votre internet et réessayez.'],
   'error.NO_LOCATION': ['We could not get your location. Tap the map instead.', 'Ntitwashoboye kubona aho uri. Kanda ku ikarita.', 'Position introuvable. Touchez la carte.'],
   'error.UNKNOWN': ['Something went wrong. Please try again.', 'Habaye ikibazo. Ongera ugerageze.', 'Un problème est survenu. Réessayez.'],

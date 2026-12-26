@@ -15,9 +15,9 @@ export class RealtimeGateway implements OnGatewayConnection {
 
   async handleConnection(socket: Socket) {
     try {
-      const user = await this.guard.authenticate(String(socket.handshake.auth['token'] ?? ''));
+      const { user, sessionId } = await this.guard.authenticate(String(socket.handshake.auth['token'] ?? ''));
       socket.data.userId = user.id;
-      await socket.join(`user:${user.id}`);
+      await socket.join([`user:${user.id}`, ...(sessionId ? [`session:${sessionId}`] : [])]);
       socket.emit('ready');
     } catch { this.log.debug('rejected socket'); socket.disconnect(true); }
   }
@@ -34,5 +34,6 @@ export class RealtimeGateway implements OnGatewayConnection {
   toJob(jobId: string, event: string, data: unknown) { this.server?.to(`job:${jobId}`).emit(event, data); }
   /** A suspended person must not keep listening on an old connection. */
   disconnect(userId: string) { this.server?.in(`user:${userId}`).disconnectSockets(true); }
+  endSession(id: string) { this.server?.in(`session:${id}`).disconnectSockets(true); }
   toUser(userId: string, event: string, data: unknown) { this.server?.to(`user:${userId}`).emit(event, data); }
 }

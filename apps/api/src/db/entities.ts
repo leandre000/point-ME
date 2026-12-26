@@ -1,4 +1,4 @@
-import type { CategoryId, JobStatus, Locale, MessageKey, PlanId, VoiceType } from '@pointme/shared';
+import type { CategoryId, JobStatus, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 const TZ = 'timestamptz' as const;
@@ -16,6 +16,11 @@ export class User {
   @Column({ type: 'varchar', length: 254, unique: true, nullable: true }) loginEmail: string | null;
   @Column({ type: 'varchar', length: 255, unique: true, nullable: true }) googleId: string | null;
   @Column({ type: 'varchar', length: 2, default: 'rw' }) locale: Locale;
+  /** The neighbourhood, languages and photo the person chose to show. */
+  @Column({ type: 'varchar', length: 60, nullable: true }) area: string | null;
+  @Column({ type: 'varchar', length: 2, array: true, default: () => "'{}'" }) languages: SpokenLanguage[];
+  @Column({ type: 'uuid', nullable: true }) photoId: string | null;
+  @Column({ type: 'varchar', length: 10, array: true, default: () => "'{}'" }) mutedAlerts: AlertType[];
   @Column({ type: 'boolean', default: false }) isAdmin: boolean;
   @Column({ type: TZ, nullable: true }) suspendedAt: Date | null;
   @Column({ type: TZ, nullable: true }) deletedAt: Date | null;
@@ -36,6 +41,7 @@ export class WorkerProfile {
   @Column({ type: 'double precision' }) lng: number;
   @Column({ type: 'int', default: 5 }) radiusKm: number;
   @Column({ type: 'boolean', default: true }) isAvailable: boolean;
+  @Column({ type: 'jsonb', nullable: true }) hours: HoursView | null;
   @Column({ type: TZ, nullable: true }) idVerifiedAt: Date | null;
   @Column({ type: 'int', default: 0 }) jobsCompleted: number;
   @Column({ type: 'int', default: 0 }) ratingSum: number;
@@ -76,6 +82,7 @@ export class Job {
   @Column({ type: TZ, nullable: true }) startsAt: Date | null;
   /** A worker the client asked for by name. Everyone else nearby can still answer. */
   @Column({ type: 'uuid', nullable: true }) askedWorkerId: string | null;
+  @Column({ type: TZ, nullable: true }) remindedAt: Date | null;
   @OneToMany('Offer', 'job') offers: Offer[];
   @OneToMany('JobPhoto', 'job') photos: JobPhoto[];
   @OneToOne('JobVoice', 'job') voice: JobVoice | null;
@@ -244,6 +251,9 @@ export class RefreshToken {
   @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId' }) user: User;
   @Column({ type: TZ }) expiresAt: Date;
   @Column({ type: TZ, nullable: true }) usedAt: Date | null;
+  /** Such as "Chrome, Windows". Shown to the owner only. */
+  @Column({ type: 'varchar', length: 40, default: '' }) device: string;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
 @Entity('push_tokens')
@@ -251,6 +261,30 @@ export class PushToken {
   @PrimaryColumn({ type: 'varchar', length: 200 }) token: string;
   @Index() @Column('uuid') userId: string;
   @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId' }) user: User;
+  /** The sign-in this phone belongs to, so signing it out also stops its alerts. Empty for tokens from before. */
+  @Column({ type: 'uuid', nullable: true }) familyId: string | null;
+}
+
+/** The face on a profile. The user row names the current one. */
+@Entity('user_photos')
+export class UserPhoto {
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_user_photos' }) id: string;
+  @Index('IDX_user_photos_user') @Column('uuid') userId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_user_photos_user' }) user: User;
+  @Column({ type: 'varchar', length: 4 }) storage: 'db' | 's3';
+  @Column({ type: 'bytea', nullable: true, select: false }) data: Buffer | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+/** Two people who should not meet through PointMe again. Only the one who blocked sees it. */
+@Entity('blocks')
+@Index('IDX_blocks_blocked', ['blockedId'])
+export class Block {
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_blocks' }) blockerId: string;
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_blocks' }) blockedId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'blockerId', foreignKeyConstraintName: 'FK_blocks_blocker' }) blocker: User;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'blockedId', foreignKeyConstraintName: 'FK_blocks_blocked' }) blocked: User;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
 @Entity('audit_logs')
@@ -294,4 +328,4 @@ export class FileRemoval {
   @Column({ type: TZ, default: () => 'now()' }) after: Date;
 }
 
-export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];
+export const ENTITIES = [User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];

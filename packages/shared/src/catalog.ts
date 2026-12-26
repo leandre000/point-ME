@@ -40,7 +40,7 @@ export const GROUPS: ReadonlyArray<{ id: GroupId; label: Label }> = [
 ];
 
 /** Apps send the version they know. An older app gets "Something else" for a service that came later. */
-export const CATALOG_VERSION = 2;
+export const CATALOG_VERSION = 3; // 3 adds no service, only the reminder alert.
 export const CATALOG_HEADER = 'x-pm-catalog';
 
 export const CATEGORIES: readonly Category[] = [

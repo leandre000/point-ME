@@ -22,6 +22,8 @@ import { PhotosController, PhotosService } from './jobs/photos.js';
 import { VoiceController, VoiceService } from './jobs/voice.js';
 import { MaintenanceService } from './maintenance/maintenance.js';
 import { RealtimeGateway } from './realtime/realtime.js';
+import { BlocksController, BlocksService } from './users/blocks.js';
+import { FaceController, FaceService } from './users/face.js';
 import { UsersController, UsersService } from './users/users.js';
 import { WaitsController, WaitsService } from './users/waits.js';
 
@@ -44,9 +46,9 @@ class SiteController { @Get() site() { return { sandbox: isSandbox(), email: can
     JwtModule.registerAsync({ useFactory: () => ({ secret: config().JWT_SECRET, signOptions: { expiresIn: '15m' } }) }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
   ],
-  controllers: [HealthController, SiteController, AuthController, SignInController, WaitsController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController],
+  controllers: [HealthController, SiteController, AuthController, SignInController, WaitsController, BlocksController, FaceController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController],
   providers: [
-    AuthGuard, AuthService, WaitsService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService,
+    AuthGuard, AuthService, WaitsService, BlocksService, FaceService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService,
     { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter }, { provide: APP_INTERCEPTOR, useClass: CatalogInterceptor },
   ],
 })
