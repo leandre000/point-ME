@@ -19,8 +19,8 @@ appId: rw.pointme.app
 - tapOn: "Enter your code"
 - tapOn: "Sign in"
 - extendedWaitUntil: { visible: "I need help", timeout: 60000 }
-- openLink: "pointme://profile"
-- extendedWaitUntil: { visible: "Your account", timeout: 20000 }
+- tapOn: "Your account"
+- extendedWaitUntil: { visible: "Language", timeout: 20000 }
 - scrollUntilVisible: { element: "How you sign in", centerElement: true }
 - assertVisible: "\\+250780000002"
 - takeScreenshot: 31-ways-in
