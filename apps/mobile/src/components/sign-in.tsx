@@ -36,13 +36,15 @@ export function CodeForm({ add = false, onSent, onDone }: { add?: boolean; onSen
     await reload();
     onDone?.();
   });
+  const ready = sent ? code.length === 6 : /^\S+@\S+\.\S+$/.test(email);
+  const enter = () => { if (ready && !busy) void next(); };
   return (
     <View style={{ gap: space.lg }}>
       {/* A pasted code may hold a space or a dash, so the length is cut after cleaning. */}
-      {sent ? <View key="code" style={{ gap: space.sm }}><Field label={t('codeSent', { to: email })} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoFocus style={{ fontSize: 26, letterSpacing: 8 }} /><T v="small">{t('codeSpam')}</T></View>
-        : <Field key="email" label={t('emailAddress')} value={to} onChangeText={setTo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" maxLength={254} />}
+      {sent ? <View key="code" style={{ gap: space.sm }}><Field label={t('codeSent', { to: email })} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoFocus returnKeyType="go" onSubmitEditing={enter} style={{ fontSize: 26, letterSpacing: 8 }} /><T v="small">{t('codeSpam')}</T></View>
+        : <Field key="email" label={t('emailAddress')} value={to} onChangeText={setTo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" maxLength={254} returnKeyType="send" onSubmitEditing={enter} />}
       <ErrorNote code={error} />
-      <Button title={t(!sent ? 'sendCode' : add ? 'confirmCode' : 'signIn')} tone="main" busy={busy} disabled={sent ? code.length !== 6 : !/^\S+@\S+\.\S+$/.test(email)} onPress={() => void next()} />
+      <Button title={t(!sent ? 'sendCode' : add ? 'confirmCode' : 'signIn')} tone="main" busy={busy} disabled={!ready} onPress={() => void next()} />
       {sent ? <><Button title={wait ? t('sendAgainIn', { n: wait }) : t('sendAgain')} tone="line" disabled={Boolean(wait) || busy} onPress={() => void run(ask)} /><Button title={t('otherEmail')} tone="line" onPress={() => show(false)} /></> : null}
     </View>
   );
