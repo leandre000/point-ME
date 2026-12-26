@@ -27,7 +27,6 @@ appId: rw.pointme.app
     maxRetries: 2
     commands:
       - tapOn: { below: "Neighbourhood" }
-      - eraseText: 30
       - inputText: "Kimironko"
       - assertVisible: "Kimironko" # The box shows what was typed, not its example.
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
@@ -100,7 +99,6 @@ appId: rw.pointme.app
     maxRetries: 2
     commands:
       - tapOn: { below: "Neighbourhood" }
-      - eraseText: 30
       - inputText: "Kimironko"
       - assertVisible: "Kimironko" # The box shows what was typed, not its example.
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
