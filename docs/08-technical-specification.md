@@ -49,7 +49,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | Backup email | Brevo | 300 a day | Rarely |
 | Push | Expo push service | No charge that we found | |
 | Maps | OpenFreeMap | Free public service | If it becomes unreliable, host the tiles |
-| SMS | Africa's Talking or a local provider | None | From the first real user |
+| Email codes | Brevo | 300 emails a day | When more than about 240 codes a day are sent |
 | Payments | MTN MoMo | Sandbox | A percentage of each payment |
 | Google Play | Developer account | None | USD 25 once |
 
@@ -57,7 +57,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 
 **Why R2 and not MinIO?** MinIO is software you must host and protect yourself. It is useful on your own computer, and the code works with both.
 
-**Why not Supabase or Neon for sign-in?** Either would work. Sign-in by phone code needs an SMS provider in all cases, and keeping sessions in NestJS avoids tying every user account to one host.
+**Why not Supabase or Neon for sign-in?** Either would work. Keeping sessions in NestJS avoids tying every user account to one host.
 
 > 100 compute hours is about 400 hours at Neon's smallest size, not a full month. The health check never touches the database, so the database can sleep. Do not add a pinger that keeps it awake.
 
@@ -146,7 +146,9 @@ Connect with a token, then send **job:join** with a job ID. The server sends **o
 | DATABASE_URL, DATABASE_SSL | Database connection |
 | JWT_SECRET, OTP_PEPPER | Signing secrets, made with openssl |
 | WEB_PROXY_SECRET | Same on API and website, so limits apply to each visitor |
-| SMS_PROVIDER, AT_*, SANDBOX_* | Code delivery. SANDBOX_* is for the test site only. |
+| BREVO_API_KEY, RESEND_API_KEY, EMAIL_FROM, EMAIL_DAILY_LIMIT | Sign-in codes and receipts |
+| SANDBOX_EMAILS, SANDBOX_CODE | Test accounts, on the test site only |
+| SMS_PROVIDER, AT_* | Off. Kept for later (D33). |
 | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, API_PUBLIC_URL | Sign in with Google. Without them the button is hidden. |
 | PAYMENT_PROVIDER, MOMO_* | Plan payments |
 | RESEND_API_KEY, BREVO_API_KEY, EMAIL_FROM | Email |

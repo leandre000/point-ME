@@ -51,7 +51,7 @@ Two clients, a mobile app and a website, use one backend and one database. See t
 
 ### 2.4 Assumptions
 
-Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account. The National Cyber Security Authority authorises storage abroad, or the database moves to Rwanda.
+Users have an email address or a Google account. MTN MoMo gives PointMe a merchant account. The National Cyber Security Authority authorises storage abroad, or the database moves to Rwanda.
 
 ## 3. Functional requirements
 
@@ -59,9 +59,9 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-01 | A person signs in with a Rwandan mobile number and a 6-digit code | Must | Tested |
+| FR-01 | A person signs in with a 6-digit code sent to their email address, or with Google. There is no other way in. | Must | Tested |
 | FR-02 | A code expires after 5 minutes, works once, and locks after 5 wrong tries, including tries sent at the same moment | Must | Tested |
-| FR-03 | A new code can be requested only once a minute for each number | Must | Tested |
+| FR-03 | A new code can be requested only once a minute for each address | Must | Tested |
 | FR-04 | A session renews itself. Reusing an old renewal token signs out that whole session. | Must | Tested |
 | FR-05 | A person sets a name before posting or offering | Must | Tested in the browser |
 | FR-06 | A person can export their data | Must | Tested |
@@ -138,10 +138,12 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | FR-65 | Public pages explain how to install the app, get help and delete an account, in three languages | Must | Tested in the browser |
 | FR-66 | A worker can say how much of the price is for materials. The client sees labour and materials apart, before and after accepting. Materials always cost less than the whole price. | Should | Tested |
 | FR-67 | A client can record a voice note of up to a minute instead of writing, listen before sending and remove it. Workers can listen while the job is open, then only the chosen one until the job ends. | Should | Tested |
-| FR-68 | A person can sign in with a code sent by email, under the same limits as the phone code | Should | Tested |
+| FR-68 | The code email is in the person's language and has a plain text version | Must | Tested. A real email needs B13. |
 | FR-69 | A person can sign in with Google. The first time makes an account, later times open the same one. | Should | Tested up to Google's own page |
-| FR-70 | A signed-in person can add or change a phone number, email address or Google account after proving it is theirs. One that belongs to another account is refused. | Should | Tested |
-| FR-71 | Posting a job and offering skills need a confirmed phone number | Must | Tested |
+| FR-70 | A signed-in person can add or change an email address or add a Google account after proving it is theirs. One that belongs to another account is refused. | Should | Tested |
+| FR-71 | Posting a job and offering skills need a phone number people can call. The person types it, nobody checks it, and it never signs anyone in. The matched person sees it marked "not confirmed". | Must | Tested |
+| FR-72 | Staff are told when a typed number also belongs to a suspended account | Must | Tested |
+| FR-73 | Codes by email are limited for each address, each visitor and the whole day. Staff are told before the day's allowance ends, and people are offered Google. | Must | Tested |
 
 ## 4. Quality requirements
 
@@ -153,7 +155,7 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | NF-04 | A lost database can be restored in 1 hour, losing at most 24 hours of data | Restore drill each quarter | Restore tested on every pull request. Nightly copies need an account (B10). |
 | NF-05 | Text contrast meets WCAG 2.2 AA, and touch targets are at least 44 px | Accessibility scan and review | Web scan passed. Mobile was reviewed by eye, not scanned. |
 | NF-06 | No code, token, phone number or message body in production logs | Log review before launch | Checked on the live test API logs, 25 December 2026 |
-| NF-07 | Production refuses to start with test payment or test SMS settings | Automated test | Tested |
+| NF-07 | Production refuses to start with test payment settings, test accounts, or no way to email a code | Automated test | Tested |
 | NF-08 | All traffic uses HTTPS | Host settings | Met: both hosts force HTTPS |
 | NF-09 | Every change passes lint, types, tests and build before merging | CI | In use on every pull request |
 | NF-10 | A missed live event never leaves wrong information on screen | Events only trigger a reload | Built |
@@ -162,7 +164,7 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 
 | Connection | Purpose | If it fails |
 |---|---|---|
-| SMS provider | Sign-in codes | Clear message, try again. Existing sessions keep working. |
+| Email provider | Sign-in codes | Clear message, try again. Existing sessions keep working. |
 | MTN MoMo Collections | Plan payments | Payment stays pending and can be checked again |
 | Expo push | Alerts | The app still updates when opened |
 | Resend, then Brevo | Receipts | Payment is not affected |

@@ -21,16 +21,12 @@ services:
       - { key: OTP_PEPPER, generateValue: true }
       - { key: WEB_PROXY_SECRET, sync: false }
       - { key: CORS_ORIGINS, sync: false }
-      - { key: SMS_PROVIDER, value: sandbox }
-      - { key: SANDBOX_PHONES, sync: false }
+      - { key: SMS_PROVIDER, value: "off" } # Quoted: a bare off means false in YAML.
       - { key: SANDBOX_CODE, sync: false }
-      - { key: SANDBOX_SMS_PHONES, sync: false }
       - { key: SANDBOX_EMAILS, sync: false }
       - { key: GOOGLE_CLIENT_ID, sync: false }
       - { key: GOOGLE_CLIENT_SECRET, sync: false }
       - { key: BREVO_API_KEY, sync: false }
       - { key: EMAIL_FROM, sync: false }
-      - { key: AT_USERNAME, sync: false }
-      - { key: AT_API_KEY, sync: false }
       - { key: PAYMENT_PROVIDER, value: mock }
       - { key: AI_PROVIDER, value: rules }

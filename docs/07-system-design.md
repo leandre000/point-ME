@@ -70,7 +70,7 @@ Each search first narrows by a simple latitude and longitude box that uses an in
 |---|---|---|
 | API restarts | A short pause. Apps reconnect and reload. | Automatic |
 | Database sleeps | The first request is slower | Automatic |
-| SMS provider down | New sign-ins fail, active users are fine | Switch provider in settings |
+| Email provider down or allowance used up | New sign-ins by email fail, Google and active users are fine | Resend is tried first when both keys are set. Otherwise wait or change the key |
 | MoMo down | Plans cannot be bought. Current jobs continue. | Payment is checked again later |
 | Bad release | Errors after deploy | Roll back in Render or Vercel, see the handbook |
 | Database lost | Service stops | Restore the last encrypted backup |

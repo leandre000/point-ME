@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { use, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { MapPicker, type Spot } from '@/components/map';
-import { NeedsPhone } from '@/components/sign-in';
+import { NeedsContact } from '@/components/sign-in';
 import { ErrorNote, Notice, PriceStepper, useAction, useApi } from '@/components/ui';
 import { VoicePlayer, VoiceRecorder, blobSeconds } from '@/components/voice';
 import { api } from '@/lib/api';
@@ -12,7 +12,7 @@ import { useT } from '@/lib/i18n';
 import { shrinkPhoto } from '@/lib/photo';
 
 type Props = { searchParams: Promise<{ ask?: string; kind?: string }> };
-export default function Page(p: Props) { return <NeedsPhone><NewJob {...p} /></NeedsPhone>; }
+export default function Page(p: Props) { return <NeedsContact><NewJob {...p} /></NeedsContact>; }
 
 function NewJob({ searchParams }: Props) {
   const { ask, kind } = use(searchParams);

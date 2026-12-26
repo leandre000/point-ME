@@ -1,15 +1,17 @@
-import { Controller, Get, Header, HttpCode, Injectable, Post, Query, Redirect } from '@nestjs/common';
+import { Controller, Get, Header, HttpCode, Injectable, Post, Query, Redirect, Req } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { googleFinishSchema, googleStartSchema, refreshSchema, requestOtpSchema, verifyOtpSchema, type Contact, type Tokens } from '@pointme/shared';
+import { googleFinishSchema, googleStartSchema, refreshSchema, requestOtpSchema, verifyOtpSchema, type Contact, type Locale, type Tokens } from '@pointme/shared';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { Request } from 'express';
 import { IsNull, Repository } from 'typeorm';
 import { CurrentUser, Public } from '../common/auth.js';
-import { AppError, ZBody, ZQuery } from '../common/http.js';
+import { AppError, visitor, ZBody, ZQuery } from '../common/http.js';
 import { config, webUrl } from '../config.js';
 import { GoogleCode, OtpCode, RefreshToken, User } from '../db/entities.js';
+import { EmailBudget } from '../integrations/email-budget.js';
 import { EmailService, GoogleService, SmsService } from '../integrations/integrations.js';
 
 const MIN = 60_000;
@@ -19,22 +21,26 @@ const codeHash = (to: string, code: string, addTo?: string) => hash(addTo ? `add
 
 const wrongCode = () => new AppError(401, 'OTP_INVALID', 'That code is wrong or has expired.');
 const taken = () => new AppError(409, 'CONTACT_TAKEN', 'Another PointMe account already uses this. Sign out, then sign in with it.');
+/** Sign-in by phone is switched off by choice (D33). A code that is still waiting must not open an account either. */
+const phoneIsOn = () => { if (config().SMS_PROVIDER === 'off') throw new AppError(503, 'SMS_OFF', 'Sign in with your email address or Google.'); };
 const clash = (e: unknown) => (e as { code?: string } | null)?.code === '23505'; // Two people claimed the same thing at once.
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly jwt: JwtService, private readonly sms: SmsService, private readonly mail: EmailService, private readonly google: GoogleService, @InjectRepository(OtpCode) private readonly otps: Repository<OtpCode>, @InjectRepository(GoogleCode) private readonly googles: Repository<GoogleCode>, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(RefreshToken) private readonly refresh: Repository<RefreshToken>) {}
+  constructor(private readonly jwt: JwtService, private readonly sms: SmsService, private readonly mail: EmailService, private readonly budget: EmailBudget, private readonly google: GoogleService, @InjectRepository(OtpCode) private readonly otps: Repository<OtpCode>, @InjectRepository(GoogleCode) private readonly googles: Repository<GoogleCode>, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(RefreshToken) private readonly refresh: Repository<RefreshToken>) {}
 
   /** With a user, the code only adds the contact to that account. It cannot sign anyone in, and a sign-in code cannot add. */
-  async requestOtp(c: Contact, addTo?: string): Promise<{ sent: true }> {
+  async requestOtp(c: Contact & { locale?: Locale }, from: string, addTo?: string): Promise<{ sent: true }> {
+    if (c.phone !== undefined) phoneIsOn(); else this.mail.check(c.email);
     const to = c.phone ?? c.email;
     const last = await this.otps.findOneBy({ phone: to });
     if (last && Date.now() - last.sentAt.getTime() < MIN) throw new AppError(429, 'OTP_TOO_SOON', 'A code was just sent. Wait one minute before asking for another.');
+    if (c.email !== undefined && !this.mail.isTest(to)) await this.budget.take(to, from);
     const random = randomInt(0, 1_000_000).toString().padStart(6, '0');
     const code = c.phone !== undefined ? this.sms.code(to, random) : this.mail.code(to, random);
     await this.otps.save({ phone: to, codeHash: codeHash(to, code, addTo), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + 5 * MIN) });
     try {
-      if (c.phone !== undefined) await this.sms.send(to, `${code} is your PointMe code. It expires in 5 minutes. Never share it.`); else await this.mail.sendCode(to, code);
+      if (c.phone !== undefined) await this.sms.send(to, `${code} is your PointMe code. It expires in 5 minutes. Never share it.`); else await this.mail.sendCode(to, code, c.locale ?? 'en');
     } catch (e) { await this.otps.delete({ phone: to }); throw e; } // Nothing arrived, so the one-minute wait does not apply.
     return { sent: true };
   }
@@ -49,6 +55,7 @@ export class AuthService {
   }
 
   async verifyOtp(c: Contact, code: string): Promise<Tokens> {
+    if (c.phone !== undefined) phoneIsOn();
     const to = c.phone ?? c.email;
     await this.useCode(to, code);
     await this.users.createQueryBuilder().insert().values(c.phone !== undefined ? { phone: to } : { loginEmail: to, email: to }).orIgnore().execute();
@@ -57,6 +64,7 @@ export class AuthService {
 
   /** Adds a proven phone number or email address to the account, or replaces the one it had. */
   async addContact(user: User, c: Contact, code: string): Promise<void> {
+    if (c.phone !== undefined) phoneIsOn();
     const to = c.phone ?? c.email;
     await this.useCode(to, code, user.id);
     // Only someone who proved the contact is theirs learns that another account has it.
@@ -70,6 +78,7 @@ export class AuthService {
     let state: { challenge: string; to: 'web' | 'app' };
     try { state = await this.jwt.verifyAsync(String(q['state']), this.stateKey); } catch { return `${webUrl()}/login?error=GOOGLE_FAILED`; }
     const home = state.to === 'app' ? 'pointme://google' : `${webUrl()}/login/google/done`;
+    if (q['error'] === 'access_denied') return `${home}?error=GOOGLE_CANCELLED`; // They pressed Cancel. Nothing went wrong.
     const who = typeof q['code'] === 'string' ? await this.google.identity(q['code']) : null;
     if (!who) return `${home}?error=GOOGLE_FAILED`;
     const code = randomBytes(32).toString('base64url');
@@ -132,7 +141,7 @@ export class AuthService {
 @ApiTags('auth') @Public() @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
-  @Post('otp') @HttpCode(200) @Throttle(TRIES) request(@ZBody(requestOtpSchema) b: Contact) { return this.auth.requestOtp(b); }
+  @Post('otp') @HttpCode(200) @Throttle(TRIES) request(@ZBody(requestOtpSchema) b: Contact & { locale?: Locale }, @Req() req: Request) { return this.auth.requestOtp(b, visitor(req)); }
   @Post('verify') @HttpCode(200) @Throttle(CHECKS) verify(@ZBody(verifyOtpSchema) b: Contact & { code: string }) { return this.auth.verifyOtp(b, b.code); }
   @Get('google/start') @Redirect() @Header('cache-control', 'no-store') @Throttle(CHECKS) async start(@ZQuery(googleStartSchema) q: { challenge: string; to: 'web' | 'app' }) { return { url: await this.auth.googlePage(q) }; }
   @Get('google/callback') @Redirect() @Header('cache-control', 'no-store') @Throttle(CHECKS) async back(@Query() q: Record<string, unknown>) { return { url: await this.auth.googleBack(q) }; }
@@ -145,7 +154,7 @@ export class AuthController {
 @ApiTags('auth') @Controller('me')
 export class SignInController {
   constructor(private readonly auth: AuthService) {}
-  @Post('contact') @HttpCode(200) @Throttle(TRIES) request(@CurrentUser() u: User, @ZBody(requestOtpSchema) b: Contact) { return this.auth.requestOtp(b, u.id); }
+  @Post('contact') @HttpCode(200) @Throttle(TRIES) request(@CurrentUser() u: User, @ZBody(requestOtpSchema) b: Contact & { locale?: Locale }, @Req() req: Request) { return this.auth.requestOtp({ ...b, locale: b.locale ?? u.locale }, visitor(req), u.id); }
   @Post('contact/verify') @HttpCode(204) @Throttle(CHECKS) verify(@CurrentUser() u: User, @ZBody(verifyOtpSchema) b: Contact & { code: string }) { return this.auth.addContact(u, b, b.code); }
   @Post('google') @HttpCode(204) @Throttle(CHECKS) google(@CurrentUser() u: User, @ZBody(googleFinishSchema) b: { code: string; verifier: string }) { return this.auth.addGoogle(u, b); }
 }

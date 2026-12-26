@@ -8,6 +8,8 @@ export class User {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column({ type: 'varchar', length: 20, unique: true, nullable: true }) phone: string | null;
   @Column({ type: 'varchar', length: 60, default: '' }) name: string;
+  /** What the person typed for a matched person to call. Not proven, not unique, and it must never sign anyone in. */
+  @Column({ type: 'varchar', length: 20, nullable: true }) contactPhone: string | null;
   /** For receipts. Typed by the person and never proven, so it must not open an account. */
   @Column({ type: 'varchar', length: 254, nullable: true }) email: string | null;
   /** Proven by a code or by Google. This one signs in. */
@@ -213,6 +215,14 @@ export class OtpCode {
 }
 
 /** What Google said about someone, kept for two minutes until the app or website that asked collects it. */
+/** How many emails went out today, by keyed hash, so the free allowance lasts and no address is kept. */
+@Entity('email_counts')
+export class EmailCount {
+  @PrimaryColumn({ type: 'date' }) day: string;
+  @PrimaryColumn({ type: 'varchar', length: 64 }) key: string;
+  @Column({ type: 'int', default: 0 }) sent: number;
+}
+
 @Entity('google_codes')
 export class GoogleCode {
   @PrimaryColumn({ type: 'varchar', length: 64 }) codeHash: string;
@@ -262,4 +272,4 @@ export class SavedWorker {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, Alert, SavedWorker];
+export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, Alert, SavedWorker];

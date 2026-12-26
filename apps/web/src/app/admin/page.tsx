@@ -1,5 +1,5 @@
 'use client';
-import type { AdminReportView, AdminWorkerView, AuditView } from '@pointme/shared';
+import type { AdminMatchView, AdminReportView, AdminWorkerView, AuditView } from '@pointme/shared';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ErrorNote, Logo, Notice, SandboxBar, useAction, useApi, Waiting } from '@/components/ui';
@@ -30,15 +30,17 @@ export default function Admin() {
   const stats = useApi<Record<'users' | 'workers' | 'open' | 'completed', number>>('/admin/stats', 60_000);
   const pending = useApi<AdminWorkerView[]>(stats.data ? '/admin/workers/pending' : null);
   const reports = useApi<AdminReportView[]>(stats.data ? '/admin/reports' : null, 60_000);
+  const matches = useApi<AdminMatchView[]>(stats.data ? '/admin/matches' : null);
   const audit = useApi<AuditView[]>(stats.data ? '/admin/audit' : null);
   const { busy, error, run } = useAction();
-  const refresh = () => Promise.all([stats.reload(), pending.reload(), reports.reload(), audit.reload()]);
+  const refresh = () => Promise.all([stats.reload(), pending.reload(), reports.reload(), matches.reload(), audit.reload()]);
   return (
     <div lang="en"><SandboxBar /><main className="mx-auto grid max-w-5xl gap-10 px-5 py-8"><div><Link href="/app" aria-label="Home"><Logo /></Link><h1 className="mt-8 text-4xl">Operations</h1></div>
       {!stats.data ? <Waiting error={stats.error} retry={stats.reload} /> : <>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">{([['People', 'users'], ['Workers', 'workers'], ['Open jobs', 'open'], ['Completed jobs', 'completed']] as const).map(([label, k]) => <div key={k} className="card"><dt className="text-slate">{label}</dt><dd className="font-display text-3xl font-bold">{stats.data![k]}</dd></div>)}</dl>
         <section><h2 className="text-2xl">Reports to resolve</h2>{reports.data ? <ErrorNote code={reports.error} /> : <Waiting error={reports.error} retry={reports.reload} />}{reports.data?.length === 0 && <p className="mt-2 text-slate">None open.</p>}<ul className="mt-3 grid gap-3">{reports.data?.map((r) => <ReportCard key={r.id} r={r} onDone={refresh} />)}</ul></section>
         <section><h2 className="text-2xl">Workers waiting for an ID check</h2><p className="mt-1 text-slate">See the ID in person. PointMe records that you checked it, never the number.</p><ErrorNote code={error ?? pending.error} />{pending.data?.length === 0 && <p className="mt-2 text-slate">Nobody waiting.</p>}<ul className="mt-3 grid gap-3">{pending.data?.map((w) => <li key={w.id} className="card flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{w.name}, <a className="inline-block py-2 underline" href={`tel:${w.phone}`}>{w.phone}</a></p><p className="text-sm text-slate">{w.headline}. {w.skills.join(', ')}</p></div><button className="btn btn-dark" disabled={busy} onClick={() => { if (confirm(`Did you see ${w.name}'s ID in person?`)) void run(async () => { await api('POST', `/admin/workers/${w.id}/verify`); await refresh(); }); }}>ID checked</button></li>)}</ul></section>
+        {Boolean(matches.data?.length) && <section><h2 className="text-2xl">Same number as a suspended account</h2><p className="mt-1 text-slate">People type their contact number and we do not check it, so a match is a reason to look, not proof.</p><ul className="mt-3 grid gap-3">{matches.data!.map((m) => <li key={m.id} className="card"><p><strong>{m.name || 'New member'}</strong> uses {m.phone}, the number of suspended account {m.suspended}.</p></li>)}</ul></section>}
         <section><h2 className="text-2xl">Staff record</h2><p className="mt-1 text-slate">Permanent. Rows cannot be changed or deleted.</p>{audit.error && <Notice>The record did not load.</Notice>}<ul className="mt-3 divide-y divide-line">{audit.data?.map((a) => <li key={a.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span><strong>{a.action}</strong> {a.actorName}{a.note && `: ${a.note}`}</span><time className="text-slate" dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleString('en-GB', { timeZone: 'Africa/Kigali' })}</time></li>)}</ul></section></>}
     </main></div>
   );

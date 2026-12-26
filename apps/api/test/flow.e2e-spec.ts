@@ -36,11 +36,12 @@ const as = (token: string) => ({
 let n = 0;
 async function login(name: string) {
   const phone = `+25078${String(1_000_000 + ++n)}`;
-  await api().post('/v1/auth/otp').send({ phone }).expect(200);
-  const { body } = await api().post('/v1/auth/verify').send({ phone, code: codes.get(phone) }).expect(200);
+  const email = `person${n}@example.com`;
+  await api().post('/v1/auth/otp').send({ email }).expect(200);
+  const { body } = await api().post('/v1/auth/verify').send({ email, code: codes.get(email) }).expect(200);
   const me = as((body as Tokens).accessToken);
-  const { body: profile } = await me.patch('/me', { name }).expect(200);
-  return { ...me, id: profile.id as string, phone, tokens: body as Tokens };
+  const { body: profile } = await me.patch('/me', { name, contactPhone: phone }).expect(200);
+  return { ...me, id: profile.id as string, phone, email, tokens: body as Tokens };
 }
 async function worker(name: string, verified = true, skills = ['plumbing', 'painting']) {
   const w = await login(name);
@@ -60,7 +61,7 @@ async function finish(client: Actor, w: Actor) { const id = await matched(client
 beforeAll(async () => {
   const mod = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SmsService).useValue({ code: (_: string, random: string) => random, send: async (to: string, text: string) => { codes.set(to, text.slice(0, 6)); } })
-    .overrideProvider(EmailService).useValue({ code: (_: string, random: string) => random, sendCode: async (to: string, code: string) => { codes.set(to, code); }, send: async () => true })
+    .overrideProvider(EmailService).useValue({ check: () => undefined, isTest: (to: string) => /^person\d+@/.test(to), code: (_: string, random: string) => random, sendCode: async (to: string, code: string) => { codes.set(to, code); }, send: async () => true })
     .overrideProvider(GoogleService).useValue({ page: (state: string) => `https://accounts.google.com/?state=${state}`, identity: async (code: string) => people.get(code) ?? null })
     .overrideProvider(PushService).useValue({ send: async (rows: Array<{ body: string }>) => { pushed.push(...rows); } }).compile();
   app = mod.createNestApplication<NestExpressApplication>();
@@ -83,19 +84,19 @@ describe('schema', () => {
 describe('auth', () => {
   it('rejects requests without a token', () => api().get('/v1/me').expect(401));
   it('locks a code after five wrong guesses, even sent in parallel', async () => {
-    const phone = '+250789999999';
-    await api().post('/v1/auth/otp').send({ phone }).expect(200);
-    const good = codes.get(phone)!;
+    const email = 'guess@example.com';
+    await api().post('/v1/auth/otp').send({ email }).expect(200);
+    const good = codes.get(email)!;
     const bad = good === '000000' ? '000001' : '000000';
-    await Promise.all(Array.from({ length: 8 }, () => api().post('/v1/auth/verify').send({ phone, code: bad }).expect(401)));
-    await api().post('/v1/auth/verify').send({ phone, code: good }).expect(401);
+    await Promise.all(Array.from({ length: 8 }, () => api().post('/v1/auth/verify').send({ email, code: bad }).expect(401)));
+    await api().post('/v1/auth/verify').send({ email, code: good }).expect(401);
   });
   it('makes a code single use and rate limits resends', async () => {
     const u = await login('Single Use');
-    await api().post('/v1/auth/verify').send({ phone: u.phone, code: codes.get(u.phone) }).expect(401);
-    const phone = '+250789999998';
-    await api().post('/v1/auth/otp').send({ phone }).expect(200);
-    await api().post('/v1/auth/otp').send({ phone }).expect(429);
+    await api().post('/v1/auth/verify').send({ email: u.email, code: codes.get(u.email) }).expect(401);
+    const email = 'resend@example.com';
+    await api().post('/v1/auth/otp').send({ email }).expect(200);
+    await api().post('/v1/auth/otp').send({ email }).expect(429);
   });
   it('rotates refresh tokens and revokes the family on reuse', async () => {
     const { tokens } = await login('Refresh');
@@ -126,7 +127,7 @@ describe('job lifecycle', () => {
     await stranger.post(`/jobs/${j.id}/offers/${offered.offers[0].id}/accept`).expect(404);
 
     const { body: m } = await client.post(`/jobs/${j.id}/offers/${offered.offers[0].id}/accept`).expect(200);
-    expect(m).toMatchObject({ status: 'matched', agreedPrice: 9000, contactPhone: w.phone });
+    expect(m).toMatchObject({ status: 'matched', agreedPrice: 9000, contactPhone: w.phone, contactConfirmed: false });
     expect(m.offers.find((o: { status: string }) => o.status === 'accepted')).toMatchObject({ price: 9000, materials: 3500 });
     const { body: wv } = await w.get(`/jobs/${j.id}`).expect(200);
     expect(wv).toMatchObject({ exactLocation: true, lat: KIMIRONKO.lat, contactPhone: client.phone });
@@ -520,7 +521,7 @@ describe('hire again', () => {
   });
 });
 
-describe('sign in by phone, email or Google', () => {
+describe('sign in by email or Google', () => {
   const verifier = 'v'.repeat(43);
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const gmail = (googleId: string, email: string, ownsEmail = true) => ({ googleId, email, ownsEmail, name: 'Aline' });
@@ -549,38 +550,86 @@ describe('sign in by phone, email or Google', () => {
     await api().post('/v1/auth/verify').send({ email: 'case@example.com', code: '000000' }).expect(401);
   });
 
-  it('needs a confirmed phone before posting or working, then lets the person go on', async () => {
+  it('has no way in by phone, not even for a code that was asked for earlier', async () => {
+    const a = await login('No SMS'); const phone = '+250788555001';
+    expect((await api().post('/v1/auth/otp').send({ phone }).expect(503)).body.code).toBe('SMS_OFF');
+    expect((await api().post('/v1/auth/verify').send({ phone, code: '123456' }).expect(503)).body.code).toBe('SMS_OFF');
+    await a.post('/me/contact', { phone }).expect(503); await a.post('/me/contact/verify', { phone, code: '123456' }).expect(503);
+  });
+
+  it('needs a number people can call before posting or working, then lets the person go on', async () => {
     const a = await byEmail('nophone@example.com'); await a.patch('/me', { name: 'No Phone' }).expect(200);
-    expect((await a.post('/jobs', job).expect(409)).body.code).toBe('PHONE_REQUIRED');
-    expect((await a.put('/me/worker', { headline: 'Pipes and taps', skills: ['plumbing'], ...KIMIRONKO }).expect(409)).body.code).toBe('PHONE_REQUIRED');
-    const w = await worker('Has Phone'); const { body: j } = await (await login('Client')).post('/jobs', job).expect(201);
-    expect((await a.post(`/jobs/${j.id}/offers`, { price: 9000, etaMinutes: 30 }).expect(409)).body.code).toBe('PHONE_REQUIRED');
-    await w.post(`/jobs/${j.id}/offers`, { price: 9000, etaMinutes: 30 }).expect(201);
-    const phone = '+250788555001';
-    await a.post('/me/contact', { phone }).expect(200);
-    await a.post('/me/contact/verify', { phone, code: codes.get(phone) }).expect(204);
-    expect((await a.get('/me')).body.phone).toBe(phone);
+    expect((await a.post('/jobs', job).expect(409)).body.code).toBe('CONTACT_REQUIRED');
+    expect((await a.put('/me/worker', { headline: 'Pipes and taps', skills: ['plumbing'], ...KIMIRONKO }).expect(409)).body.code).toBe('CONTACT_REQUIRED');
+    const { body: j } = await (await login('Client')).post('/jobs', job).expect(201);
+    expect((await a.post(`/jobs/${j.id}/offers`, { price: 9000, etaMinutes: 30 }).expect(409)).body.code).toBe('CONTACT_REQUIRED');
+    await a.patch('/me', { contactPhone: '12345' }).expect(422);
+    expect((await a.patch('/me', { contactPhone: '0788 555 002' }).expect(200)).body).toMatchObject({ contactPhone: '+250788555002', phone: null });
     await a.post('/jobs', job).expect(201);
   });
 
-  it('keeps a code for adding apart from a code for signing in', async () => {
-    const a = await login('Adder'); const thief = await login('Thief'); const phone = '+250788555002';
-    await a.post('/me/contact', { phone }).expect(200);
-    await api().post('/v1/auth/verify').send({ phone, code: codes.get(phone) }).expect(401);
-    await thief.post('/me/contact/verify', { phone, code: codes.get(phone) }).expect(401);
-    await a.post('/me/contact/verify', { phone, code: codes.get(phone) }).expect(204);
-    await wait(phone); await api().post('/v1/auth/otp').send({ phone }).expect(200);
-    await thief.post('/me/contact/verify', { phone, code: codes.get(phone) }).expect(401);
-    await api().post('/v1/me/contact').send({ phone }).expect(401);
+  it('treats a typed number as information, never as proof: two people may type the same one', async () => {
+    const owner = await login('Owner'); const other = await login('Other');
+    await other.patch('/me', { contactPhone: owner.phone }).expect(200);
+    const [me, them] = [(await owner.get('/me')).body, (await other.get('/me')).body];
+    expect(me.id).not.toBe(them.id); expect(them.phone).toBeNull();
   });
 
-  it('refuses a number or address that belongs to someone else', async () => {
-    const owner = await login('Owner'); const other = await login('Other'); await byEmail('mine@example.com');
-    await wait(owner.phone); await other.post('/me/contact', { phone: owner.phone }).expect(200);
-    expect((await other.post('/me/contact/verify', { phone: owner.phone, code: codes.get(owner.phone) }).expect(409)).body.code).toBe('CONTACT_TAKEN');
+  it('shows a number from the SMS days as confirmed, until the person types another', async () => {
+    const [client, w] = [await login('Old Client'), await worker('Plumber')];
+    await db.query('UPDATE users SET phone = "contactPhone", "contactPhone" = NULL WHERE id = $1', [client.id]);
+    const id = await matched(client, w);
+    expect((await w.get(`/jobs/${id}`)).body).toMatchObject({ contactPhone: client.phone, contactConfirmed: true });
+    await client.patch('/me', { contactPhone: '+250788555003' }).expect(200);
+    expect((await w.get(`/jobs/${id}`)).body).toMatchObject({ contactPhone: '+250788555003', contactConfirmed: false });
+  });
+
+  it('tells staff, and only staff, when a number belongs to a suspended account', async () => {
+    const [staff, bad, back, honest] = [await login('Staff'), await login('Bad Person'), await login('Back Again'), await login('Honest')];
+    await db.query('UPDATE users SET "isAdmin" = true WHERE id = $1', [staff.id]);
+    await db.query('UPDATE users SET "suspendedAt" = now() WHERE id = $1', [bad.id]);
+    await back.patch('/me', { contactPhone: bad.phone }).expect(200); await honest.patch('/me', { contactPhone: '+250788555004' }).expect(200);
+    const matches = (await staff.get('/admin/matches').expect(200)).body as Array<{ id: string }>;
+    expect(matches.find((m) => m.id === back.id)).toMatchObject({ name: 'Back Again', phone: bad.phone, suspended: 'Bad Person' });
+    expect(matches.some((m) => m.id === honest.id)).toBe(false);
+    const alert = (await staff.get('/alerts')).body[0]; expect(alert).toMatchObject({ key: 'alertSameNumber', values: { name: 'Back Again' } }); expect(JSON.stringify(alert)).not.toContain(bad.phone);
+    expect((await back.get('/alerts')).body).toEqual([]);
+    await back.get('/admin/matches').expect(403);
+  });
+
+  it('keeps a code for adding an address apart from a code for signing in', async () => {
+    const a = await login('Adder'); const thief = await login('Thief'); const email = 'adding@example.com';
+    await a.post('/me/contact', { email }).expect(200);
+    await api().post('/v1/auth/verify').send({ email, code: codes.get(email) }).expect(401);
+    await thief.post('/me/contact/verify', { email, code: codes.get(email) }).expect(401);
+    await a.post('/me/contact/verify', { email, code: codes.get(email) }).expect(204);
+    await wait(email); await api().post('/v1/auth/otp').send({ email }).expect(200);
+    await thief.post('/me/contact/verify', { email, code: codes.get(email) }).expect(401);
+    await api().post('/v1/me/contact').send({ email }).expect(401);
+  });
+
+  it('refuses an address that belongs to someone else', async () => {
+    const other = await login('Other'); await byEmail('mine@example.com');
     await wait('mine@example.com'); await other.post('/me/contact', { email: 'mine@example.com' }).expect(200);
-    await other.post('/me/contact/verify', { email: 'mine@example.com', code: codes.get('mine@example.com') }).expect(409);
-    expect((await other.get('/me')).body).toMatchObject({ phone: other.phone, loginEmail: null });
+    expect((await other.post('/me/contact/verify', { email: 'mine@example.com', code: codes.get('mine@example.com') }).expect(409)).body.code).toBe('CONTACT_TAKEN');
+    expect((await other.get('/me')).body.loginEmail).toBe(other.email);
+  });
+
+  it('limits emails for each address, and for the whole day, and warns staff before that', async () => {
+    const send = (email: string) => api().post('/v1/auth/otp').send({ email });
+    for (let i = 0; i < 8; i++) { await send('often@example.com').expect(200); await wait('often@example.com'); }
+    expect((await send('often@example.com').expect(429)).body.code).toBe('EMAIL_LIMIT');
+    expect(JSON.stringify(await db.query('SELECT * FROM email_counts'))).not.toContain('often@');
+    const staff = await login('Mail Staff'); await db.query('UPDATE users SET "isAdmin" = true WHERE id = $1', [staff.id]);
+    await db.query('DELETE FROM email_counts');
+    const { EmailBudget } = await import('../src/integrations/email-budget.js'); const budget = app.get(EmailBudget);
+    await budget.count(); await db.query('UPDATE email_counts SET sent = 239'); expect(await budget.count()).toBe(240);
+    expect((await staff.get('/alerts')).body[0]).toMatchObject({ key: 'alertEmailLow', values: { n: '240', max: '300' } });
+    await db.query('UPDATE email_counts SET sent = 300'); expect((await send('late@example.com').expect(429)).body.code).toBe('EMAIL_LIMIT');
+    await db.query('DELETE FROM email_counts'); await send('late@example.com').expect(200);
+    for (let i = 0; i < 39; i++) await budget.take(`many${i}@example.com`, 'one-visitor');
+    await budget.take('last@example.com', 'one-visitor'); await expect(budget.take('more@example.com', 'one-visitor')).rejects.toMatchObject({ code: 'EMAIL_LIMIT' });
+    await db.query('DELETE FROM email_counts');
   });
 
   it('never opens an account through an address that was only typed for receipts', async () => {
@@ -618,6 +667,7 @@ describe('sign in by phone, email or Google', () => {
     const late = await google(gmail('g-2', 'two@gmail.com')); await db.query(`UPDATE google_codes SET "expiresAt" = now() - interval '1 second'`); await send(late.code).expect(401);
     expect((await google(gmail('g-2', 'two@gmail.com'), 'web')).url).toMatch(/\/login\/google\/done\?code=/);
     people.clear();
+    const closed = await api().get('/v1/auth/google/callback').query({ error: 'access_denied', state: stolen.state }).expect(302); expect(closed.headers['location']).toBe('pointme://google?error=GOOGLE_CANCELLED');
     const bad = await api().get('/v1/auth/google/callback').query({ code: 'none', state: stolen.state }).expect(302); expect(bad.headers['location']).toBe('pointme://google?error=GOOGLE_FAILED');
     const forged = await api().get('/v1/auth/google/callback').query({ code: 'g', state: 'forged' }).expect(302); expect(forged.headers['location']).toMatch(/\/login\?error=/);
     await as(stolen.state).get('/me').expect(401); // The signed state is not a session.
@@ -626,7 +676,7 @@ describe('sign in by phone, email or Google', () => {
   it('adds Google to an account, but not one that is in use', async () => {
     const a = await login('Linker'); const b = await login('Second');
     await a.post('/me/google', { code: (await google(gmail('g-link', 'link@gmail.com'))).code, verifier }).expect(204);
-    expect((await a.get('/me')).body).toMatchObject({ google: true, loginEmail: 'link@gmail.com', phone: a.phone });
+    expect((await a.get('/me')).body).toMatchObject({ google: true, loginEmail: a.email }); // The address it had stays.
     expect((await (await collect(gmail('g-link', 'link@gmail.com'))).get('/me')).body.id).toBe(a.id);
     await b.post('/me/google', { code: (await google(gmail('g-link', 'link@gmail.com'))).code, verifier }).expect(409);
   });
@@ -638,8 +688,8 @@ describe('sign in by phone, email or Google', () => {
     await api().post('/v1/auth/otp').send({ email: 'bad@gmail.com' }).expect(200);
     await api().post('/v1/auth/verify').send({ email: 'bad@gmail.com', code: codes.get('bad@gmail.com') }).expect(403);
     const gone = await collect(gmail('g-gone', 'gone@gmail.com')); const { body: old } = await gone.get('/me'); await gone.del('/me').expect(204);
-    const [row] = await db.query('SELECT phone, email, "loginEmail", "googleId" FROM users WHERE id = $1', [old.id]);
-    expect(row).toMatchObject({ email: null, loginEmail: null, googleId: null });
+    const [row] = await db.query('SELECT phone, "contactPhone", email, "loginEmail", "googleId" FROM users WHERE id = $1', [old.id]);
+    expect(row).toMatchObject({ contactPhone: null, email: null, loginEmail: null, googleId: null });
     expect((await (await collect(gmail('g-gone', 'gone@gmail.com'))).get('/me')).body.id).not.toBe(old.id);
   });
 

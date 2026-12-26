@@ -3,13 +3,13 @@ import { CATEGORIES, type CategoryId, type MeView } from '@pointme/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MapPicker, type Spot } from '@/components/map';
-import { NeedsPhone } from '@/components/sign-in';
+import { NeedsContact } from '@/components/sign-in';
 import { ErrorNote, Notice, useAction } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/me';
 
-export default function Page() { return <NeedsPhone><WorkerProfile /></NeedsPhone>; }
+export default function Page() { return <NeedsContact><WorkerProfile /></NeedsContact>; }
 
 function WorkerProfile() {
   const router = useRouter();

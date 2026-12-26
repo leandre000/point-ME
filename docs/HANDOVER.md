@@ -6,7 +6,7 @@ Written 26 December 2026 for the owner. Everything under "What was tested" was r
 
 **READY as a test site. NOT READY for real users.**
 
-People can go from posting a job to reviewing it, on the web and through the live API. Real users have to wait for accounts that only you can open: SMS, MTN MoMo, paid hosting, the store accounts, a Kinyarwanda review and the data protection steps. They are listed in [BLOCKERS](BLOCKERS.md).
+People can go from posting a job to reviewing it, on the web and through the live API. Real users have to wait for accounts that only you can open: an email sender, MTN MoMo, paid hosting, the store accounts, a Kinyarwanda review and the data protection steps. They are listed in [BLOCKERS](BLOCKERS.md).
 
 ## 2. Where it is
 
@@ -20,7 +20,7 @@ People can go from posting a job to reviewing it, on the web and through the liv
 | How to install it, with a QR code | https://pointme-web-pi.vercel.app/get |
 | Code | https://github.com/leandre000/point-ME |
 
-This is the only API that is deployed. It is the build that real users would get, but it runs in test mode (`APP_ENV=staging`), because SMS and payments are pretend.
+This is the only API that is deployed. It is the build that real users would get, but it runs in test mode (`APP_ENV=staging`), because payments are pretend and test accounts share a code.
 
 **Install the app:** open the download link on the phone, open the file, and allow installs from your browser when Android asks. iPhone users can add the website to their home screen.
 
@@ -28,21 +28,20 @@ The free API sleeps after 15 minutes. The first request then takes about a minut
 
 ## 3. Test accounts
 
-| Role | Phone number |
+| Role | Email address |
 |---|---|
-| Staff | 0780000001 |
-| Client | 0780000002 |
-| Worker (plumber) | 0780000003 |
-| Second worker | 0780000004 |
-| Worker whose payment is declined | 0780000009 |
+| Staff | staff@pointme.test |
+| Client | client@pointme.test |
+| Worker (plumber) | worker@pointme.test |
+| Second worker | worker2@pointme.test |
 
 There are no passwords. All of these use one sign-in code, which is not in the repository:
 
 1. Open https://dashboard.render.com and choose `pointme-api-staging`.
 2. Open **Environment** and show the value of `SANDBOX_CODE`.
-3. Sign in with a number above and that code.
+3. Sign in with an address above and that code. These addresses do not exist, so nothing is ever sent to them.
 
-Use a private window for each role, so that you can be a client and a worker at once. The site does not send any SMS. Every other number is refused.
+Use a private window for each role, so that you can be a client and a worker at once. Until you add an email key (B13), every other address is refused.
 
 ## 4. What is new in this round
 
@@ -81,7 +80,8 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 
 **Pretend on the test site**
 
-- SMS: only the listed numbers can sign in (B1).
+- Email: only the listed test addresses can sign in until you add the Brevo key (B13). No real email has been sent yet.
+- Google: built and tested up to Google's own page. Nobody has signed in with it on the live site (B14).
 - Payments: a stand-in approves them, and declines numbers ending in 9. On 26 December 2026 the owner ran `scripts/momo-sandbox.mjs` and MTN's sandbox approved a test payment. The same day the live API took its first payment through MTN's sandbox: 3,500 RWF for a monthly plan, recorded as `momo` and paid. Real payments still need a merchant account (B2).
 - Photos and voice notes are kept in the database, not in Cloudflare R2 (B3).
 - Job drafts use built-in rules. No AI model is connected.
@@ -112,7 +112,7 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 2. Turn on two-step sign-in for GitHub, Render, Vercel and Neon.
 3. Start the slow applications now: data protection registration and lawyer review (B8), and the MTN MoMo merchant account (B2).
 4. Ask a native speaker to correct the Kinyarwanda text (B6).
-5. Open the SMS account and test on MTN and Airtel (B1).
+5. Add the Brevo key and the Google client, then sign in each way yourself (B13, B14).
 6. Open a Google Play account and start its 14-day test with 12 people (B11). Then Apple, if you want iPhone (B12).
 7. Set up R2 for photos and nightly backups (B3, B10), then Expo for phone alerts (B4).
 8. Time the app on two low-cost phones (B7).

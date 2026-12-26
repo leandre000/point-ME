@@ -4,7 +4,7 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 
 | # | Needs | What works meanwhile | Exact steps |
 |---|---|---|---|
-| B1 | SMS provider account (paid) | Listed test numbers sign in on the live site | See [SMS, step by step](#sms-step-by-step) below. |
+| B1 | SMS provider account (paid). Not needed now (D33) | People sign in by email or Google | Only if you want phone sign-in later: open an Africa's Talking live app for Rwanda, set `AT_USERNAME` and `AT_API_KEY` in Render, then `SMS_PROVIDER=africastalking`. The screens for it would have to be put back. |
 | B2 | MTN MoMo merchant account | Sandbox payment adapter, labelled on screen | See [MTN MoMo, step by step](#mtn-momo-step-by-step) below. |
 | B3 | Cloudflare R2 bucket | Photos are kept in the database | 1. Create a bucket and an API token limited to it. 2. Set the `S3_*` settings in Render. |
 | B4 | Expo account token and Firebase project for push alerts | Alerts are stored and shown inside the apps | 1. Run `npx eas-cli init` in `apps/mobile`. 2. Add `EXPO_TOKEN` to GitHub secrets. 3. Upload an FCM V1 key with `npx eas-cli credentials`. |
@@ -16,32 +16,8 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 | B10 | A private place for nightly backups (NF-04) | Backup and restore scripts, tested on every pull request. Neon keeps 6 hours of history. | 1. Create an R2 bucket for backups. 2. Add the secrets named in `.github/workflows/backup.yml`. 3. Set the GitHub variable `BACKUPS_ENABLED` to `true`. |
 | B11 | Google Play account (one-time fee) | The APK can be downloaded from the website | See [google-play.md](store/google-play.md). A new personal account needs 12 testers for 14 days first. |
 | B12 | Apple Developer account (yearly fee) | iPhone users can add the website to their home screen | See [app-store.md](store/app-store.md). |
-| B13 | Email provider for sign-in codes | The email choice is hidden | See [Email, step by step](#email-step-by-step). |
+| B13 | Email provider for sign-in codes. **Needed before anyone outside the test accounts can sign in** | Listed test addresses sign in with the shared code | See [Email, step by step](#email-step-by-step). |
 | B14 | Google sign-in client | The Google button is hidden | See [Google, step by step](#google-step-by-step). |
-
-## SMS, step by step
-
-### Part 1. Real codes on the test site, only for your own numbers
-
-1. Create an account at https://account.africastalking.com and a live app for Rwanda. Do not use the Sandbox app: it sends only to a simulator.
-2. Ask for the Sender ID `PointMe` on MTN and Airtel. Approval can take weeks, so start early.
-3. Buy a little credit. On 26 December 2026 one SMS cost RWF 12 on MTN and RWF 10 on Airtel. A code fits in one SMS.
-4. In the app, open Settings, then API Key, and generate a key. It is shown once. Wait 5 minutes before you use it.
-5. In Render, open `pointme-api-staging`, then **Environment**, and add these in one go. Then choose **Save and deploy**.
-
-   | Key | Value |
-   |---|---|
-   | `AT_USERNAME` | The username of the live app, not your login name |
-   | `AT_API_KEY` | The key from step 4 |
-   | `SANDBOX_SMS_PHONES` | Your own numbers, separated by commas, such as `078…,073…` |
-   | `AT_SENDER_ID` | `PointMe`, only after it is approved |
-
-   Leave `SMS_PROVIDER`, `SANDBOX_PHONES` and `SANDBOX_CODE` as they are. The test numbers keep working, and nobody else can sign in or use your credit.
-6. Sign in with your own number, once on MTN and once on Airtel.
-
-### Part 2. Everyone
-
-On the separate production API, set `SMS_PROVIDER=africastalking` and the `AT_` settings. Do not set the `SANDBOX_` settings there.
 
 ## Email, step by step
 
@@ -49,7 +25,10 @@ On the separate production API, set `SMS_PROVIDER=africastalking` and the `AT_` 
 2. Add the address that codes come from as a sender, and confirm it with the code Brevo sends to it.
 3. Open https://app.brevo.com/settings/keys/api, choose **Generate a new API key**, and copy it. It is shown once.
 4. In Brevo, open your name, **Security**, then **Authorized IPs**. If unknown addresses are blocked, Brevo refuses our server even with the right key.
-5. In Render, open `pointme-api-staging`, then **Environment**. Add `BREVO_API_KEY` with the key, and `EMAIL_FROM` as `PointMe <the address from step 2>`. Save and deploy.
+5. In Render, open `pointme-api-staging`, then **Environment**. Add `BREVO_API_KEY` with the key, and `EMAIL_FROM` as `PointMe <the address from step 2>`. Save and deploy. The API will not start if the key is there without `EMAIL_FROM`.
+6. Sign in on the website with your own email address. Look in the spam folder too.
+
+The free plan sends 300 emails a day. If you move to a bigger plan, set `EMAIL_DAILY_LIMIT` to its number.
 
 Codes from your own domain reach the inbox more often than codes from a free address. Add the domain in Brevo once you own one.
 
@@ -83,7 +62,7 @@ The app asks only for the name and email address. Apple asks apps with Google si
 
    It creates the API user and API key, tries one test payment, and copies six settings to your clipboard. The keys are not shown on the screen.
 5. Open https://dashboard.render.com, then `pointme-api-staging`, then **Environment**. Delete the old `PAYMENT_PROVIDER` row and choose **Save only**, because Render refuses a name that already exists. Then reload the page, open the arrow beside **Add variable**, choose **Import from .env**, paste, and choose **Save and deploy**.
-6. Sign in on the website as 0780000003, open **Plan**, and pay. In the sandbox, MTN approves by itself: nothing appears on a phone. The end date of the plan should move. Paying early adds time, so an account that already has a plan says "active" before you pay.
+6. Sign in on the website as `worker@pointme.test`, open **Plan**, and pay. In the sandbox, MTN approves by itself: nothing appears on a phone. The end date of the plan should move. Paying early adds time, so an account that already has a plan says "active" before you pay.
 7. To see a refused payment, sandbox numbers from 46733123450 upwards fail on purpose. Every other number succeeds.
 
 If the API does not start, its log names the missing setting. To go back, set `PAYMENT_PROVIDER=mock`.
@@ -93,5 +72,5 @@ If the API does not start, its log names the missing setting. To go back, set `P
 1. Ask MTN Rwanda for a MoMo business (merchant) account and access to the live Collections API. They will want your business papers. Ask them for the live address, the target environment name for Rwanda, and access to the Partner Portal. I could not confirm those values from public pages.
 2. In the Partner Portal, create the live API user and API key. The script above works for the sandbox only.
 3. Set `MOMO_BASE_URL`, `MOMO_SUBSCRIPTION_KEY`, `MOMO_API_USER`, `MOMO_API_KEY` and `MOMO_TARGET_ENV` in Render to the live values. The API asks for RWF as soon as the target is not `sandbox`.
-4. Set `APP_ENV=production`. The API then refuses to start with any test setting, so real SMS (B1) must be ready first.
+4. Set `APP_ENV=production`. The API then refuses to start with any test setting, so email (B13) must be ready first.
 5. Buy one weekly plan yourself with your own phone. Check that the money arrives in the merchant account and the plan becomes active.

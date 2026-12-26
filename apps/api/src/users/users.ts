@@ -1,11 +1,11 @@
 import { Controller, Delete, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, FREE_WORKER_JOBS, inServiceArea, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
-import { DataSource, In, Repository } from 'typeorm';
+import { approximate, FREE_WORKER_JOBS, inServiceArea, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type AdminMatchView, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
-import { CurrentUser, needsPhone } from '../common/auth.js';
+import { callable, CurrentUser, needsContact } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { Alert, AuditLog, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/integrations.js';
@@ -35,7 +35,7 @@ export class UsersService {
     const done = w?.jobsCompleted ?? 0;
     const week = w ? await this.db.getRepository(Job).createQueryBuilder('j').select('count(*)::int', 'jobs').addSelect('coalesce(sum(j."agreedPrice"), 0)::int', 'earned').where(`j."workerId" = :id AND j.status = 'completed' AND j."completedAt" > now() - interval '7 days'`, { id }).getRawOne<{ jobs: number; earned: number }>() : null;
     return {
-      id, phone: u.phone, loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: u.isAdmin,
+      id, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: u.isAdmin,
       worker: w ? { ...personView(u), skills: w.skills, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
       freeJobsLeft: Math.max(0, FREE_WORKER_JOBS - done), needsPlan: Boolean(w) && needsPlan(done, sub?.endsAt ?? null),
@@ -43,9 +43,22 @@ export class UsersService {
     };
   }
 
+  async update(user: User, b: Partial<User>): Promise<MeView> {
+    if (Object.keys(b).length) await this.users.update(user.id, b);
+    if (b.contactPhone && b.contactPhone !== callable(user) && (await this.sharedWithSuspended(user.id)).length) {
+      const staff = await this.users.find({ where: { isAdmin: true, deletedAt: IsNull(), suspendedAt: IsNull() }, select: { id: true } });
+      await this.alerts.tell(staff.map((s) => s.id), 'alertSameNumber', { name: user.name || 'New member' }, null);
+    }
+    return this.me(user.id);
+  }
+  /** A typed number proves nothing, so a match is something for staff to look at, never an automatic refusal. */
+  sharedWithSuspended(only?: string): Promise<AdminMatchView[]> {
+    return this.db.query(`SELECT u.id, u.name, coalesce(u."contactPhone", u.phone) AS phone, string_agg(DISTINCT s.name, ', ') AS suspended FROM users u JOIN users s ON s."suspendedAt" IS NOT NULL AND s.id <> u.id AND coalesce(u."contactPhone", u.phone) IN (s.phone, s."contactPhone") WHERE u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND ($1::uuid IS NULL OR u.id = $1) GROUP BY u.id ORDER BY u."createdAt" DESC LIMIT 100`, [only ?? null]);
+  }
+
   async upsertWorker(user: User, p: WorkerProfileInput): Promise<MeView> {
     if (!user.name) throw new AppError(409, 'NAME_REQUIRED', 'Add your name first so clients know who is coming.');
-    needsPhone(user);
+    needsContact(user);
     if (!inServiceArea(p)) throw new AppError(409, 'OUT_OF_AREA', 'PointMe is only open in Kigali for now.');
     await this.workers.upsert({ userId: user.id, ...p }, ['userId']);
     return this.me(user.id);
@@ -112,7 +125,7 @@ export class UsersService {
       await tx.delete(PushToken, { userId: user.id });
       await tx.delete(WorkerProfile, { userId: user.id });
       await tx.delete(OtpCode, { phone: In([user.phone, user.loginEmail].filter((v) => v !== null)) });
-      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', email: null, loginEmail: null, googleId: null, deletedAt: new Date() });
+      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, email: null, loginEmail: null, googleId: null, deletedAt: new Date() });
       await tx.insert(AuditLog, { actorId: user.id, action: 'account.erased', targetId: user.id, data: {} });
       const stored = (rows: Array<{ id: string; storage: string }>) => rows.filter((r) => r.storage === 's3').map((r) => r.id);
       return { photos: stored(photos), voices: stored(voices) };
@@ -124,9 +137,9 @@ export class UsersService {
 
 @ApiTags('people') @ApiBearerAuth() @Controller()
 export class UsersController {
-  constructor(private readonly svc: UsersService, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(PushToken) private readonly tokens: Repository<PushToken>) {}
+  constructor(private readonly svc: UsersService, @InjectRepository(PushToken) private readonly tokens: Repository<PushToken>) {}
   @Get('me') me(@CurrentUser() u: User) { return this.svc.me(u.id); }
-  @Patch('me') async update(@CurrentUser() u: User, @ZBody(updateMeSchema) b: Partial<User>) { if (Object.keys(b).length) await this.users.update(u.id, b); return this.svc.me(u.id); }
+  @Patch('me') update(@CurrentUser() u: User, @ZBody(updateMeSchema) b: Partial<User>) { return this.svc.update(u, b); }
   @Get('me/export') export(@CurrentUser() u: User) { return this.svc.exportData(u.id); }
   @Delete('me') @HttpCode(204) erase(@CurrentUser() u: User) { return this.svc.erase(u); }
   @Put('me/worker') worker(@CurrentUser() u: User, @ZBody(workerProfileSchema) b: WorkerProfileInput) { return this.svc.upsertWorker(u, b); }

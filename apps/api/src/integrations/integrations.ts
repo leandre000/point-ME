@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { CATEGORY_IDS, draftJob, getCategory, type CategoryId, type JobDraft } from '@pointme/shared';
+import { CATEGORY_IDS, draftJob, getCategory, type CategoryId, type JobDraft, type Locale } from '@pointme/shared';
 import { z } from 'zod';
 import { AppError } from '../common/http.js';
-import { apiUrl, config } from '../config.js';
+import { apiUrl, canEmail, config } from '../config.js';
+import { codeEmail } from './code-email.js';
 
 /** Every outside service sits behind one of these classes, so a provider can be swapped without touching business code. */
 const timeout = (ms: number) => ({ signal: AbortSignal.timeout(ms) });
@@ -44,24 +45,29 @@ export class SmsService {
 @Injectable()
 export class EmailService {
   private readonly log = new Logger('Email');
-  private shared(to: string): boolean { return config().SANDBOX_EMAILS.includes(to); }
-  /** Listed test addresses share the code from the host settings. Everyone else gets their own. */
-  code(to: string, random: string): string { return this.shared(to) ? config().SANDBOX_CODE! : random; }
-  async sendCode(to: string, code: string): Promise<void> {
+  /** Listed test addresses share the code from the host settings, and nothing is sent to them. */
+  isTest(to: string): boolean { return config().SANDBOX_EMAILS.includes(to); }
+  /** Throws when no email can reach this address, before anything is counted or stored. */
+  check(to: string): void {
     const c = config();
-    if (this.shared(to)) return;
-    if (!c.RESEND_API_KEY && !c.BREVO_API_KEY) {
-      if (c.NODE_ENV === 'production') throw new AppError(503, 'EMAIL_OFF', 'Sign-in by email is not available yet. Use your phone number.');
-      this.log.warn(`[dev only] ${to}: ${code}`); return;
-    }
-    if (!await this.send(to, `${code} is your PointMe code`, `${code} is your PointMe code. It expires in 5 minutes. Never share it.\n\nIf you did not ask for it, you can ignore this email.`)) throw new AppError(502, 'EMAIL_FAILED', 'We could not send the email. Please try again.');
+    const listed = c.SANDBOX_EMAILS.length > 0 && !c.RESEND_API_KEY && !c.BREVO_API_KEY;
+    if (this.isTest(to) || (canEmail() && !listed)) return;
+    throw listed ? new AppError(403, 'TEST_ACCOUNTS_ONLY', 'This is a test site. Only the listed test addresses can sign in.') : new AppError(503, 'EMAIL_OFF', 'Sign-in by email is not available right now.');
   }
-  async send(to: string, subject: string, text: string): Promise<boolean> {
+  code(to: string, random: string): string { return this.isTest(to) ? config().SANDBOX_CODE! : random; }
+  async sendCode(to: string, code: string, locale: Locale): Promise<void> {
+    const c = config();
+    if (this.isTest(to)) return;
+    if (!c.RESEND_API_KEY && !c.BREVO_API_KEY) { this.log.warn(`[dev only] ${to}: ${code}`); return; } // check() has already refused this in production.
+    const mail = codeEmail(locale, code);
+    if (!await this.send(to, mail.subject, mail.text, mail.html)) throw new AppError(502, 'EMAIL_FAILED', 'We could not send the email. Please try again.');
+  }
+  async send(to: string, subject: string, text: string, html?: string): Promise<boolean> {
     const c = config();
     const from = /^(.*)<(.+)>$/.exec(c.EMAIL_FROM);
     const attempts: Array<[string, () => Promise<Response>]> = [];
-    if (c.RESEND_API_KEY) attempts.push(['resend', () => fetch('https://api.resend.com/emails', { method: 'POST', ...timeout(8000), headers: { authorization: `Bearer ${c.RESEND_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: c.EMAIL_FROM, to, subject, text }) })]);
-    if (c.BREVO_API_KEY) attempts.push(['brevo', () => fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', ...timeout(8000), headers: { 'api-key': c.BREVO_API_KEY!, 'content-type': 'application/json' }, body: JSON.stringify({ sender: { name: from?.[1]?.trim() ?? 'PointMe', email: from?.[2] ?? c.EMAIL_FROM }, to: [{ email: to }], subject, textContent: text }) })]);
+    if (c.RESEND_API_KEY) attempts.push(['resend', () => fetch('https://api.resend.com/emails', { method: 'POST', ...timeout(8000), headers: { authorization: `Bearer ${c.RESEND_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: c.EMAIL_FROM, to, subject, text, html }) })]);
+    if (c.BREVO_API_KEY) attempts.push(['brevo', () => fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', ...timeout(8000), headers: { 'api-key': c.BREVO_API_KEY!, 'content-type': 'application/json' }, body: JSON.stringify({ sender: { name: from?.[1]?.trim() ?? 'PointMe', email: from?.[2] ?? c.EMAIL_FROM }, to: [{ email: to }], subject, textContent: text, htmlContent: html }) })]);
     for (const [name, run] of attempts) {
       try { const r = await run(); if (r.ok) return true; this.log.warn(`${name} returned ${r.status}`); } catch (e) { this.log.warn(`${name} failed: ${String(e)}`); }
     }
@@ -92,7 +98,7 @@ export class GoogleService {
   /** Google's own page. We ask for the name and email address, nothing else. */
   page(state: string): string {
     const c = config();
-    if (!c.GOOGLE_CLIENT_ID) throw new AppError(503, 'GOOGLE_OFF', 'Sign-in with Google is not available yet. Use your phone number.');
+    if (!c.GOOGLE_CLIENT_ID) throw new AppError(503, 'GOOGLE_OFF', 'Sign-in with Google is not available right now.');
     return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: c.GOOGLE_CLIENT_ID, redirect_uri: this.back, response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' })}`;
   }
   async identity(code: string): Promise<GoogleIdentity | null> {

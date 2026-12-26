@@ -12,7 +12,7 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 
 | ID | Priority | Status | Code | Check |
 |---|---|---|---|---|
-| FR-01 | Must | Done with sandbox SMS. Real SMS is B1. | `api/src/auth` | API, Browser, Live |
+| FR-01 | Must | Done with test addresses. Real email is B13, Google is B14. | `api/src/auth` | API, Browser, Live |
 | FR-02 | Must | Done | `api/src/auth` | API: five wrong guesses in parallel, single use |
 | FR-03 | Must | Done | `api/src/auth` | API: resend limit |
 | FR-04 | Must | Done | `api/src/auth` | API, Live |
@@ -106,7 +106,9 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-65 | Must | Done. Kinyarwanda and French need a native review (B6). | `web/src/app/get`, `help`, `delete-account` | Browser, Live |
 | FR-66 | Should | Done | `shared` `createOfferSchema`, offer forms, job screens | Unit, API: limits and older apps. Browser, Live, Emulator |
 | FR-67 | Should | Done | `api/src/jobs/voice.ts`, `components/voice.tsx` in both apps | Unit: files cleaned and refused. API: who can hear it at each stage. Browser, Live, Emulator |
-| FR-68 | Should | Done with test addresses. Real email is B13. | `api/src/auth`, `web/src/components/sign-in.tsx` | API, Browser |
+| FR-68 | Must | Done. A real email needs B13. | `api/src/integrations/code-email.ts` | Unit |
 | FR-69 | Should | Built. Needs the owner's Google client: B14. | `api/src/auth`, `GoogleService`, `web/src/app/login/google` | Unit: token checks. API: one-time answers, forged and stolen ones refused. Browser: reaches Google |
 | FR-70 | Should | Done | `api/src/auth` `addContact`, `addGoogle` | API: taken contacts, mixed-up codes. Browser |
-| FR-71 | Must | Done | `needsPhone` | API, Browser |
+| FR-71 | Must | Done | `needsContact` | API, Browser |
+| FR-72 | Must | Done | `users.sharedWithSuspended`, staff page | API |
+| FR-73 | Must | Done | `api/src/integrations/email-budget.ts` | API |
