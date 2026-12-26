@@ -94,6 +94,7 @@ export default function Job() {
       {job.role === 'viewer' && job.status !== 'open' ? <Notice tone="info">{t(job.status === 'cancelled' ? 'cancelledNote' : job.status === 'expired' ? 'expiredNote' : 'notChosen')}</Notice> : null}
       {party && other && (live || job.status === 'completed') ? <Card style={{ gap: 12 }}><Person p={other} onPress={() => profile(other.id)} />
         <View style={{ flexDirection: 'row', gap: space.sm }}>{job.contactPhone ? <Button style={{ flex: 1 }} title={t('call')} icon="phone" tone="line" onPress={() => void Linking.openURL(`tel:${job.contactPhone}`)} /> : null}{job.role === 'worker' && job.exactLocation ? <Button style={{ flex: 1 }} title={t('directions')} icon="route" tone="line" onPress={() => void Linking.openURL(maps)} /> : null}</View>
+        {job.contactPhone && !job.contactConfirmed ? <T v="small">{job.contactPhone}, {t('notConfirmed')}. {t('notConfirmedHint')}</T> : null}
         {client && live ? <><Button title={t('tellSomeone')} icon="share" tone="line" onPress={tell} /><T v="small">{t('tellSomeoneHint')}</T></> : null}</Card> : null}
       {party && job.status === 'matched' ? <Card style={{ gap: 12 }}><T v="h2">{t('confirmDone')}</T><T v="small">{t(done ? 'waitingOther' : 'bothConfirm')}</T>{done ? null : <Button title={t('done')} tone="main" busy={busy} onPress={() => ask(t('confirmDone'), t('yes'), () => void act('/done'))} />}</Card> : null}
       {party && job.status === 'disputed' ? <Notice tone="info">{t('disputedNote')}</Notice> : null}

@@ -6,9 +6,9 @@ appId: rw.pointme.app
 - takeScreenshot: 01-sign-in
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 } # Only shows when the API has answered.
-- tapOn: { below: "Phone number" }
-- inputText: "0780000002"
-- tapOn: "Phone number"
+- tapOn: { below: "Email address" }
+- inputText: "client@pointme.test"
+- tapOn: "Email address"
 - tapOn: "Send code"
 - extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
 - inputText: ${CODE}

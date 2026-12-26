@@ -33,7 +33,7 @@ const text = {
   contactNumber: ['Phone number', 'Numero ya telefone', 'Numéro de téléphone'],
   sendCode: ['Send code', 'Ohereza kode', 'Envoyer le code'],
   enterCode: ['Enter your code', 'Andika kode yawe', 'Entrez votre code'],
-  codeSentTo: ['6-digit code sent to {to}', 'Kode y’imibare 6 yoherejwe kuri {to}', 'Code à 6 chiffres envoyé à {to}'],
+  codeSent: ['6-digit code sent to {to}', 'Kode y’imibare 6 yoherejwe kuri {to}', 'Code à 6 chiffres envoyé à {to}'],
   otherEmail: ['Use another email', 'Koresha indi imeyili', 'Utiliser une autre adresse'],
   sendAgain: ['Send a new code', 'Ohereza indi kode', 'Envoyer un nouveau code'],
   sendAgainIn: ['You can ask for a new code in {n} s', 'Ushobora gusaba indi kode nyuma ya {n} s', 'Nouveau code possible dans {n} s'],
@@ -62,13 +62,6 @@ const text = {
   askName: ['What should people call you?', 'Bakwita nde?', 'Comment vous appeler ?'],
   yourName: ['Your name', 'Izina ryawe', 'Votre nom'],
   signOut: ['Sign out', 'Sohoka', 'Se déconnecter'],
-  // Only for app 1.1.0 and older. Remove with the app's own change to email.
-  phone: ['Phone number', 'Numero ya telefone', 'Numéro de téléphone'],
-  byPhone: ['Phone', 'Telefone', 'Téléphone'],
-  codeSent: ['6-digit code sent to {phone}', 'Kode y’imibare 6 yoherejwe kuri {phone}', 'Code à 6 chiffres envoyé au {phone}'],
-  otherNumber: ['Go back and change it', 'Subira inyuma ubihindure', 'Revenir et modifier'],
-  confirmPhone: ['Confirm your phone number', 'Emeza numero ya telefone yawe', 'Confirmez votre numéro'],
-  confirmPhoneHint: ['When you agree on a job, you and the other person need to call each other. No other client or worker sees your number.', 'Iyo mwumvikanye ku kazi, wowe n’undi muntu muba mukeneye guhamagarana. Nta wundi mukiriya cyangwa umukozi ubona numero yawe.', 'Quand vous êtes d’accord sur un travail, vous devez pouvoir vous appeler. Aucun autre client ou artisan ne voit votre numéro.'],
   // Home
   needHelp: ['I need help', 'Nkeneye ubufasha', 'J’ai besoin d’aide'],
   offerHelp: ['I offer help', 'Ntanga ubufasha', 'Je propose mon aide'],

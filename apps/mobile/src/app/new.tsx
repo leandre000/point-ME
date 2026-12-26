@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Image, Linking, View } from 'react-native';
 import { PlacePicker, type Spot } from '@/components/place';
-import { NeedsPhone } from '@/components/sign-in';
+import { NeedsContact } from '@/components/sign-in';
 import { Button, Chip, ErrorNote, Form, Field, Notice, PriceStepper, T } from '@/components/ui';
 import { sendVoice, VoicePlayer, VoiceRecorder, type Voice } from '@/components/voice';
 import { api } from '@/lib/api';
@@ -18,7 +18,7 @@ const HOURS = ['08', '10', '12', '14', '16', '18'];
 /** The next six days, as Kigali dates. */
 const days = () => [1, 2, 3, 4, 5, 6].map((n) => toKigali(new Date(Date.now() + n * 86_400_000)).slice(0, 10));
 
-export default function Page() { return <NeedsPhone><NewJob /></NeedsPhone>; }
+export default function Page() { return <NeedsContact><NewJob /></NeedsContact>; }
 
 function NewJob() {
   const router = useRouter();

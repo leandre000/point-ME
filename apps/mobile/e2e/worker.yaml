@@ -6,9 +6,9 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "English", timeout: 120000 }
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
-- tapOn: { below: "Phone number" }
-- inputText: "0780000003"
-- tapOn: "Phone number"
+- tapOn: { below: "Email address" }
+- inputText: "worker@pointme.test"
+- tapOn: "Email address"
 - tapOn: "Send code"
 - extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
 - inputText: ${CODE}
@@ -40,4 +40,4 @@ appId: rw.pointme.app
 - takeScreenshot: 12-worker-account
 - scrollUntilVisible: { element: "Sign out" }
 - tapOn: "Sign out"
-- extendedWaitUntil: { visible: "Phone number", timeout: 30000 }
+- extendedWaitUntil: { visible: "Email address", timeout: 30000 }

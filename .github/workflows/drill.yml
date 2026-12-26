@@ -27,22 +27,22 @@ jobs:
       - name: Start the API as it runs live, with the free plan's limits
         run: |
           echo "PROXY_SECRET=$(openssl rand -hex 16)" >> "$GITHUB_ENV"; . "$GITHUB_ENV"
-          docker run -d --name api --network host --memory 512m --cpus 1 -e NODE_ENV=production -e APP_ENV=staging -e PORT=4000 -e DATABASE_URL -e JWT_SECRET=$(openssl rand -hex 32) -e OTP_PEPPER=$(openssl rand -hex 16) -e WEB_PROXY_SECRET=$PROXY_SECRET -e SMS_PROVIDER=sandbox -e SANDBOX_CODE -e SANDBOX_PHONES=+250780000001,+250780000002,+250780000003,+250780000004 -e PAYMENT_PROVIDER=mock pointme-api
+          docker run -d --name api --network host --memory 512m --cpus 1 -e NODE_ENV=production -e APP_ENV=staging -e PORT=4000 -e DATABASE_URL -e JWT_SECRET=$(openssl rand -hex 32) -e OTP_PEPPER=$(openssl rand -hex 16) -e WEB_PROXY_SECRET=$PROXY_SECRET -e SANDBOX_CODE -e SANDBOX_EMAILS=staff@pointme.test,client@pointme.test,worker@pointme.test,worker2@pointme.test -e PAYMENT_PROVIDER=mock pointme-api
           for i in $(seq 60); do curl -sf localhost:4000/health/ready && exit 0; sleep 1; done; docker logs api; exit 1
       - name: Core flow for every role
         run: |
-          curl -sf localhost:4000/v1/auth/otp -H 'content-type: application/json' -d '{"phone":"0780000001"}'
-          curl -sf -o /dev/null localhost:4000/v1/auth/verify -H 'content-type: application/json' -d "{\"phone\":\"0780000001\",\"code\":\"$SANDBOX_CODE\"}"
-          psql "$DATABASE_URL" -qc "UPDATE users SET \"isAdmin\" = true WHERE phone = '+250780000001'"
-          sleep 61 # One code a minute for each number (FR-03).
+          curl -sf localhost:4000/v1/auth/otp -H 'content-type: application/json' -d '{"email":"staff@pointme.test"}'
+          curl -sf -o /dev/null localhost:4000/v1/auth/verify -H 'content-type: application/json' -d "{\"email\":\"staff@pointme.test\",\"code\":\"$SANDBOX_CODE\"}"
+          psql "$DATABASE_URL" -qc "UPDATE users SET \"isAdmin\" = true WHERE \"loginEmail\" = 'staff@pointme.test'"
+          sleep 61 # One code a minute for each address (FR-03).
           node scripts/smoke.mjs
       - name: Fill with 5,000 people and 10,000 jobs
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/drill-data.sql
       - name: 50 people active
         run: |
           sleep 61
-          curl -sf localhost:4000/v1/auth/otp -H "x-pm-proxy: $PROXY_SECRET" -H 'x-pm-client-ip: 10.2.0.1' -H 'content-type: application/json' -d '{"phone":"0780000003"}'
-          TOKEN=$(curl -sf localhost:4000/v1/auth/verify -H "x-pm-proxy: $PROXY_SECRET" -H 'x-pm-client-ip: 10.2.0.1' -H 'content-type: application/json' -d "{\"phone\":\"0780000003\",\"code\":\"$SANDBOX_CODE\"}" | jq -r .accessToken)
+          curl -sf localhost:4000/v1/auth/otp -H "x-pm-proxy: $PROXY_SECRET" -H 'x-pm-client-ip: 10.2.0.1' -H 'content-type: application/json' -d '{"email":"worker@pointme.test"}'
+          TOKEN=$(curl -sf localhost:4000/v1/auth/verify -H "x-pm-proxy: $PROXY_SECRET" -H 'x-pm-client-ip: 10.2.0.1' -H 'content-type: application/json' -d "{\"email\":\"worker@pointme.test\",\"code\":\"$SANDBOX_CODE\"}" | jq -r .accessToken)
           TOKEN=$TOKEN node scripts/load.mjs
       - name: Back up, lose the database, restore
         run: |

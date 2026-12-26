@@ -9,12 +9,14 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Google sign-in did not finish.*", timeout: 30000 }
 - takeScreenshot: 30-google-refused
 - tapOn: "Go back"
-- extendedWaitUntil: { visible: "Phone number", timeout: 20000 }
-- tapOn: { below: "Phone number" }
-- inputText: "0780000002"
-- tapOn: "Phone number"
+- extendedWaitUntil: { visible: "Email address", timeout: 20000 }
+- tapOn: { below: "Email address" }
+- inputText: "client@pointme.test"
+- tapOn: "Email address"
 - tapOn: "Send code"
 - extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
+- assertVisible: "You can ask for a new code in .*"
+- takeScreenshot: 32-code
 - inputText: ${CODE}
 - tapOn: "Enter your code"
 - tapOn: "Sign in"
@@ -22,5 +24,5 @@ appId: rw.pointme.app
 - tapOn: "Your account"
 - extendedWaitUntil: { visible: "Language", timeout: 20000 }
 - scrollUntilVisible: { element: "How you sign in", centerElement: true }
-- assertVisible: "\\+250780000002"
+- assertVisible: "client@pointme.test"
 - takeScreenshot: 31-ways-in

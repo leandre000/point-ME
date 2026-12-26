@@ -6,9 +6,9 @@ function call(token, method, path, body) {
   if (!r.ok) throw new Error(STEP + ': ' + method + ' ' + path + ' answered ' + r.status);
   return r.body ? json(r.body) : null;
 }
-function signIn(phone) {
-  call(null, 'POST', '/auth/otp', { phone: phone });
-  return call(null, 'POST', '/auth/verify', { phone: phone, code: CODE }).accessToken;
+function signIn(email) {
+  call(null, 'POST', '/auth/otp', { email: email });
+  return call(null, 'POST', '/auth/verify', { email: email, code: CODE }).accessToken;
 }
 function pay(token) {
   if (!call(token, 'GET', '/me').needsPlan) return;
@@ -20,7 +20,7 @@ var TAP = 'Bathroom tap is broken';
 var AGAIN = 'Fit a new kitchen tap';
 var VOICE = 'Plumbing: voice note';
 var steps = {
-  prepare: function () { pay(signIn('0780000003')); output.rival = signIn('0780000004'); pay(output.rival); },
+  prepare: function () { pay(signIn('worker@pointme.test')); output.rival = signIn('worker2@pointme.test'); pay(output.rival); },
   rivalOffers: function () {
     var jobs = call(output.rival, 'GET', '/jobs/nearby?lat=' + place.lat + '&lng=' + place.lng + '&radiusKm=5');
     var job = jobs.filter(function (j) { return j.title === KITCHEN; })[0];
@@ -39,7 +39,7 @@ var steps = {
     if (!job || job.title !== AGAIN || !job.askedForMe || !job.startsAt) throw new Error('The worker was not asked first');
   },
   clientPosts: function () {
-    output.client = signIn('0780000002');
+    output.client = signIn('client@pointme.test');
     // A run that was cut off leaves its job behind.
     call(output.client, 'GET', '/jobs/mine').forEach(function (j) {
       if (j.role === 'client' && [KITCHEN, TAP, AGAIN, VOICE].indexOf(j.title) >= 0 && (j.status === 'open' || j.status === 'matched')) call(output.client, 'POST', '/jobs/' + j.id + '/cancel', {});
@@ -48,7 +48,7 @@ var steps = {
   },
   // The recording made on the phone reached the server, and a worker nearby can load it.
   rivalHears: function () {
-    var token = signIn('0780000004');
+    var token = signIn('worker2@pointme.test');
     var job = call(token, 'GET', '/jobs/nearby?lat=' + place.lat + '&lng=' + place.lng + '&radiusKm=5').filter(function (j) { return j.title === VOICE; })[0];
     if (!job || !job.voice || job.voice.type !== 'm4a' || job.voice.seconds < 1) throw new Error('No voice note on the job');
     var r = http.request(API_URL + '/v1/jobs/' + job.id + '/voice', { method: 'GET', headers: { authorization: 'Bearer ' + token } });
