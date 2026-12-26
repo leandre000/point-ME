@@ -1,4 +1,3 @@
-apps/mobile/e2e/match.yaml 2
 # The client on the phone, a worker through the API: offer, accept, chat, finish and review. Offers and messages must arrive live.
 appId: rw.pointme.app
 ---

@@ -1,4 +1,3 @@
-apps/mobile/e2e/client.yaml 1
 # The release app against the live test API: sign in, post a job, cancel it, look at the worker side.
 appId: rw.pointme.app
 ---
