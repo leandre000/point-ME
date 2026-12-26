@@ -31,7 +31,7 @@ export function Button({ title, icon, onPress, tone = 'dark', busy, disabled, st
   );
 }
 export const Field = ({ label, style, ...p }: TextInputProps & { label: string }) => <View style={{ gap: space.sm }}><T v="strong">{label}</T><TextInput accessibilityLabel={label} placeholderTextColor={colors.slate} style={[s.field, style]} {...p} /></View>;
-/** A scrolling form. When the keyboard opens, the box being typed in moves above it: Android does not do that by itself. */
+/** A scrolling form. When the keyboard opens, the box being typed in and the button under it move above it: Android does not do that by itself. */
 export function Form({ children, ...p }: ScrollViewProps) {
   const scroll = useRef<ScrollViewInstance>(null);
   const top = useRef(0);
@@ -41,7 +41,7 @@ export function Form({ children, ...p }: ScrollViewProps) {
       clearTimeout(wait);
       // Waits until the page has shrunk to make room for the keyboard.
       wait = setTimeout(() => TextInput.State.currentlyFocusedInput()?.measureInWindow((_x, y, _w, height) => {
-        const hidden = y + height + space.md - endCoordinates.screenY;
+        const hidden = y + height + 88 - endCoordinates.screenY;
         if (hidden > 0) scroll.current?.scrollTo({ y: top.current + hidden, animated: true });
       }), 120);
     });
