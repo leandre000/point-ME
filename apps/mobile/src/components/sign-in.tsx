@@ -10,35 +10,42 @@ import { useSession } from '@/lib/session';
 import { useSite } from '@/lib/site';
 import { Button, Card, ErrorNote, Field, Form, T } from './ui';
 
-/** Sends a code to a phone or an address and checks it. `add` puts the contact on the account that is signed in. */
-export function CodeForm({ kind, add = false, onSent, onDone }: { kind: 'phone' | 'email'; add?: boolean; onSent?: (sent: boolean) => void; onDone?: () => void }) {
-  const { t, reload } = useSession();
+const WAIT = 60; // The server sends one code a minute to each address.
+
+/** Emails a code and checks it. The same steps sign in and make a new account. `add` puts the address on the account that is signed in. */
+export function CodeForm({ add = false, onSent, onDone }: { add?: boolean; onSent?: (sent: boolean) => void; onDone?: () => void }) {
+  const { t, locale, reload } = useSession();
   const { busy, error, setError, run } = useAction();
   const [to, setTo] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  const [wait, setWait] = useState(0);
+  useEffect(() => { if (!wait) return; const id = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(id); }, [wait]);
   const show = (on: boolean) => { setSent(on); setCode(''); setError(null); onSent?.(on); };
-  // On Android, Back on the code step returns to the number instead of leaving the screen.
+  // On Android, Back on the code step returns to the address instead of leaving the screen.
   useEffect(() => {
     if (!sent) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => { setSent(false); setCode(''); onSent?.(false); return true; });
     return () => back.remove();
   }, [sent, onSent]);
+  const email = to.trim();
+  const ask = async () => { await api('POST', add ? '/me/contact' : '/auth/otp', { email, locale }); setWait(WAIT); show(true); };
   const next = () => run(async () => {
-    const contact = { [kind]: to.trim() };
-    if (!sent) { await api('POST', add ? '/me/contact' : '/auth/otp', contact); return show(true); }
-    if (add) await api('POST', '/me/contact/verify', { ...contact, code }); else await saveTokens(await api<Tokens>('POST', '/auth/verify', { ...contact, code }));
+    if (!sent) return ask();
+    if (add) await api('POST', '/me/contact/verify', { email, code }); else await saveTokens(await api<Tokens>('POST', '/auth/verify', { email, code }));
     await reload();
     onDone?.();
   });
+  const ready = sent ? code.length === 6 : /^\S+@\S+\.\S+$/.test(email);
+  const enter = () => { if (ready && !busy) void next(); };
   return (
     <View style={{ gap: space.lg }}>
-      {sent ? <Field key="code" label={t('codeSent', { phone: to.trim() })} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" autoComplete={kind === 'phone' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" maxLength={6} autoFocus style={{ fontSize: 26, letterSpacing: 8 }} />
-        : kind === 'phone' ? <Field key="phone" label={t('phone')} value={to} onChangeText={setTo} keyboardType="phone-pad" autoComplete="tel" placeholder="078 000 0000" />
-          : <Field key="email" label={t('emailAddress')} value={to} onChangeText={setTo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" maxLength={254} />}
+      {/* A pasted code may hold a space or a dash, so the length is cut after cleaning. */}
+      {sent ? <View key="code" style={{ gap: space.sm }}><Field label={t('codeSent', { to: email })} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoFocus returnKeyType="go" onSubmitEditing={enter} style={{ fontSize: 26, letterSpacing: 8 }} /><T v="small">{t('codeSpam')}</T></View>
+        : <Field key="email" label={t('emailAddress')} value={to} onChangeText={setTo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" maxLength={254} returnKeyType="send" onSubmitEditing={enter} />}
       <ErrorNote code={error} />
-      <Button title={t(!sent ? 'sendCode' : add ? 'confirmCode' : 'signIn')} tone="main" busy={busy} disabled={sent ? code.length !== 6 : kind === 'phone' ? to.length < 9 : !/^\S+@\S+\.\S+$/.test(to.trim())} onPress={() => void next()} />
-      {sent ? <Button title={t('otherNumber')} tone="line" onPress={() => show(false)} /> : null}
+      <Button title={t(!sent ? 'sendCode' : add ? 'confirmCode' : 'signIn')} tone="main" busy={busy} disabled={!ready} onPress={() => void next()} />
+      {sent ? <><Button title={wait ? t('sendAgainIn', { n: wait }) : t('sendAgain')} tone="line" disabled={Boolean(wait) || busy} onPress={() => void run(ask)} /><Button title={t('otherEmail')} tone="line" onPress={() => show(false)} /></> : null}
     </View>
   );
 }
@@ -52,30 +59,27 @@ export function GoogleButton({ mode }: { mode: 'in' | 'add' }) {
   return <View style={{ gap: space.sm }}><Button title={t('withGoogle')} mark={<Mark />} tone="line" busy={busy} onPress={() => void open()} /><ErrorNote code={error} /></View>;
 }
 
-/** Screens that lead to a phone call ask for a confirmed number first. */
-export function NeedsPhone({ children }: { children: ReactNode }) {
-  const { me, t } = useSession();
-  if (!me || me.phone) return children;
-  return <Form contentContainerStyle={{ padding: space.lg, gap: space.lg }}><T v="title">{t('confirmPhone')}</T><T>{t('confirmPhoneHint')}</T><CodeForm kind="phone" add /></Form>;
+/** Screens that lead to a phone call ask for a number first. It is typed, not checked, and it never signs anyone in. */
+export function NeedsContact({ children }: { children: ReactNode }) {
+  const { me, setMe, t } = useSession();
+  const { busy, error, run } = useAction();
+  const [contactPhone, setNumber] = useState('');
+  if (!me || me.contactPhone) return children;
+  return <Form contentContainerStyle={{ padding: space.lg, gap: space.lg }}><T v="title">{t('askContact')}</T><T>{t('askContactHint')}</T><Field label={t('contactNumber')} value={contactPhone} onChangeText={setNumber} keyboardType="phone-pad" autoComplete="tel" placeholder="078 000 0000" /><ErrorNote code={error} /><Button title={t('continue')} tone="main" busy={busy} disabled={contactPhone.trim().length < 9} onPress={() => void run(async () => setMe(await api<MeView>('PATCH', '/me', { contactPhone })))} /></Form>;
 }
 
 /** The ways into this account, with a button to add or change each one. */
 export function WaysIn({ me }: { me: MeView }) {
   const { t } = useSession();
   const site = useSite();
-  const [open, setOpen] = useState<'phone' | 'email' | null>(null);
-  const row = (kind: 'phone' | 'email', label: string, value: string | null) => (
-    <View key={kind} style={{ gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.line }}>
-      <View><T v="strong">{label}</T><T v="small">{value ?? t('notAdded')}</T></View>
-      {open === kind ? <CodeForm kind={kind} add onDone={() => setOpen(null)} /> : null}
-      {kind === 'phone' || site.email ? <Button title={open === kind ? t('goBack') : `${t(value ? 'change' : 'add')}: ${label}`} tone="line" onPress={() => setOpen(open === kind ? null : kind)} /> : null}
-    </View>
-  );
-  const ways = [me.phone, me.loginEmail, me.google].filter(Boolean).length;
+  const [open, setOpen] = useState(false);
   return (
-    <Card style={{ gap: space.sm }}><T v="h2">{t('waysIn')}</T>{ways < 2 && (site.email || site.google) ? <T v="small">{t('waysInHint')}</T> : null}
-      {row('phone', t('byPhone'), me.phone)}
-      {site.email || me.loginEmail ? row('email', t('byEmail'), me.loginEmail) : null}
+    <Card style={{ gap: space.sm }}><T v="h2">{t('waysIn')}</T>{!(me.loginEmail && me.google) && site.google ? <T v="small">{t('waysInHint')}</T> : null}
+      <View style={{ gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.line }}>
+        <View><T v="strong">{t('byEmail')}</T><T v="small">{me.loginEmail ?? t('notAdded')}</T></View>
+        {open ? <CodeForm add onDone={() => setOpen(false)} /> : null}
+        <Button title={open ? t('goBack') : `${t(me.loginEmail ? 'change' : 'add')}: ${t('byEmail')}`} tone="line" onPress={() => setOpen(!open)} />
+      </View>
       {site.google || me.google ? <View style={{ gap: space.md, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.line }}><View><T v="strong">Google</T><T v="small">{t(me.google ? 'connected' : 'notAdded')}</T></View>{me.google ? null : <GoogleButton mode="add" />}</View> : null}
     </Card>
   );
