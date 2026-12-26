@@ -290,7 +290,7 @@ test('join by email: correct the address, ask for a new code, paste it, then add
   await page.setViewportSize(PHONE);
   await page.goto('/login?next=/app/new');
   await look(page, 'login-email');
-  await page.getByLabel('Email address').fill('person7@pointme.test');
+  await page.getByLabel('Email address').fill('person8@pointme.test');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByText(/^You can ask for a new code in \d+ s$/)).toBeVisible();
   await look(page, 'login-code');
