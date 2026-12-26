@@ -4,13 +4,17 @@ import * as SecureStore from 'expo-secure-store';
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:4000';
 export class RequestError extends Error { constructor(public code: string, public status: number) { super(code); } }
 
-/** Tokens sit in the Keychain or Android Keystore, never in plain storage. */
+/**
+ * Tokens sit in the Keychain or Android Keystore, never in plain storage.
+ * That storage can refuse to open, for example on a phone restored from a backup. The person then signs in again.
+ */
+const readRefresh = () => SecureStore.getItemAsync('refresh').catch(() => null);
 let access: string | null = null;
 let onSignedOut: () => void = () => undefined;
 export const setSignedOutHandler = (fn: () => void) => { onSignedOut = fn; };
 export const getAccess = () => access;
-export async function saveTokens(t: Tokens) { access = t.accessToken; await SecureStore.setItemAsync('refresh', t.refreshToken); }
-export async function clearTokens() { access = null; await SecureStore.deleteItemAsync('refresh'); }
+export async function saveTokens(t: Tokens) { access = t.accessToken; await SecureStore.setItemAsync('refresh', t.refreshToken).catch(() => undefined); }
+export async function clearTokens() { access = null; await SecureStore.deleteItemAsync('refresh').catch(() => undefined); }
 
 async function raw(method: string, path: string, body?: unknown): Promise<Response> {
   const photo = body instanceof Blob;
@@ -22,7 +26,7 @@ let refreshing: Promise<boolean> | null = null;
 /** Shared by parallel callers: a refresh token is single use, so it must only be sent once. */
 export function refresh(): Promise<boolean> {
   refreshing ??= (async () => {
-    const refreshToken = await SecureStore.getItemAsync('refresh');
+    const refreshToken = await readRefresh();
     if (!refreshToken) return false;
     const res = await raw('POST', '/auth/refresh', { refreshToken });
     if (res.ok) { await saveTokens((await res.json()) as Tokens); return true; }
@@ -46,7 +50,7 @@ export async function signOut() {
   // Otherwise the next person on this phone would get these alerts.
   if (pushToken) await api('DELETE', '/me/push-tokens', { token: pushToken }).catch(() => undefined);
   pushToken = null;
-  const refreshToken = await SecureStore.getItemAsync('refresh');
+  const refreshToken = await readRefresh();
   if (refreshToken) await raw('POST', '/auth/logout', { refreshToken }).catch(() => undefined);
   await clearTokens(); onSignedOut();
 }
