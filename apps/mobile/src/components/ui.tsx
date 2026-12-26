@@ -2,7 +2,7 @@ import { colors, formatRwf, getCategory, radius, space, type IconName, type JobS
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { photoSource } from '@/lib/api';
+import { faceSource, photoSource } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Icon } from './icon';
 
@@ -66,11 +66,19 @@ export const Chip = ({ label, hint, icon, on, onPress }: { label: string; hint?:
 
 const LEVEL: Record<PersonView['trustLevel'], MessageKey> = { new: 'levelNew', trusted: 'levelTrusted', pro: 'levelPro', master: 'levelMaster' };
 export const levelKey = (l: PersonView['trustLevel']) => LEVEL[l];
+/** A person's photo, or the first letter of their name. The name beside it is what a screen reader says. */
+export function Face({ id, name, photo, size = 46 }: { id: string; name: string; photo?: string | null; size?: number }) {
+  const round = { width: size, height: size, borderRadius: size / 2 };
+  return photo ? <Image source={faceSource(id, photo)} accessible={false} style={[round, { backgroundColor: colors.line }]} />
+    : <View style={[s.avatar, round]}><Text style={{ fontFamily: font.display, fontSize: size * 0.4, color: colors.hivis }}>{name.slice(0, 1)}</Text></View>;
+}
+/** One line of a list that opens a screen. */
+export const Row = ({ icon, label, hint, onPress }: { icon: IconName; label: string; hint?: string; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel={hint ? `${label}. ${hint}` : label} onPress={onPress} style={({ pressed }) => [s.line, pressed && { backgroundColor: colors.mist }]}><Icon name={icon} color={colors.moss} /><View style={{ flex: 1 }}><T v="strong">{label}</T>{hint ? <T v="small">{hint}</T> : null}</View><Icon name="caret" size={18} color={colors.slate} /></Pressable>;
 export function Person({ p, onPress }: { p: PersonView; onPress?: () => void }) {
   const { t } = useSession();
   const facts = [p.ratingCount ? t('rating', { avg: p.ratingAvg, n: p.ratingCount }) : t('newHere'), p.trustLevel === 'new' ? '' : t(LEVEL[p.trustLevel]), p.idVerified ? t('idChecked') : ''].filter(Boolean).join('. ');
   return (
-  <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${p.name}. ${facts}${onPress ? `. ${t('seeProfile')}` : ''}`} style={[s.row, { minHeight: 48 }]}><View style={s.avatar}><Text style={{ fontFamily: font.display, fontSize: 18, color: colors.hivis }}>{p.name.slice(0, 1)}</Text></View>
+  <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${p.name}. ${facts}${onPress ? `. ${t('seeProfile')}` : ''}`} style={[s.row, { minHeight: 48 }]}><Face id={p.id} name={p.name} photo={p.photo} />
     <View style={{ flex: 1 }}><T v="strong" lines={1}>{p.name}</T><T v="small">{facts}</T></View>{p.idVerified ? <Icon name="shieldFill" color={colors.moss} /> : null}</Pressable>
   );
 }
@@ -113,5 +121,6 @@ const s = StyleSheet.create({
   round: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: '#8B9A93', backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.mist, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center' },
+  line: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+  avatar: { backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center' },
 });
