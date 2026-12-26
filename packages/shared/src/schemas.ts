@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATEGORY_IDS } from './catalog.js';
+import { MAX_DAYS_AHEAD } from './domain.js';
 
 /** Accepts 078..., 25078... or +25078... and always returns +2507XXXXXXXX. */
 export const phoneSchema = z.string().transform((v) => v.replace(/[\s-]/g, '')).transform((v) => (v.startsWith('07') ? `+25${v}` : v.startsWith('250') ? `+${v}` : v))
@@ -31,6 +32,14 @@ export const createJobSchema = z.object({
   ...point,
   /** Made by the client. Sending the same form twice returns the first job instead of making a second. */
   requestKey: z.uuid().optional(),
+  /** When the worker should come. The job then waits for offers until that moment. */
+  startsAt: z.iso.datetime({ offset: true }).optional(),
+  /** A saved or past worker to ask first. */
+  askedWorkerId: z.uuid().optional(),
+}).superRefine((j, ctx) => {
+  if (!j.startsAt) return;
+  const hours = (Date.parse(j.startsAt) - Date.now()) / 3_600_000;
+  if (j.urgency !== 'flexible' || hours < 1 || hours > MAX_DAYS_AHEAD * 24) ctx.addIssue({ code: 'custom', path: ['startsAt'], message: `Choose a time from one hour to ${MAX_DAYS_AHEAD} days from now.` });
 });
 export const nearbySchema = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180), radiusKm: z.coerce.number().min(1).max(20).default(5), category: z.enum(CATEGORY_IDS).optional() });
 export const createOfferSchema = z.object({ price: z.number().int().min(1000).max(2_000_000), etaMinutes: z.number().int().min(5).max(10080), message: z.string().trim().max(300).default('') });

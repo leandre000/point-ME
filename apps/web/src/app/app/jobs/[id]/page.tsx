@@ -1,8 +1,10 @@
 'use client';
-import { etaText, formatRwf, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
+import { etaText, formatRwf, momentText, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
 import Link from 'next/link';
 import { use, useEffect, useRef, useState } from 'react';
+import { Icon } from '@/components/icon';
 import { OfferForm } from '@/components/offer-form';
+import { Arrive } from '@/components/site/motion';
 import { ErrorNote, Notice, Person, PhotoStrip, Pim, STATUS, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -24,7 +26,7 @@ function Chat({ job }: { job: JobView }) {
     <section className="card grid gap-4"><h2 className="text-2xl">{t('chat')}: {other?.name}</h2>
       {!data && <Waiting error={loadError} retry={reload} />}
       <ol ref={list} tabIndex={0} aria-label={t('chat')} className="grid max-h-80 gap-2 overflow-y-auto" aria-live="polite">{data?.map((m) => <li key={m.id} className={`max-w-[80%] rounded-2xl px-4 py-2 break-words ${m.senderId === other?.id ? 'justify-self-start bg-mist' : 'justify-self-end bg-pine text-white'}`}>{m.body}</li>)}{count === 0 && data && <li className="text-slate">{t('chatEmpty')}</li>}</ol>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/messages`, { body }); setBody(''); await reload(); }); }}><input className="field" aria-label={t('writeMessage')} placeholder={t('writeMessage')} value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} required /><button className="btn btn-dark" disabled={busy}>{t('send')}</button></form><ErrorNote code={error} />
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/messages`, { body }); setBody(''); await reload(); }); }}><input className="field" aria-label={t('writeMessage')} placeholder={t('writeMessage')} value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} required /><button className="btn btn-dark" disabled={busy}><Icon name="send" />{t('send')}</button></form><ErrorNote code={error} />
     </section>
   );
 }
@@ -47,6 +49,18 @@ function Safety({ jobId, onSent }: { jobId: string; onSent: () => Promise<void> 
       </form>
     </section>
   );
+}
+
+/** Shares who is coming, never the address or a phone number: the message leaves PointMe. */
+function TellSomeone({ job }: { job: JobView }) {
+  const { t, locale } = useT();
+  const [copied, setCopied] = useState(false);
+  if (!job.worker) return null;
+  const text = `${t('tellText', { name: job.worker.name, title: job.title, area: job.area, id: job.worker.idVerified ? `${t('idChecked')}.` : '' })}${job.startsAt ? ` ${t('startsOn', { when: momentText(locale, job.startsAt) })}` : ''}`.trim();
+  const tell = async () => {
+    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); setCopied(true); } } catch { /* The person closed the share sheet. */ }
+  };
+  return <section className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"><p className="text-slate">{copied ? <span role="status">{t('copied')}</span> : t('tellSomeoneHint')}</p><button className="btn btn-line" onClick={() => void tell()}><Icon name="share" />{t('tellSomeone')}</button></section>;
 }
 
 function Review({ job, onSent }: { job: JobView; onSent: (j: JobView) => void }) {
@@ -86,20 +100,22 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
       <section className="card grid gap-4"><div><p className="text-sm text-slate">{job.area}. {t(STATUS[job.status])}</p><h1 className="mt-1 text-4xl break-words">{job.title}</h1></div>
         {job.description && job.description !== job.title && <p className="break-words text-slate">{job.description}</p>}
         <p className="font-display text-3xl font-bold">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</p>
+        {job.startsAt && <p className="flex items-center gap-2 font-semibold"><Icon name="calendar" className="text-moss" />{t('startsOn', { when: momentText(locale, job.startsAt) })}</p>}
         <PhotoStrip jobId={id} photos={job.photos} />
-        {client && (job.status === 'open' || job.status === 'matched') && job.photos.length < 3 && <label className="btn btn-line justify-self-start focus-within:outline-3 focus-within:outline-moss">{t('addPhoto')}<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { addPhoto(e.target.files?.[0]); e.target.value = ''; }} /></label>}
-        {party && other && live && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4"><Person p={other} link /><div className="flex flex-wrap gap-3">{job.contactPhone && <a className="btn btn-dark" href={`tel:${job.contactPhone}`}>{t('call')} {job.contactPhone}</a>}{job.role === 'worker' && job.exactLocation && <a className="btn btn-line" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${job.lat},${job.lng}`}>{t('directions')}</a>}</div></div>}
+        {client && (job.status === 'open' || job.status === 'matched') && job.photos.length < 3 && <label className="btn btn-line justify-self-start focus-within:outline-3 focus-within:outline-moss"><Icon name="camera" />{t('addPhoto')}<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { addPhoto(e.target.files?.[0]); e.target.value = ''; }} /></label>}
+        {party && other && (live || job.status === 'completed') && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4"><Person p={other} link /><div className="flex flex-wrap gap-3">{job.contactPhone && <a className="btn btn-dark" href={`tel:${job.contactPhone}`}><Icon name="phone" />{t('call')} {job.contactPhone}</a>}{job.role === 'worker' && job.exactLocation && <a className="btn btn-line" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${job.lat},${job.lng}`}><Icon name="route" />{t('directions')}</a>}</div></div>}
+        {client && live && <TellSomeone job={job} />}
       </section>
       <ErrorNote code={error} />
       {job.status === 'open' && client && <section className="grid gap-3">
         {job.offers.length ? <h2 className="text-3xl">{t('chooseWho')}</h2> : <div className="card py-10 text-center" role="status"><Pim /><h2 className="mt-3 text-2xl">{t('asking')}</h2><p className="mt-2 text-slate">{t('askingHint')}</p></div>}
-        {job.offers.map((o, i) => <article key={o.id} className="card grid gap-4"><div className="flex flex-wrap items-start justify-between gap-3"><Person p={o.worker} link /><div className="sm:text-right"><p className="font-display text-3xl font-bold">{formatRwf(o.price)}</p><p className="text-sm text-slate">{t('hereIn', { eta: etaText(locale, o.etaMinutes) })}</p></div></div>{o.message && <p className="break-words">{o.message}</p>}<button className={`btn ${i === 0 ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => { if (confirm(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }))) void act(`/offers/${o.id}/accept`); }}>{t('accept', { price: formatRwf(o.price) })}</button></article>)}
+        {job.offers.map((o, i) => <Arrive key={o.id}><article className="card grid gap-4"><div className="flex flex-wrap items-start justify-between gap-3"><Person p={o.worker} link /><div className="sm:text-right"><p className="font-display text-3xl font-bold">{formatRwf(o.price)}</p><p className="text-sm text-slate">{job.startsAt ? t('startsOn', { when: momentText(locale, job.startsAt) }) : t('hereIn', { eta: etaText(locale, o.etaMinutes) })}</p></div></div>{o.message && <p className="break-words">{o.message}</p>}<button className={`btn ${i === 0 ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => { if (confirm(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }))) void act(`/offers/${o.id}/accept`); }}>{t('accept', { price: formatRwf(o.price) })}</button></article></Arrive>)}
       </section>}
       {job.status === 'open' && !client && (me.worker ? <section className="card grid gap-4"><h2 className="text-2xl">{t('yourOffer')}</h2>{mine && <Notice tone="info">{t('offerSent')}</Notice>}{me.needsPlan && !mine ? <Notice tone="info">{t('error.PLAN_REQUIRED')} <Link href="/plan" className="font-bold underline">{t('planNeeded')}</Link></Notice> : <OfferForm key={mine?.id ?? 'new'} job={job} onSent={setData} />}</section> : <Link href="/app/work/profile" className="btn btn-main">{t('offerSkills')}</Link>)}
       {job.role === 'viewer' && job.status !== 'open' && <Notice tone="info">{t(job.status === 'cancelled' ? 'cancelledNote' : job.status === 'expired' ? 'expiredNote' : 'notChosen')}</Notice>}
       {job.status === 'matched' && party && <section className="card grid gap-3"><h2 className="text-2xl">{t('confirmDone')}</h2><p className="text-slate">{t(mineDone ? 'waitingOther' : 'bothConfirm')}</p>{!mineDone && <button className="btn btn-main" disabled={busy} onClick={() => void act('/done')}>{t('done')}</button>}</section>}
       {job.status === 'disputed' && party && <Notice tone="info">{t('disputedNote')}</Notice>}
-      {job.status === 'completed' && party && (job.reviewedByMe ? <Notice tone="info">{t('reviewed')}</Notice> : <Review job={job} onSent={setData} />)}
+      {job.status === 'completed' && party && (job.reviewedByMe ? <div className="grid gap-3"><Notice tone="info">{t('reviewed')}</Notice>{client && other && <Link href={`/app/new?ask=${other.id}`} className="btn btn-main justify-self-start">{t('askAgain', { name: other.name })}</Link>}</div> : <Review job={job} onSent={setData} />)}
       {party && job.status === 'cancelled' && <Notice tone="info">{t('cancelledNote')}</Notice>}
       {party && job.status === 'expired' && <Notice tone="info">{t('expiredNote')}</Notice>}
       {client && (job.status === 'cancelled' || job.status === 'expired') && <Link href="/app/new" className="btn btn-main">{t('postAgain')}</Link>}

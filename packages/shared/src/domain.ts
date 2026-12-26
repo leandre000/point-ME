@@ -62,6 +62,10 @@ export function nextLevel(current: TrustLevel): (typeof LEVELS)[number] | null {
 }
 
 export const JOB_LIFETIME_HOURS = { now: 2, today: 12, flexible: 72 } as const;
+/** How far ahead a client can choose a day. */
+export const MAX_DAYS_AHEAD = 7;
+/** Finished jobs in one trade before real prices replace the starting guide. Fewer would say too much about one household. */
+export const MIN_PRICES = 10;
 export const MAX_OPEN_JOBS = 5;
 export const MAX_PHOTOS = 3;
 export const MAX_PHOTO_BYTES = 600_000;
@@ -69,7 +73,7 @@ export const MAX_PHOTO_BYTES = 600_000;
 export const KEEP_PLACE_DAYS = 90;
 export const KEEP_MESSAGE_DAYS = 365;
 
-export interface JobDraft { category: CategoryId; title: string; urgency: 'now' | 'today' | 'flexible'; priceMin: number; priceMax: number; safetyNote: string | null; source: 'rules' | 'ai' }
+export interface JobDraft { category: CategoryId; title: string; urgency: 'now' | 'today' | 'flexible'; priceMin: number; priceMax: number; safetyNote: string | null; source: 'rules' | 'ai'; priceSource: 'guide' | 'finished_jobs' }
 
 const DANGER = ['spark', 'shock', 'smoke', 'smoking', 'burning', 'fire', 'gas', 'flood', 'fumée', 'feu', 'gaz', 'étincelle', 'inondation', 'umwotsi', 'inkongi', 'gaze', 'ibishashi', 'umwuzure'];
 const NOW = ['now', 'urgent', 'emergency', 'immediately', 'ubu', 'vuba', 'maintenant'];
@@ -98,7 +102,19 @@ export function draftJob(text: string): JobDraft {
     priceMax: best.guide.max,
     safetyNote: danger ? t('en', 'safetyWarning') : null,
     source: 'rules',
+    priceSource: 'guide',
   };
 }
 
 export const formatRwf = (n: number) => `RWF ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+
+/** The Android test build. Replace with the Play Store address after launch. */
+export const APP_DOWNLOAD_URL = 'https://github.com/leandre000/point-ME/releases/download/android-test/pointme-test.apk';
+export const SUPPORT_EMAIL = 'iamshemaleandre@gmail.com';
+
+/** Rwanda keeps UTC+2 all year, so a day and time typed by a client always means Kigali time, whatever the device says. */
+export const fromKigali = (local: string): string => new Date(`${local}:00+02:00`).toISOString();
+export const toKigali = (d: Date): string => new Date(d.getTime() + 2 * 3_600_000).toISOString().slice(0, 16);
+/** Minutes until a chosen start, inside the limits an offer accepts. */
+export const minutesUntil = (iso: string, now = Date.now()): number => Math.min(10_080, Math.max(5, Math.round((Date.parse(iso) - now) / 60_000)));
+export const WEB_URL = 'https://pointme-web-pi.vercel.app';

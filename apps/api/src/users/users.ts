@@ -7,7 +7,7 @@ import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { CurrentUser } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
-import { Alert, AuditLog, Job, JobPhoto, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, User, WorkerProfile } from '../db/entities.js';
+import { Alert, AuditLog, Job, JobPhoto, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/integrations.js';
 
 export function personView(u: User): PersonView {
@@ -58,19 +58,30 @@ export class UsersService {
     return (await qb.getMany()).map((w) => ({ ...personView(Object.assign(w.user, { worker: w })), skills: w.skills, ...approximate(w) }));
   }
 
-  async profile(id: string): Promise<ProfileView> {
+  async saved(clientId: string): Promise<PersonView[]> {
+    const rows = await this.db.getRepository(SavedWorker).find({ where: { clientId }, relations: { worker: { worker: true } }, order: { createdAt: 'DESC' }, take: 50 });
+    return rows.filter((r) => r.worker.worker && !r.worker.suspendedAt).map((r) => personView(r.worker));
+  }
+  async save(clientId: string, workerId: string): Promise<void> {
+    const w = await this.workers.findOne({ where: { userId: workerId }, relations: { user: true } });
+    if (!w || w.user.suspendedAt || workerId === clientId) throw new AppError(404, 'NOT_FOUND', 'We could not find that worker.');
+    await this.db.getRepository(SavedWorker).upsert({ clientId, workerId }, ['clientId', 'workerId']);
+  }
+  async unsave(clientId: string, workerId: string): Promise<void> { await this.db.getRepository(SavedWorker).delete({ clientId, workerId }); }
+
+  async profile(id: string, viewerId: string): Promise<ProfileView> {
     const u = await this.users.findOne({ where: { id }, relations: { worker: true } });
     if (!u || u.deletedAt) throw new AppError(404, 'NOT_FOUND', 'Profile not found.');
     const reviews = await this.db.getRepository(Review).find({ where: { subjectId: id }, order: { createdAt: 'DESC' }, take: 20, select: { id: true, stars: true, comment: true, createdAt: true } });
-    return { ...personView(u), skills: u.worker?.skills ?? [], reviews: reviews.map((r) => ({ id: r.id, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })) };
+    return { ...personView(u), skills: u.worker?.skills ?? [], isWorker: Boolean(u.worker), memberSince: u.createdAt.toISOString().slice(0, 7), saved: await this.db.getRepository(SavedWorker).existsBy({ clientId: viewerId, workerId: id }), reviews: reviews.map((r) => ({ id: r.id, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })) };
   }
 
   /** Data access right: everything we hold that the person gave us. */
   async exportData(id: string) {
-    const [me, jobs, work, offers, messages, reviews, payments] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
+    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
       // The client's exact place belongs to the client, so a worker's copy leaves it out.
-      this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id })]);
-    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments };
+      this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id }), this.saved(id)]);
+    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, savedWorkers: savedWorkers.map((p) => p.name) };
   }
 
   /** Erasure right: identity is removed; job and payment records stay without a name for accounting and safety. */
@@ -92,6 +103,8 @@ export class UsersService {
       // After the alerts, because the offers are how they are found.
       await tx.query(`DELETE FROM offers o USING jobs j WHERE o."jobId" = j.id AND o."workerId" = $1 AND j.status = 'open'`, [user.id]);
       await tx.update(Message, { senderId: user.id }, { body: '[deleted]' });
+      await tx.update(Job, { askedWorkerId: user.id }, { askedWorkerId: null });
+      await tx.delete(SavedWorker, [{ clientId: user.id }, { workerId: user.id }]);
       await tx.delete(RefreshToken, { userId: user.id });
       await tx.delete(PushToken, { userId: user.id });
       await tx.delete(WorkerProfile, { userId: user.id });
@@ -116,5 +129,8 @@ export class UsersController {
   /** On sign-out, so the next person on this phone does not get these alerts. */
   @Delete('me/push-tokens') @HttpCode(204) async unpush(@CurrentUser() u: User, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.delete({ token: b.token, userId: u.id }); }
   @Get('workers/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearbyWorkers(u.id, q); }
-  @Get('people/:id') profile(@Param('id', ParseUUIDPipe) id: string) { return this.svc.profile(id); }
+  @Get('people/:id') profile(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.profile(id, u.id); }
+  @Get('me/saved') saved(@CurrentUser() u: User) { return this.svc.saved(u.id); }
+  @Put('me/saved/:id') @HttpCode(204) save(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.save(u.id, id); }
+  @Delete('me/saved/:id') @HttpCode(204) unsave(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.unsave(u.id, id); }
 }

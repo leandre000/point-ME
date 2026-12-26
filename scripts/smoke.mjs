@@ -72,6 +72,15 @@ check('both sides complete the job', (await client.as('POST', `/jobs/${id}/done`
 check('client reviews once', (await client.as('POST', `/jobs/${id}/reviews`, { stars: 5, comment: 'Smoke test' })).status === 201 && (await client.as('POST', `/jobs/${id}/reviews`, { stars: 1 })).status === 409);
 check('alerts are stored', (await client.as('GET', '/alerts')).body.some((a) => a.key === 'alertCompleted' || a.key === 'alertConfirmed'));
 
+check('client saves the worker', (await client.as('PUT', `/me/saved/${winner.id}`, {})).status === 204 && (await client.as('GET', '/me/saved')).body.some((p) => p.id === winner.id));
+const startsAt = new Date(Date.now() + 48 * 3_600_000).toISOString();
+const again = await client.as('POST', '/jobs', { ...form, requestKey: crypto.randomUUID(), title: 'Smoke test: ask again', urgency: 'flexible', startsAt, askedWorkerId: winner.id });
+check('client asks the same worker for a chosen day', again.body.startsAt === startsAt, again.body);
+const asked = async (w) => (await w.as('GET', `/jobs/${again.body.id}`)).body.askedForMe;
+check('only that worker is told they were asked', (await asked(winner)) === true && (await asked(loser)) === false);
+await client.as('POST', `/jobs/${again.body.id}/cancel`, {});
+check('client removes the saved worker', (await client.as('DELETE', `/me/saved/${winner.id}`)).status === 204);
+
 const second = (await client.as('POST', '/jobs', { ...form, requestKey: crypto.randomUUID(), title: 'Smoke test: report flow' })).body.id;
 const free = !(await winner.as('GET', '/me')).body.needsPlan ? winner : loser;
 const offer = (await free.as('POST', `/jobs/${second}/offers`, { price: 5000, etaMinutes: 30 })).body.offers?.[0]?.id;
@@ -84,7 +93,7 @@ check('the job is closed', (await client.as('GET', `/jobs/${second}`)).body.stat
 if (WEB_URL) {
   check('the session is kept away from scripts', !client.tokens.accessToken && client.cookies.length === 2 && client.cookies.every((c) => /httponly/i.test(c) && /secure/i.test(c) && /samesite/i.test(c)));
   const cookie = client.cookies.map((c) => c.split(';')[0]).join('; ');
-  for (const page of ['/', '/login', '/app', '/app/new', '/app/work', '/plan', '/privacy', '/terms']) check(`page ${page} opens`, (await fetch(WEB_URL + page, { headers: { cookie } })).status === 200);
+  for (const page of ['/', '/login', '/app', '/app/new', '/app/work', '/plan', '/privacy', '/terms', '/get', '/help', '/delete-account', '/sitemap.xml', '/manifest.webmanifest', '/app/qr.svg']) check(`page ${page} opens`, (await fetch(WEB_URL + page, { headers: { cookie } })).status === 200);
   await client.as('POST', '/auth/logout');
   check('signing out ends the session', (await call(cookie.split('; ').find((c) => c.startsWith('pm_refresh')), 'GET', '/me')).status === 401);
 } else {

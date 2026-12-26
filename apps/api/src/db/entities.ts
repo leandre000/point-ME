@@ -64,6 +64,10 @@ export class Job {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
   /** Set by the client so that a repeated submission finds the first job. */
   @Column({ type: 'uuid', nullable: true }) requestKey: string | null;
+  /** When the client wants the worker to come. Only for jobs that are not urgent. */
+  @Column({ type: TZ, nullable: true }) startsAt: Date | null;
+  /** A worker the client asked for by name. Everyone else nearby can still answer. */
+  @Column({ type: 'uuid', nullable: true }) askedWorkerId: string | null;
   @OneToMany('Offer', 'job') offers: Offer[];
   @OneToMany('JobPhoto', 'job') photos: JobPhoto[];
 }
@@ -212,4 +216,15 @@ export class AuditLog {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, RefreshToken, PushToken, AuditLog, JobPhoto, Alert];
+/** People a client wants to hire again. Only that client sees the list. */
+@Entity('saved_workers')
+@Index('IDX_saved_workers_worker', ['workerId'])
+export class SavedWorker {
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_saved_workers' }) clientId: string;
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_saved_workers' }) workerId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'clientId', foreignKeyConstraintName: 'FK_saved_workers_client' }) client: User;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'workerId', foreignKeyConstraintName: 'FK_saved_workers_worker' }) worker: User;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, RefreshToken, PushToken, AuditLog, JobPhoto, Alert, SavedWorker];
