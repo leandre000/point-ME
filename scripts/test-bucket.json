@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "pointme",
+      "credentials": [{ "accessKey": "pointme", "secretKey": "pointme-local" }],
+      "actions": ["Admin:pointme-files", "Admin:backups"]
+    }
+  ]
+}

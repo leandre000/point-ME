@@ -6,14 +6,14 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 |---|---|---|---|
 | B1 | SMS provider account (paid). Not needed now (D33) | People sign in by email or Google | Only if you want phone sign-in later: open an Africa's Talking live app for Rwanda, set `AT_USERNAME` and `AT_API_KEY` in Render, then `SMS_PROVIDER=africastalking`. The screens for it would have to be put back. |
 | B2 | MTN MoMo merchant account | Sandbox payment adapter, labelled on screen | See [MTN MoMo, step by step](#mtn-momo-step-by-step) below. |
-| B3 | Cloudflare R2 bucket | Photos are kept in the database | 1. Create a bucket and an API token limited to it. 2. Set the `S3_*` settings in Render. |
+| B3 | Two keys for the photo bucket, which exists already | Photos and voice notes are kept in the database | See [Photo storage, step by step](#photo-storage-step-by-step). |
 | B4 | Expo account token and Firebase project for push alerts | Alerts are stored and shown inside the apps | 1. Run `npx eas-cli init` in `apps/mobile`. 2. Add `EXPO_TOKEN` to GitHub secrets. 3. Upload an FCM V1 key with `npx eas-cli credentials`. |
 | B5 | Always-on hosting (paid) for NF-02 and NF-03 | Free Render service, which sleeps after 15 minutes | Move the Render service to Starter and Vercel to a plan that allows business use before real users. |
 | B6 | Native Kinyarwanda speaker (FR-08) | Every string exists as a first draft | Review `packages/shared/src/i18n.ts`. |
 | B7 | Two low-cost Android phones (NF-02) | See HANDOVER for what was run | Install the APK and time the first usable screen. |
 | B8 | Data protection registration and lawyer review | Pages are marked as drafts | See your legal starter pack. |
 | B9 | Error tracking account | Structured logs with request IDs | Create a free Sentry project, then ask for the SDK to be added. No error tracking code is included yet. |
-| B10 | A private place for nightly backups (NF-04) | Backup and restore scripts, tested on every pull request. Neon keeps 6 hours of history. | 1. Create an R2 bucket for backups. 2. Add the secrets named in `.github/workflows/backup.yml`. 3. Set the GitHub variable `BACKUPS_ENABLED` to `true`. |
+| B10 | Keys for the backup bucket, which exists already (NF-04) | The whole night is tested on GitHub with a local bucket. Neon keeps 6 hours of history. | See [Backups, step by step](#backups-step-by-step). |
 | B11 | Google Play account (one-time fee) | The APK can be downloaded from the website | See [google-play.md](store/google-play.md). A new personal account needs 12 testers for 14 days first. |
 | B12 | Apple Developer account (yearly fee) | iPhone users can add the website to their home screen | See [app-store.md](store/app-store.md). |
 | B13 | Email provider for sign-in codes. **Needed before anyone outside the test accounts can sign in** | Listed test addresses sign in with the shared code | See [Email, step by step](#email-step-by-step). |
@@ -42,6 +42,27 @@ Codes from your own domain reach the inbox more often than codes from a free add
 6. Under **Audience**, choose **Publish app** before real users arrive.
 
 The app asks only for the name and email address. Apple asks apps with Google sign-in to offer a private way in as well: see [app-store.md](store/app-store.md).
+
+## Photo storage, step by step
+
+The private bucket `pointme-files` exists in the Neon project `pointme-staging`. The address, region and name are already in Render. Two keys are missing, because a key must not pass through a chat.
+
+1. Open https://console.neon.tech/app/projects/mute-moon-80768441, then **Settings**, then **Credentials**.
+2. Choose **Create credential**. Name it `pointme-api`, tick **storage:read** and **storage:write**, nothing else.
+3. In Render, open `pointme-api-staging`, then **Environment**. Add `S3_ACCESS_KEY_ID` with the value that starts with `nak_`, and `S3_SECRET_ACCESS_KEY` with the value that starts with `nsk_`. Save and deploy.
+4. New files now go to the bucket. The server copies the old ones within minutes and compares each. The log shows `"step":"copies"`.
+5. The database copies stay until you say they may go.
+
+## Backups, step by step
+
+The private bucket `pointme-backups` exists in its own Neon project, also named `pointme-backups`.
+
+1. Open that project at https://console.neon.tech, then **Settings**, then **Credentials**. Create one named `nightly` with **storage:read** and **storage:write**.
+2. Open the project `pointme-staging`, choose **Connect**, switch connection pooling off, and copy the connection string.
+3. Invent a long passphrase and keep it in your password manager. Without it nobody can open a backup, you included.
+4. On GitHub, open **Settings**, **Secrets and variables**, **Actions**, and add four secrets: `BACKUP_DATABASE_URL` (step 2), `BACKUP_PASSPHRASE` (step 3), `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY` (step 1).
+5. On the **Variables** tab, set `BACKUPS_ENABLED` to `true`.
+6. Open **Actions**, **Nightly backup**, **Run workflow**. It must end with "Stored daily/…". It has then also restored that backup and compared it.
 
 ## MTN MoMo, step by step
 

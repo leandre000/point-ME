@@ -8,7 +8,7 @@ import { BillingService } from '../billing/billing.js';
 import { callable, CurrentUser, needsContact } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { Alert, AuditLog, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
-import { StorageService } from '../integrations/integrations.js';
+import { StorageService } from '../integrations/storage.js';
 
 export function personView(u: User): PersonView {
   const w = u.worker;
@@ -100,7 +100,7 @@ export class UsersService {
 
   /** Erasure right: identity is removed; job and payment records stay without a name for accounting and safety. */
   async erase(user: User): Promise<void> {
-    const files = await this.db.transaction(async (tx) => {
+    await this.db.transaction(async (tx) => {
       // The same lock that posting a job takes, so no new job can slip in while the account closes.
       await tx.findOneOrFail(User, { where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
       const live = await tx.countBy(Job, [{ clientId: user.id, status: In(['matched', 'disputed']) }, { workerId: user.id, status: In(['matched', 'disputed']) }]);
@@ -109,8 +109,10 @@ export class UsersService {
       await tx.update(Job, { clientId: user.id }, { title: 'Removed', description: '', lat: 0, lng: 0, area: 'removed' });
       const photos = await tx.find(JobPhoto, { where: { job: { clientId: user.id } } });
       if (photos.length) await tx.delete(JobPhoto, photos.map((p) => p.id));
+      await this.storage.remove(tx, photos, 'photos');
       const voices = await tx.find(JobVoice, { where: { job: { clientId: user.id } } });
       if (voices.length) await tx.delete(JobVoice, voices.map((v) => v.id));
+      await this.storage.remove(tx, voices, 'voices');
       await tx.update(Offer, { workerId: user.id }, { message: '' });
       await tx.update(Review, { authorId: user.id }, { comment: '' });
       await tx.delete(Alert, { userId: user.id });
@@ -127,11 +129,8 @@ export class UsersService {
       await tx.delete(OtpCode, { phone: In([user.phone, user.loginEmail].filter((v) => v !== null)) });
       await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, email: null, loginEmail: null, googleId: null, deletedAt: new Date() });
       await tx.insert(AuditLog, { actorId: user.id, action: 'account.erased', targetId: user.id, data: {} });
-      const stored = (rows: Array<{ id: string; storage: string }>) => rows.filter((r) => r.storage === 's3').map((r) => r.id);
-      return { photos: stored(photos), voices: stored(voices) };
     });
-    await this.storage.remove(files.photos);
-    await this.storage.remove(files.voices, 'voices');
+    this.storage.sweepSoon();
   }
 }
 

@@ -272,4 +272,11 @@ export class SavedWorker {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, Alert, SavedWorker];
+/** Files in the bucket that still have to be deleted: see storage.ts. */
+@Entity('file_removals')
+export class FileRemoval {
+  @PrimaryColumn({ type: 'varchar', length: 60, primaryKeyConstraintName: 'PK_file_removals' }) key: string;
+  @Column({ type: TZ, default: () => 'now()' }) after: Date;
+}
+
+export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker];

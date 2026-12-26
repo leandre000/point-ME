@@ -24,7 +24,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Start a real S3 server for the storage tests
+        run: sh scripts/test-bucket.sh
       - run: pnpm test:e2e
+        env: { S3_TEST_ENDPOINT: "http://localhost:9000" }
       - run: pnpm build
       - run: pnpm --filter @pointme/mobile bundle
       - run: pnpm audit --prod --audit-level high

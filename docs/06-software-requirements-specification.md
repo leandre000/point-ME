@@ -168,7 +168,7 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | MTN MoMo Collections | Plan payments | Payment stays pending and can be checked again |
 | Expo push | Alerts | The app still updates when opened |
 | Resend, then Brevo | Receipts | Payment is not affected |
-| Cloudflare R2 | Photos and voice notes | Jobs can be posted without photos |
+| Neon Object Storage | Photos and voice notes | Jobs can be posted without photos |
 | OpenFreeMap | Map tiles | Lists and forms still work |
 | AI model | Better drafts | The built-in rules are used |
 

@@ -52,5 +52,5 @@ Check the current price on each site before you buy.
 | Own domain, such as pointme.rw | Before printing anything | Trust, and an email address on your own name |
 | Google Play account | For the Play Store | One-time fee |
 | Apple Developer account | For the App Store | Yearly fee |
-| Cloudflare R2 | When there are many photos | Photos leave the database. Has a free tier, but asks for a card. |
+| Neon Launch plan | When files pass 5 GB or the database passes 1 GB | Storage is paid by the GB, and the history for point-in-time restore gets longer |
 | Sentry | At launch | Tells you about crashes. Has a free tier. |
