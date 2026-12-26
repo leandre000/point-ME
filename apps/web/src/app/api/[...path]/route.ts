@@ -1,4 +1,4 @@
-import type { Tokens } from '@pointme/shared';
+import { VOICE_TYPES, type Tokens } from '@pointme/shared';
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
 import { API_URL, clearSession, saveSession } from '@/lib/session';
@@ -8,15 +8,19 @@ const json = (status: number, code: string, message: string) => NextResponse.jso
 const visitor = (req: NextRequest) => ({ 'x-pm-client-ip': req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '', 'x-pm-proxy': process.env.WEB_PROXY_SECRET ?? '' });
 const post = (path: string, body: unknown, req: NextRequest) => fetch(`${API_URL}/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...visitor(req) }, body: JSON.stringify(body), cache: 'no-store' });
 
+const FILES: string[] = ['image/jpeg', ...Object.values(VOICE_TYPES)];
+
 async function handle(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   const path = `/${(await params).path.map(encodeURIComponent).join('/')}`;
   const write = req.method !== 'GET';
   // Cross-site request check, on top of SameSite cookies.
   if (write && req.headers.get('origin') !== null && new URL(req.headers.get('origin')!).host !== req.headers.get('host')) return json(403, 'BAD_ORIGIN', 'Request blocked.');
   const jar = await cookies();
+  const voice = /^\/jobs\/[^/]+\/voice$/.test(path);
   const photo = /^\/jobs\/[^/]+\/photos/.test(path);
   const body = write ? await req.arrayBuffer() : undefined;
-  const type = req.headers.get('content-type') === 'image/jpeg' ? 'image/jpeg' : 'application/json';
+  const sent = req.headers.get('content-type') ?? '';
+  const type = FILES.includes(sent) ? sent : 'application/json';
   try {
     if (path === '/auth/verify') {
       const res = await post(path, JSON.parse(new TextDecoder().decode(body) || '{}'), req);
@@ -35,8 +39,8 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
 
     let access = jar.get('pm_access')?.value;
     const refreshToken = jar.get('pm_refresh')?.value;
-    // Images load side by side, and two renewals at once would end the session. The page itself renews it.
-    if (!access && refreshToken && !(photo && !write)) {
+    // Images and sound load side by side, and two renewals at once would end the session. The page itself renews it.
+    if (!access && refreshToken && !((photo || voice) && !write)) {
       const res = await post('/auth/refresh', { refreshToken }, req);
       if (res.ok) { const t = (await res.json()) as Tokens; await saveSession(t); access = t.accessToken; } else if (res.status === 401) await clearSession();
     }

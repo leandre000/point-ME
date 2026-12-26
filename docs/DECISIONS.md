@@ -27,3 +27,6 @@ Choices made while building without the owner present. Newest last.
 | D21 | The site check runs four times a day | The free hosts give limited hours each month. Checking every few minutes would use them up. |
 | D22 | The test site sends real SMS only to numbers in `SANDBOX_SMS_PHONES` | The owner can try real codes without opening the site to everyone, spending credit on strangers, or losing the test numbers. |
 | D23 | The price stays the whole amount, and materials are a part of it | Sorting offers, the price guide and older apps keep working. A worker who does not split the price changes nothing. |
+| D24 | A voice note is heard by fewer people than the written words: workers while the job is open, then only the chosen one, then only the client | A voice identifies a person, and people say more than they write. Workers still need it to name a price. |
+| D25 | Voice notes are not turned into text. A client who only speaks picks the kind of work | No free service writes Kinyarwanda speech well enough to trust with a price, and the recording would leave our servers. |
+| D26 | The website sends sound as small WAV files, telephone quality | Browsers record in different formats and not every phone can play them. This one plays everywhere. A minute is at most 480 KB. |

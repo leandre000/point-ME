@@ -2,7 +2,7 @@ import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post } fro
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, canTransition, createJobSchema, createOfferSchema, distanceKm, draftSchema, getCategory, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
+import { approximate, canTransition, createJobSchema, createOfferSchema, distanceKm, draftSchema, getCategory, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, type CategoryId, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
 import { DataSource, EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
@@ -13,7 +13,7 @@ import { AiService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
 import { boxSql, distanceSql, personView, type Nearby } from '../users/users.js';
 
-const RELATIONS = { client: { worker: true }, worker: { worker: true }, offers: { worker: { worker: true } }, photos: true } as const;
+const RELATIONS = { client: { worker: true }, worker: { worker: true }, offers: { worker: { worker: true } }, photos: true, voice: true } as const;
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Job not found.');
 
 @Injectable()
@@ -28,6 +28,9 @@ export class JobsService {
     const exact = role === 'client' || (role === 'worker' && live);
     const offers = (job.offers ?? []).filter((o) => role === 'client' ? o.status !== 'withdrawn' : o.workerId === viewer.id);
     const status: JobStatus = job.status === 'open' && job.expiresAt <= new Date() ? 'expired' : job.status;
+    // A voice can say more than the client meant to, so fewer people get it, and for less time, than the written words:
+    // workers while the job is open, then only the one who was chosen, and nobody but the client once it ends.
+    const mayHear = role === 'client' || (role === 'worker' ? live : status === 'open' && Boolean(viewer.worker));
     return {
       id: job.id, category: job.category, title: job.title, description: job.description, suggestedPrice: job.suggestedPrice, agreedPrice: role !== 'viewer' ? job.agreedPrice : null,
       urgency: job.urgency, status, area: job.area, ...(exact ? { lat: job.lat, lng: job.lng } : approximate(job)), exactLocation: exact,
@@ -37,6 +40,7 @@ export class JobsService {
       offers: offers.toSorted((a, b) => a.price - b.price).map((o) => ({ id: o.id, price: o.price, materials: o.materials, etaMinutes: o.etaMinutes, message: o.message, status: o.status, createdAt: o.createdAt.toISOString(), worker: personView(o.worker) })),
       offerCount: (job.offers ?? []).filter((o) => o.status === 'pending').length, reviewedByMe: reviewed,
       photos: (job.photos ?? []).toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((p) => p.id),
+      voice: job.voice && mayHear ? { id: job.voice.id, seconds: job.voice.seconds, type: job.voice.type } : null,
       contactPhone: live && role === 'client' ? (job.worker?.phone ?? null) : live && role === 'worker' ? job.client.phone : null,
     };
   }
@@ -87,7 +91,7 @@ export class JobsService {
   }
 
   async nearby(user: User, q: Nearby): Promise<JobView[]> {
-    const qb = this.jobs.createQueryBuilder('j').leftJoinAndSelect('j.client', 'c').leftJoinAndSelect('c.worker', 'cw').leftJoinAndSelect('j.photos', 'p').leftJoinAndSelect('j.offers', 'o').leftJoinAndSelect('o.worker', 'ow').leftJoinAndSelect('ow.worker', 'oww')
+    const qb = this.jobs.createQueryBuilder('j').leftJoinAndSelect('j.client', 'c').leftJoinAndSelect('c.worker', 'cw').leftJoinAndSelect('j.photos', 'p').leftJoinAndSelect('j.voice', 'v').leftJoinAndSelect('j.offers', 'o').leftJoinAndSelect('o.worker', 'ow').leftJoinAndSelect('ow.worker', 'oww')
       .where(`j.status = 'open' AND j."expiresAt" > now() AND j."clientId" <> :me AND c."suspendedAt" IS NULL`).andWhere(`((${boxSql('j')} AND ${distanceSql('j')} <= :r) OR j."askedWorkerId" = :me)`)
       .setParameters({ me: user.id, lat: q.lat, lng: q.lng, r: q.radiusKm }).orderBy('j.createdAt', 'DESC').take(50);
     if (q.category) qb.andWhere('j.category = :category', { category: q.category });
@@ -225,7 +229,7 @@ const messageView = (m: Message): MessageView => ({ id: m.id, jobId: m.jobId, se
 @ApiTags('jobs') @ApiBearerAuth() @Controller()
 export class JobsController {
   constructor(private readonly svc: JobsService, private readonly ai: AiService) {}
-  @Post('ai/draft-job') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) async draft(@ZBody(draftSchema) b: { text: string }) { return this.svc.price(await this.ai.draft(b.text)); }
+  @Post('ai/draft-job') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) async draft(@ZBody(draftSchema) b: { text: string; category?: CategoryId }) { return this.svc.price(await this.ai.draft(b.text, b.category)); }
   @Post('jobs') create(@CurrentUser() u: User, @ZBody(createJobSchema) b: CreateJob) { return this.svc.create(u, b); }
   @Get('jobs/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearby(u, q); }
   @Get('jobs/mine') mine(@CurrentUser() u: User) { return this.svc.mine(u); }

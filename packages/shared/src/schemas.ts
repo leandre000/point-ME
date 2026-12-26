@@ -55,7 +55,8 @@ export const REPORT_REASONS = ['safety', 'identity', 'no_show', 'price', 'other'
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export const reportSchema = z.object({ jobId: z.uuid(), reason: z.enum(REPORT_REASONS), details: z.string().trim().max(1000).default('') });
 export const checkoutSchema = z.object({ plan: z.enum(['weekly', 'monthly']) });
-export const draftSchema = z.object({ text: z.string().trim().min(5).max(500) });
+/** Words, a kind of work, or both. Someone who records a voice note may only choose the kind of work. */
+export const draftSchema = z.object({ text: z.string().trim().max(500).default(''), category: z.enum(CATEGORY_IDS).optional() }).refine((d) => d.text.length >= 5 || (d.category && !d.text), { path: ['text'], message: 'Describe the problem, or choose a kind of work.' });
 export const pushTokenSchema = z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/) });
 export const resolveReportSchema = z.object({ note: z.string().trim().min(3).max(500), suspendUserId: z.uuid().optional(), outcome: z.enum(['completed', 'cancelled']).default('cancelled') });
 

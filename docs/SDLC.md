@@ -35,4 +35,4 @@ The seven phases of the software life cycle, and where each one lives in this re
 | Packages | Locked versions, weekly updates, new packages reviewed |
 | Image | Runs without root rights, scanned for known holes |
 | Live | HTTPS only, strict browser rules, rate limits, session cookies that scripts cannot read, permanent staff log |
-| Data | Exact places and photos go after 90 days, messages after a year, accounts on request |
+| Data | Exact places, photos and voice notes go after 90 days, messages after a year, accounts on request |

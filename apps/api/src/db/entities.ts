@@ -1,4 +1,4 @@
-import type { CategoryId, JobStatus, Locale, MessageKey, PlanId } from '@pointme/shared';
+import type { CategoryId, JobStatus, Locale, MessageKey, PlanId, VoiceType } from '@pointme/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 const TZ = 'timestamptz' as const;
@@ -70,6 +70,7 @@ export class Job {
   @Column({ type: 'uuid', nullable: true }) askedWorkerId: string | null;
   @OneToMany('Offer', 'job') offers: Offer[];
   @OneToMany('JobPhoto', 'job') photos: JobPhoto[];
+  @OneToOne('JobVoice', 'job') voice: JobVoice | null;
 }
 
 @Entity('job_photos')
@@ -80,6 +81,21 @@ export class JobPhoto {
   /** Where the bytes are: this table or S3-compatible storage. */
   @Column({ type: 'varchar', length: 4 }) storage: 'db' | 's3';
   /** Never loaded with the job. Only the photo route selects it. */
+  @Column({ type: 'bytea', nullable: true, select: false }) data: Buffer | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+/** One voice note per job. Same storage rules as photos. */
+@Entity('job_voices')
+@Unique('UQ_job_voices_job', ['jobId'])
+export class JobVoice {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_job_voices' }) id: string;
+  @Column('uuid') jobId: string;
+  @OneToOne(() => Job, (j) => j.voice, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'jobId', foreignKeyConstraintName: 'FK_job_voices_job' }) job: Job;
+  @Column({ type: 'varchar', length: 4 }) type: VoiceType;
+  @Column('int') seconds: number;
+  @Column({ type: 'varchar', length: 4 }) storage: 'db' | 's3';
+  /** Never loaded with the job. Only the voice route selects it. */
   @Column({ type: 'bytea', nullable: true, select: false }) data: Buffer | null;
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
@@ -229,4 +245,4 @@ export class SavedWorker {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, RefreshToken, PushToken, AuditLog, JobPhoto, Alert, SavedWorker];
+export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, Alert, SavedWorker];

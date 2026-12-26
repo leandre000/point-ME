@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { CATEGORY_IDS, draftJob, getCategory, type JobDraft } from '@pointme/shared';
+import { CATEGORY_IDS, draftJob, getCategory, type CategoryId, type JobDraft } from '@pointme/shared';
 import { z } from 'zod';
 import { AppError } from '../common/http.js';
 import { config } from '../config.js';
@@ -116,8 +116,9 @@ const aiOutput = z.object({ category: z.enum(CATEGORY_IDS), title: z.string().mi
 export class AiService {
   private readonly log = new Logger('AI');
   /** Rules always run. AI may improve category, title and urgency; prices and safety notes stay rule-based. */
-  async draft(text: string): Promise<JobDraft> {
-    const rules = draftJob(text);
+  async draft(text: string, chosen?: CategoryId): Promise<JobDraft> {
+    const rules = draftJob(text, chosen);
+    if (!text) return rules;
     const c = config();
     if (c.AI_PROVIDER === 'rules' || !c.AI_API_KEY || !c.AI_MODEL) return rules;
     // Strip anything that looks like a phone number before it leaves our servers.
@@ -133,13 +134,15 @@ export class AiService {
       if (!res.ok) throw new Error(`status ${res.status}`);
       const raw = ((await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }).candidates?.[0]?.content?.parts?.[0]?.text ?? '';
       const out = aiOutput.parse(JSON.parse(raw));
+      if (chosen) out.category = chosen;
       const { guide } = getCategory(out.category);
       return { ...rules, ...out, urgency: rules.safetyNote ? 'now' : out.urgency, priceMin: guide.min, priceMax: guide.max, source: 'ai' };
     } catch (e) { this.log.warn(`falling back to rules: ${String(e)}`); return rules; }
   }
 }
 
-/** Photo bytes go to S3-compatible storage (Cloudflare R2) when its keys are set, and into the database until then. */
+type Folder = 'photos' | 'voices';
+/** Photo and voice bytes go to S3-compatible storage (Cloudflare R2) when its keys are set, and into the database until then. */
 @Injectable()
 export class StorageService {
   get kind(): 'db' | 's3' { const c = config(); return c.S3_ENDPOINT && c.S3_BUCKET && c.S3_ACCESS_KEY_ID && c.S3_SECRET_ACCESS_KEY ? 's3' : 'db'; }
@@ -148,7 +151,7 @@ export class StorageService {
     const sdk = await import('@aws-sdk/client-s3');
     return { sdk, bucket: c.S3_BUCKET!, s3: new sdk.S3Client({ endpoint: c.S3_ENDPOINT!, region: c.S3_REGION, forcePathStyle: true, credentials: { accessKeyId: c.S3_ACCESS_KEY_ID!, secretAccessKey: c.S3_SECRET_ACCESS_KEY! } }) };
   }
-  async put(id: string, bytes: Buffer): Promise<void> { const { sdk, s3, bucket } = await this.client(); await s3.send(new sdk.PutObjectCommand({ Bucket: bucket, Key: `photos/${id}`, Body: bytes, ContentType: 'image/jpeg' })); }
-  async get(id: string): Promise<Buffer> { const { sdk, s3, bucket } = await this.client(); const r = await s3.send(new sdk.GetObjectCommand({ Bucket: bucket, Key: `photos/${id}` })); return Buffer.from(await r.Body!.transformToByteArray()); }
-  async remove(ids: string[]): Promise<void> { if (!ids.length) return; const { sdk, s3, bucket } = await this.client(); await s3.send(new sdk.DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: ids.map((id) => ({ Key: `photos/${id}` })) } })); }
+  async put(id: string, bytes: Buffer, folder: Folder = 'photos', type = 'image/jpeg'): Promise<void> { const { sdk, s3, bucket } = await this.client(); await s3.send(new sdk.PutObjectCommand({ Bucket: bucket, Key: `${folder}/${id}`, Body: bytes, ContentType: type })); }
+  async get(id: string, folder: Folder = 'photos'): Promise<Buffer> { const { sdk, s3, bucket } = await this.client(); const r = await s3.send(new sdk.GetObjectCommand({ Bucket: bucket, Key: `${folder}/${id}` })); return Buffer.from(await r.Body!.transformToByteArray()); }
+  async remove(ids: string[], folder: Folder = 'photos'): Promise<void> { if (!ids.length) return; const { sdk, s3, bucket } = await this.client(); await s3.send(new sdk.DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: ids.map((id) => ({ Key: `${folder}/${id}` })) } })); }
 }

@@ -32,16 +32,23 @@ export class ErrorFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const res = ctx.getResponse<Response>();
     const requestId = res.locals['requestId'] as string | undefined;
+    // The framework reports a body over the limit in one of two shapes, so both end here.
+    const tooLarge = () => {
+      const type = ctx.getRequest<Request>().headers['content-type'] ?? '';
+      const [code, message] = type.startsWith('image/jpeg') ? ['PHOTO_INVALID', 'Use a JPEG photo under 600 KB.'] : type.startsWith('audio/') ? ['VOICE_INVALID', 'Record a voice note of 1 to 60 seconds.'] : ['HTTP_413', 'We could not read that request.'];
+      return res.status(413).json({ code, message, requestId });
+    };
     if (error instanceof AppError) return res.status(error.getStatus()).json({ code: error.code, message: error.message, details: error.details, requestId });
     if (error instanceof HttpException) {
       const status = error.getStatus();
+      if (status === 413) return tooLarge();
       return res.status(status).json({ code: status === 429 ? 'RATE_LIMITED' : `HTTP_${status}`, message: status === 429 ? 'Too many attempts. Wait a minute and try again.' : error.message, requestId });
     }
     // Body parser errors (too large, cut off) carry their own status.
     const status = (error as { statusCode?: unknown } | null)?.statusCode;
     if (typeof status === 'number' && status >= 400 && status < 500) {
-      const photo = status === 413 && ctx.getRequest<Request>().headers['content-type'] === 'image/jpeg';
-      return res.status(status).json({ code: photo ? 'PHOTO_INVALID' : `HTTP_${status}`, message: photo ? 'Use a JPEG photo under 600 KB.' : 'We could not read that request.', requestId });
+      if (status === 413) return tooLarge();
+      return res.status(status).json({ code: `HTTP_${status}`, message: 'We could not read that request.', requestId });
     }
     log.error(JSON.stringify({ requestId, error: error instanceof Error ? error.stack : String(error) }));
     return res.status(500).json({ code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.', requestId });

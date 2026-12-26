@@ -83,7 +83,7 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 
 - SMS: only the listed numbers can sign in (B1).
 - Payments: a stand-in approves them, and declines numbers ending in 9. On 26 December 2026 the owner ran `scripts/momo-sandbox.mjs` and MTN's sandbox approved a test payment. The same day the live API took its first payment through MTN's sandbox: 3,500 RWF for a monthly plan, recorded as `momo` and paid. Real payments still need a merchant account (B2).
-- Photos are kept in the database, not in Cloudflare R2 (B3).
+- Photos and voice notes are kept in the database, not in Cloudflare R2 (B3).
 - Job drafts use built-in rules. No AI model is connected.
 
 **Missing**

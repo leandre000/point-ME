@@ -137,6 +137,7 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | FR-64 | A client can send someone the worker's name, the job, the area and the time. Never a phone number or exact place. | Should | Tested in the browser |
 | FR-65 | Public pages explain how to install the app, get help and delete an account, in three languages | Must | Tested in the browser |
 | FR-66 | A worker can say how much of the price is for materials. The client sees labour and materials apart, before and after accepting. Materials always cost less than the whole price. | Should | Tested |
+| FR-67 | A client can record a voice note of up to a minute instead of writing, listen before sending and remove it. Workers can listen while the job is open, then only the chosen one until the job ends. | Should | Tested |
 
 ## 4. Quality requirements
 
@@ -161,7 +162,7 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | MTN MoMo Collections | Plan payments | Payment stays pending and can be checked again |
 | Expo push | Alerts | The app still updates when opened |
 | Resend, then Brevo | Receipts | Payment is not affected |
-| Cloudflare R2 | Photos | Jobs can be posted without photos |
+| Cloudflare R2 | Photos and voice notes | Jobs can be posted without photos |
 | OpenFreeMap | Map tiles | Lists and forms still work |
 | AI model | Better drafts | The built-in rules are used |
 

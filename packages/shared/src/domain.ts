@@ -83,7 +83,7 @@ const TODAY = ['today', 'tonight', 'uyu munsi', 'aujourd'];
 const hasWord = (text: string, word: string) => new RegExp(`(^|[^\\p{L}])${word}${word.length <= 3 ? 's?(?![\\p{L}])' : ''}`, 'iu').test(text);
 
 /** Deterministic drafter: free, instant and offline. The AI provider refines this when configured. */
-export function draftJob(text: string): JobDraft {
+export function draftJob(text: string, chosen?: CategoryId): JobDraft {
   const clean = text.trim().replace(/\s+/g, ' ');
   let best = CATEGORIES[CATEGORIES.length - 1]!;
   let bestScore = 0;
@@ -91,9 +91,10 @@ export function draftJob(text: string): JobDraft {
     const score = c.keywords.filter((k) => hasWord(clean, k)).length;
     if (score > bestScore) { best = c; bestScore = score; }
   }
+  if (chosen) best = CATEGORIES.find((c) => c.id === chosen)!; // The person's own choice wins over what the words suggest.
   const danger = DANGER.some((w) => hasWord(clean, w));
   const urgency = danger || NOW.some((w) => hasWord(clean, w)) ? 'now' : TODAY.some((w) => hasWord(clean, w)) ? 'today' : 'flexible';
-  const title = clean.length <= 60 ? clean : `${clean.slice(0, 57).replace(/\s\S*$/, '')}...`;
+  const title = !clean ? best.label.en : clean.length <= 60 ? clean : `${clean.slice(0, 57).replace(/\s\S*$/, '')}...`;
   return {
     category: best.id,
     title: title.charAt(0).toUpperCase() + title.slice(1),

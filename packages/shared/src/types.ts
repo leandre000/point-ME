@@ -1,6 +1,7 @@
 import type { CategoryId, PlanId } from './catalog.js';
 import type { JobStatus, TrustLevel } from './domain.js';
 import type { MessageKey } from './i18n.js';
+import type { VoiceType } from './voice.js';
 
 /** Response shapes shared by the API, web and mobile clients. */
 export interface PersonView { id: string; name: string; ratingAvg: number; ratingCount: number; jobsCompleted: number; idVerified: boolean; trustLevel: TrustLevel; headline: string | null }
@@ -15,6 +16,8 @@ export interface JobView {
   askedForMe: boolean;
   /** Photo IDs. Load each from /jobs/:id/photos/:photoId. */
   photos: string[];
+  /** What the client recorded, for people who may hear it now. The sound is at /jobs/:id/voice. */
+  voice: { id: string; seconds: number; type: VoiceType } | null;
   /** Only present for the two matched people, while the job is active. */
   contactPhone: string | null;
 }
