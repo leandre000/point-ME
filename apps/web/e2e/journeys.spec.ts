@@ -280,3 +280,48 @@ test('hire again: save a worker, ask them by name for a chosen day', async ({ br
   expect(shared).not.toMatch(/\+?250|-1\.9/); // never a phone number or an exact place
   await look(client, 'client-matched-tell');
 });
+
+test('sign in by email, confirm a phone before posting, then sign in either way', async ({ page, browser }) => {
+  sql(`UPDATE users SET phone = NULL WHERE phone = '+250780000006'`); // Free for this test, also when it runs again.
+  sql(`DELETE FROM users WHERE "loginEmail" = 'email@pointme.test'`);
+  await page.setViewportSize(PHONE);
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Email' }).click();
+  await look(page, 'login-email');
+  await page.getByLabel('Email address').fill('Email@PointMe.test');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('6-digit code').fill(CODE);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Your name').fill('Diane Email');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('navigation')).toBeVisible();
+  await page.goto('/app/new');
+  await expect(page.getByLabel('Describe it in your own words')).toHaveCount(0);
+  await look(page, 'needs-phone');
+  await page.getByLabel('Phone number').fill('0780000006');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('6-digit code').fill(CODE);
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByLabel('Describe it in your own words')).toBeVisible();
+  await page.goto('/app/account');
+  await expect(page.getByText('+250780000006')).toBeVisible();
+  await expect(page.getByText('email@pointme.test').first()).toBeVisible();
+  await look(page, 'account-ways-in');
+  // The same account, by phone, in another browser.
+  const again = await person(browser, '0780000006', 'Never asked');
+  await again.goto('/app/account');
+  await expect(again.getByLabel('Your name')).toHaveValue('Diane Email');
+});
+
+test('Google: the button leads to Google, and an answer this browser did not ask for is refused', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute('href', /^\/login\/google/);
+  const start = await page.request.get('/login/google', { maxRedirects: 0 });
+  const api = await page.request.get(start.headers()['location']!, { maxRedirects: 0 });
+  const google = new URL(api.headers()['location']!);
+  expect(google.origin).toBe('https://accounts.google.com');
+  expect(google.searchParams.get('scope')).toBe('openid email profile');
+  await page.goto(`/login/google/done?code=${'x'.repeat(43)}`);
+  await expect(page.getByText('Google sign-in did not finish. Please try again.')).toBeVisible();
+  await look(page, 'login-google-failed');
+});

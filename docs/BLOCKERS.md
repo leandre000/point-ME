@@ -16,6 +16,8 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 | B10 | A private place for nightly backups (NF-04) | Backup and restore scripts, tested on every pull request. Neon keeps 6 hours of history. | 1. Create an R2 bucket for backups. 2. Add the secrets named in `.github/workflows/backup.yml`. 3. Set the GitHub variable `BACKUPS_ENABLED` to `true`. |
 | B11 | Google Play account (one-time fee) | The APK can be downloaded from the website | See [google-play.md](store/google-play.md). A new personal account needs 12 testers for 14 days first. |
 | B12 | Apple Developer account (yearly fee) | iPhone users can add the website to their home screen | See [app-store.md](store/app-store.md). |
+| B13 | Email provider for sign-in codes | The email choice is hidden | See [Email, step by step](#email-step-by-step). |
+| B14 | Google sign-in client | The Google button is hidden | See [Google, step by step](#google-step-by-step). |
 
 ## SMS, step by step
 
@@ -40,6 +42,27 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 ### Part 2. Everyone
 
 On the separate production API, set `SMS_PROVIDER=africastalking` and the `AT_` settings. Do not set the `SANDBOX_` settings there.
+
+## Email, step by step
+
+1. Create a free account at https://www.brevo.com.
+2. Add the address that codes come from as a sender, and confirm it with the code Brevo sends to it.
+3. Open https://app.brevo.com/settings/keys/api, choose **Generate a new API key**, and copy it. It is shown once.
+4. In Brevo, open your name, **Security**, then **Authorized IPs**. If unknown addresses are blocked, Brevo refuses our server even with the right key.
+5. In Render, open `pointme-api-staging`, then **Environment**. Add `BREVO_API_KEY` with the key, and `EMAIL_FROM` as `PointMe <the address from step 2>`. Save and deploy.
+
+Codes from your own domain reach the inbox more often than codes from a free address. Add the domain in Brevo once you own one.
+
+## Google, step by step
+
+1. Open https://console.cloud.google.com/auth/clients. If asked, create a project named `PointMe` and register the app: name `PointMe`, your support email, audience **External**.
+2. Choose **Create client**, then **Web application**.
+3. Under **Authorized redirect URIs**, add exactly `https://pointme-api-staging.onrender.com/v1/auth/google/callback`.
+4. Create it. Copy the client ID and the client secret. The secret is shown only now.
+5. In Render, add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` together, then save and deploy. A new redirect address can take from 5 minutes to a few hours to work.
+6. Under **Audience**, choose **Publish app** before real users arrive.
+
+The app asks only for the name and email address. Apple asks apps with Google sign-in to offer a private way in as well: see [app-store.md](store/app-store.md).
 
 ## MTN MoMo, step by step
 

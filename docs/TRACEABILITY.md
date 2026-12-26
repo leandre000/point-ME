@@ -106,3 +106,7 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-65 | Must | Done. Kinyarwanda and French need a native review (B6). | `web/src/app/get`, `help`, `delete-account` | Browser, Live |
 | FR-66 | Should | Done | `shared` `createOfferSchema`, offer forms, job screens | Unit, API: limits and older apps. Browser |
 | FR-67 | Should | Done on the web | `api/src/jobs/voice.ts`, `web/src/components/voice.tsx` | Unit: files cleaned and refused. API: who can hear it at each stage. Browser |
+| FR-68 | Should | Done with test addresses. Real email is B13. | `api/src/auth`, `web/src/components/sign-in.tsx` | API, Browser |
+| FR-69 | Should | Built. Needs the owner's Google client: B14. | `api/src/auth`, `GoogleService`, `web/src/app/login/google` | Unit: token checks. API: one-time answers, forged and stolen ones refused. Browser: reaches Google |
+| FR-70 | Should | Done | `api/src/auth` `addContact`, `addGoogle` | API: taken contacts, mixed-up codes. Browser |
+| FR-71 | Must | Done | `needsPhone` | API, Browser |

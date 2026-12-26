@@ -20,4 +20,5 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 15 | Pipeline: image scan, package review, uptime check | They run on GitHub | NF-03, NF-09 | Done |
 | 16 | Labour and materials apart in a price | API, browser and emulator tests pass | FR-66 | Done on the web, app in review |
 | 17 | Voice note instead of writing | API, browser and emulator tests pass | FR-67 | Done on the web, app next |
+| 18 | Sign in by phone, email or Google | API, browser and emulator tests pass, and the owner signed in each way | FR-68 to FR-71 | In progress. Needs B13 and B14 |
 | 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | Done. What is left needs the owner: see `BLOCKERS.md` |

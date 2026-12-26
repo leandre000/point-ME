@@ -62,7 +62,7 @@ jobs:
         run: |
           export DATABASE_URL="$E2E_DATABASE_URL" JWT_SECRET=$(openssl rand -hex 32) OTP_PEPPER=$(openssl rand -hex 16) WEB_PROXY_SECRET=$(openssl rand -hex 16)
           pnpm --filter @pointme/api migration:run:prod
-          SMS_PROVIDER=sandbox SANDBOX_PHONES=$(printf '+25078000000%s,' 1 2 3 4 5 6 7 9 | sed 's/,$//') PORT=4000 nohup pnpm --filter @pointme/api start > api.log 2>&1 &
+          SANDBOX_EMAILS=email@pointme.test GOOGLE_CLIENT_ID=not-real GOOGLE_CLIENT_SECRET=not-real SMS_PROVIDER=sandbox SANDBOX_PHONES=$(printf '+25078000000%s,' 1 2 3 4 5 6 7 9 | sed 's/,$//') PORT=4000 nohup pnpm --filter @pointme/api start > api.log 2>&1 &
           WEB_PROXY_SECRET=$WEB_PROXY_SECRET nohup pnpm --filter @pointme/web start > web.log 2>&1 &
           for i in $(seq 60); do curl -sf localhost:4000/health/ready && curl -sf -o /dev/null localhost:3000 && exit 0; sleep 1; done; cat api.log web.log; exit 1
       - run: pnpm --filter @pointme/web test:browser

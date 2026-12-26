@@ -1,12 +1,12 @@
 import { VOICE_TYPES, type Tokens } from '@pointme/shared';
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
-import { API_URL, clearSession, saveSession } from '@/lib/session';
+import { API_URL, clearSession, GOOGLE_COOKIE, post as send, saveSession, visitor as from } from '@/lib/session';
 
 /** Same-origin gateway: the browser talks to us, we add the token and talk to the API. */
 const json = (status: number, code: string, message: string) => NextResponse.json({ code, message }, { status });
-const visitor = (req: NextRequest) => ({ 'x-pm-client-ip': req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '', 'x-pm-proxy': process.env.WEB_PROXY_SECRET ?? '' });
-const post = (path: string, body: unknown, req: NextRequest) => fetch(`${API_URL}/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...visitor(req) }, body: JSON.stringify(body), cache: 'no-store' });
+const visitor = (req: NextRequest) => from(req.headers);
+const post = (path: string, body: unknown, req: NextRequest) => send(path, body, req.headers);
 
 const FILES: string[] = ['image/jpeg', ...Object.values(VOICE_TYPES)];
 
@@ -18,7 +18,7 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
   const jar = await cookies();
   const voice = /^\/jobs\/[^/]+\/voice$/.test(path);
   const photo = /^\/jobs\/[^/]+\/photos/.test(path);
-  const body = write ? await req.arrayBuffer() : undefined;
+  let body = write ? await req.arrayBuffer() : undefined;
   const sent = req.headers.get('content-type') ?? '';
   const type = FILES.includes(sent) ? sent : 'application/json';
   try {
@@ -35,7 +35,13 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
       await clearSession();
       return NextResponse.json({ ok: true });
     }
-    if (path === '/auth/refresh') return json(404, 'NOT_FOUND', 'Not found.');
+    // The page never sees the verifier. It stays in a cookie that scripts cannot read.
+    if (path === '/me/google') {
+      const verifier = jar.get(GOOGLE_COOKIE)?.value.split('|')[0];
+      body = new TextEncoder().encode(JSON.stringify({ ...JSON.parse(new TextDecoder().decode(body) || '{}'), verifier })).buffer;
+      jar.delete(GOOGLE_COOKIE);
+    }
+    if (path === '/auth/google' || path === '/auth/refresh') return json(404, 'NOT_FOUND', 'Not found.');
 
     let access = jar.get('pm_access')?.value;
     const refreshToken = jar.get('pm_refresh')?.value;

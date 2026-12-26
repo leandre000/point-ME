@@ -62,7 +62,7 @@ export function config(): Config { return (cached ??= parseConfig(process.env));
 /** True when money or SMS are pretend. The apps show a banner. */
 export const isSandbox = (c = config()): boolean => c.SMS_PROVIDER !== 'africastalking' || c.PAYMENT_PROVIDER === 'mock' || c.MOMO_TARGET_ENV === 'sandbox';
 /** Email codes need a provider. On a computer in development they are printed instead. */
-export const canEmail = (c = config()): boolean => Boolean(c.RESEND_API_KEY || c.BREVO_API_KEY) || c.SANDBOX_EMAILS.length > 0 || c.NODE_ENV !== 'production';
+export const canEmail = (c = config()): boolean => Boolean(c.RESEND_API_KEY || c.BREVO_API_KEY) || c.NODE_ENV !== 'production';
 /** The website this API belongs to: the first allowed origin. */
 export const webUrl = (c = config()): string => c.CORS_ORIGINS.split(',')[0]!.trim().replace(/\/$/, '');
 export const apiUrl = (c = config()): string => (c.API_PUBLIC_URL ?? c.RENDER_EXTERNAL_URL ?? `http://localhost:${c.PORT}`).replace(/\/$/, '');

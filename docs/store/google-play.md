@@ -28,7 +28,7 @@ Prepared, not submitted. Check every line against the final app before you send 
 
 | Question | Answer |
 |---|---|
-| Data collected | Phone number, name, optional email, exact location, photos, voice notes, messages in the app |
+| Data collected | Phone number, name, email, account number from Google if used, exact location, photos, voice notes, messages in the app |
 | Shared with other companies | No |
 | Used for ads or tracking | No |
 | Encrypted in transit | Yes |
