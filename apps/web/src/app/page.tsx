@@ -1,4 +1,6 @@
 import { CATEGORIES, formatRwf, getCategory, PLANS, SUPPORT_EMAIL, t } from '@pointme/shared';
+import { say, topic } from '@pointme/shared/help';
+import { HelpButton } from '@/components/help/button';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Icon } from '@/components/icon';
@@ -10,7 +12,6 @@ import { site } from '@/components/site/text';
 import { SandboxBar } from '@/components/ui';
 import { pageLocale } from '@/lib/language';
 import { pageMeta } from '@/lib/seo';
-import { help } from './help/content';
 import ask from '../../public/app/ask.png';
 import choose from '../../public/app/choose.png';
 import matched from '../../public/app/matched.png';
@@ -20,8 +21,7 @@ export const generateMetadata = () => pageMeta('/');
 export default async function Home() {
   const l = await pageLocale();
   const s = site[l];
-  const [client, worker] = help[l].groups;
-  const faq = [...client![1].slice(0, 3), ...worker![1].slice(0, 1), ...worker![1].slice(2, 3)];
+  const faq = ['price', 'address', 'day', 'start', 'plan'].map((id) => topic(id)!).map((x) => [say(l, x.q), say(l, x.a)] as const);
   const url = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
   // Facts from this page only. No ratings, because there are none to show yet.
   const facts = { '@context': 'https://schema.org', '@graph': [
@@ -59,7 +59,7 @@ export default async function Home() {
             <div className="mt-10 flex flex-wrap gap-3"><Link href="/app/work" className="btn btn-main">{s.startEarning}</Link><Link href="/plan" className="btn border border-white/40 hover:bg-white/10">{s.plans}</Link></div></div>
           <PhoneShot src={work} alt="" className="mx-auto -mb-64 max-w-[277px] lg:mt-20 lg:-mb-40" />
         </div></section>
-        <section className="mx-auto grid max-w-6xl gap-x-12 gap-y-6 px-5 py-16 lg:grid-cols-[1fr_1.6fr] lg:py-20"><div><h2 className="text-4xl sm:text-5xl">{s.faqTitle}</h2><Link href="/help" className="mt-4 inline-block py-2 font-medium underline underline-offset-4">{s.faqAll}</Link></div><div className="divide-y divide-line border-y border-line">{faq.map(([q, a]) => <details key={q} className="group"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-2 text-lg font-semibold [&::-webkit-details-marker]:hidden">{q}<Icon name="caret" className="text-slate transition-transform duration-200 group-open:rotate-90" /></summary><p className="max-w-2xl pb-5 text-slate">{a}</p></details>)}</div></section>
+        <section className="mx-auto grid max-w-6xl gap-x-12 gap-y-6 px-5 py-16 lg:grid-cols-[1fr_1.6fr] lg:py-20"><div><h2 className="text-4xl sm:text-5xl">{s.faqTitle}</h2><Link href="/help" className="mt-4 inline-block py-2 font-medium underline underline-offset-4">{s.faqAll}</Link><HelpButton className="btn btn-line mt-4 flex w-fit" /></div><div className="divide-y divide-line border-y border-line">{faq.map(([q, a]) => <details key={q} className="group"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-2 text-lg font-semibold [&::-webkit-details-marker]:hidden">{q}<Icon name="caret" className="text-slate transition-transform duration-200 group-open:rotate-90" /></summary><p className="max-w-2xl pb-5 text-slate">{a}</p></details>)}</div></section>
         <section className="bg-hivis text-pine-deep"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-10 px-5 py-14"><div><h2 className="text-4xl sm:text-5xl">{s.getTitle}</h2><p className="mt-4 text-lg">{s.getText}</p><div className="mt-8 flex flex-wrap items-center gap-3"><DownloadButton l={l} className="btn-dark" /><Link href="/get" className="btn hover:bg-black/5">{s.installTitle}</Link></div></div>
           <figure className="hidden text-center md:block"><Image src="/app/qr.svg" alt="" width={168} height={168} unoptimized /><figcaption className="mt-3 font-medium">{s.scan}</figcaption></figure></div></section>
       </main>

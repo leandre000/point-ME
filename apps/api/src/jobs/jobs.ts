@@ -2,7 +2,7 @@ import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post } fro
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, canTransition, checkNeeded, createJobSchema, createOfferSchema, distanceKm, draftSchema, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, type CategoryId, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
+import { approximate, askHelpSchema, canTransition, checkNeeded, createJobSchema, createOfferSchema, distanceKm, draftSchema, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, type CategoryId, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
 import { DataSource, EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
@@ -236,6 +236,8 @@ const messageView = (m: Message): MessageView => ({ id: m.id, jobId: m.jobId, se
 @ApiTags('jobs') @ApiBearerAuth() @Controller()
 export class JobsController {
   constructor(private readonly svc: JobsService, private readonly ai: AiService) {}
+  /** Only for questions the app could not answer by itself, and only when staff switched AI on. */
+  @Post('ai/help') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) async help(@ZBody(askHelpSchema) b: { text: string }) { return { topic: await this.ai.helpTopic(b.text) }; }
   @Post('ai/draft-job') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) async draft(@ZBody(draftSchema) b: { text: string; category?: CategoryId }) { return this.svc.price(await this.ai.draft(b.text, b.category)); }
   @Post('jobs') create(@CurrentUser() u: User, @ZBody(createJobSchema) b: CreateJob) { return this.svc.create(u, b); }
   @Get('jobs/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearby(u, q); }

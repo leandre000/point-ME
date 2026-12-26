@@ -15,7 +15,7 @@ import { canEmail, config, isSandbox } from './config.js';
 import { dataSourceOptions } from './db/data-source.js';
 import { ENTITIES } from './db/entities.js';
 import { EmailBudget } from './integrations/email-budget.js';
-import { AiService, EmailService, GoogleService, PaymentGateway, PushService, SmsService } from './integrations/integrations.js';
+import { aiOn, AiService, EmailService, GoogleService, PaymentGateway, PushService, SmsService } from './integrations/integrations.js';
 import { StorageService } from './integrations/storage.js';
 import { JobsController, JobsService } from './jobs/jobs.js';
 import { PhotosController, PhotosService } from './jobs/photos.js';
@@ -37,7 +37,7 @@ class HealthController {
 
 /** Lets both apps say plainly when money and test accounts are pretend. */
 @Public() @Controller('site')
-class SiteController { @Get() site() { return { sandbox: isSandbox(), email: canEmail() || config().SANDBOX_EMAILS.length > 0, google: Boolean(config().GOOGLE_CLIENT_ID) }; } }
+class SiteController { @Get() site() { return { sandbox: isSandbox(), email: canEmail() || config().SANDBOX_EMAILS.length > 0, google: Boolean(config().GOOGLE_CLIENT_ID), helpAi: aiOn() }; } }
 
 @Module({
   imports: [

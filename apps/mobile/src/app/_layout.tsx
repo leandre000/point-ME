@@ -29,6 +29,7 @@ function Screens() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="index" options={{ headerShown: false }} /><Stack.Screen name="new" /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="worker" /><Stack.Screen name="alerts" /><Stack.Screen name="profile" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" />
       </Stack.Protected>
+      <Stack.Screen name="help" />
       <Stack.Screen name="google" options={{ headerShown: false }} />
     </Stack>
   );

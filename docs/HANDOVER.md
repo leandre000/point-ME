@@ -84,7 +84,7 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 - Google: built and tested up to Google's own page. Nobody has signed in with it on the live site (B14).
 - Payments: a stand-in approves them, and declines numbers ending in 9. On 26 December 2026 the owner ran `scripts/momo-sandbox.mjs` and MTN's sandbox approved a test payment. The same day the live API took its first payment through MTN's sandbox: 3,500 RWF for a monthly plan, recorded as `momo` and paid. Real payments still need a merchant account (B2).
 - Photos and voice notes are kept in the database until you add the two keys for the bucket (B3).
-- Job drafts use built-in rules. No AI model is connected.
+- Job drafts and the help assistant use built-in rules. No AI model is connected. Read D52 before you set `AI_PROVIDER`, `AI_API_KEY` and `AI_MODEL`.
 
 **Missing**
 

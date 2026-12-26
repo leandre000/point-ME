@@ -106,6 +106,42 @@ test('website: a shared link keeps its language, the search opens the form, and 
   await expect(plain).toHaveURL(/\/app\/new\?text=Wash/);
 });
 
+test('help assistant: fetched on the first tap, answers in three languages, puts 112 first and admits what it does not know', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const scripts: string[] = [];
+  page.on('response', (r) => { if (r.url().endsWith('.js')) scripts.push(r.url()); });
+  await page.goto('/help?lang=en', { waitUntil: 'networkidle' });
+  const before = new Set(scripts);
+  await page.getByRole('button', { name: 'Ask a question' }).click();
+  const chat = page.getByRole('dialog');
+  await expect(chat.getByText('Hello, I am Pim')).toBeVisible();
+  expect(scripts.some((s) => !before.has(s))).toBe(true);
+  const sent: string[] = [];
+  page.on('request', (r) => { if (/smoke|leaking|France/i.test(r.url() + (r.postData() ?? ''))) sent.push(r.url()); });
+  const ask = async (q: string) => { await chat.getByRole('textbox').fill(q); await chat.getByRole('textbox').press('Enter'); };
+  await ask('There is smoke from the socket');
+  await expect(chat.getByRole('link', { name: 'Call 112' })).toHaveAttribute('href', 'tel:112');
+  await ask('What is the capital of France');
+  await expect(chat.getByText('I am not sure about that')).toBeVisible();
+  await expect(chat.getByRole('link', { name: 'Write to us' }).last()).toHaveAttribute('href', /^mailto:/);
+  await ask('How much is a plumber?');
+  await expect(chat.getByText('We cannot promise a price')).toBeVisible();
+  await look(page, 'help-chat-390');
+  await ask('My tap is leaking');
+  expect(sent).toEqual([]); // Questions stay on the device.
+  await chat.getByRole('link', { name: 'Post a job' }).last().click();
+  await expect(page).toHaveURL(/\/login\?next=.*kind/);
+
+  for (const [lang, open, hello] of [['rw', 'Baza ikibazo', 'ndi Pim'], ['fr', 'Poser une question', 'je suis Pim']] as const) {
+    await page.goto(`/help?lang=${lang}`);
+    await page.getByRole('button', { name: open }).click();
+    await expect(chat.getByText(hello)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(chat).toBeHidden();
+    await expect(page.getByRole('button', { name: open })).toBeFocused();
+  }
+});
+
 test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/);

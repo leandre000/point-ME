@@ -252,6 +252,11 @@ describe('safety and privacy', () => {
     expect(row).toMatchObject({ name: 'Deleted member', email: null });
     expect(row.phone).not.toBe(u.phone);
   });
+  it('keeps AI off for help questions, and only for people who are signed in', async () => {
+    expect((await (await login('Asker')).post('/ai/help', { text: 'what is this' }).expect(200)).body).toEqual({ topic: null });
+    await api().post('/v1/ai/help').send({ text: 'what is this' }).expect(401);
+    expect((await api().get('/v1/site')).body.helpAi).toBe(false);
+  });
   it('drafts a job from plain words', async () => { expect((await (await login('Drafter')).post('/ai/draft-job', { text: 'Robine ivuza amazi mu gikoni' }).expect(200)).body).toMatchObject({ category: 'plumbing', source: 'rules' }); });
 });
 
@@ -383,7 +388,7 @@ describe('repeat submissions and refusals', () => {
 describe('payments that go wrong', () => {
   it('grants nothing when the payment is declined, and does not ask twice for one tap', async () => {
     const w = await worker('Declined');
-    await db.query('UPDATE users SET phone = $2 WHERE id = $1', [w.id, '+250788888889']); // The sandbox declines numbers ending in 9.
+    await db.query('UPDATE users SET "contactPhone" = $2 WHERE id = $1', [w.id, '+250788888889']); // The sandbox declines numbers ending in 9.
     const [a, b] = await Promise.all([w.post('/billing/checkout', { plan: 'weekly' }), w.post('/billing/checkout', { plan: 'weekly' })]);
     expect(a.body.id).toBe(b.body.id);
     expect((await w.post(`/billing/payments/${a.body.id}/confirm`).expect(200)).body).toEqual({ status: 'failed', endsAt: null });

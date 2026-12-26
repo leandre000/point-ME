@@ -10,6 +10,17 @@ appId: rw.pointme.app
 - takeScreenshot: 30-google-refused
 - tapOn: "Go back"
 - extendedWaitUntil: { visible: "Email address", timeout: 20000 }
+# Help works before anyone signs in, and danger comes first.
+- scrollUntilVisible: { element: "Ask a question" }
+- tapOn: "Ask a question"
+- extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
+- tapOn: "Ask a question"
+- inputText: "there is smoke from the socket"
+- tapOn: "Send"
+- extendedWaitUntil: { visible: "Call 112", timeout: 20000 }
+- takeScreenshot: 35-help
+- back
+- extendedWaitUntil: { visible: "Email address", timeout: 20000 }
 - tapOn: { below: "Email address" }
 - inputText: "client@pointme.test"
 - tapOn: "Email address"

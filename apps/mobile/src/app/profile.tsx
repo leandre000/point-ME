@@ -29,6 +29,7 @@ export default function Account() {
         {w ? <Row icon="star" label={t('seeProfile')} onPress={() => router.push({ pathname: '/person/[id]', params: { id: me.id } })} /> : null}
         <Row icon="settings" label={t('settings')} hint={LOCALE_NAMES[locale]} onPress={() => router.push('/settings')} />
         <Row icon="shield" label={t('privacyData')} onPress={() => router.push('/privacy')} />
+        <Row icon="help" label={t('help')} onPress={() => router.push('/help')} />
       </Card>
       <Button title={t('signOut')} icon="signOut" tone="line" onPress={() => void signOut()} />
     </ScrollView>
