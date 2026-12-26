@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approximate, canTransition, CATEGORIES, createJobSchema, createOfferSchema, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, ICONS, inServiceArea, JOB_STATUSES, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, needsPlan, priceParts, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
+import { approximate, canTransition, CATALOG_VERSION, CATEGORIES, CATEGORY_IDS, checkNeeded, GROUPS, knownTo, searchServices, createJobSchema, createOfferSchema, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, ICONS, inServiceArea, JOB_STATUSES, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, needsPlan, priceParts, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
 
 describe('paywall rule', () => {
   const now = new Date('2027-04-01');
@@ -55,4 +55,30 @@ describe('choosing a day', () => {
   it('turns the start into an arrival time an offer accepts', () => { const now = Date.parse('2027-03-01T00:00:00Z'); expect(minutesUntil('2027-03-01T02:00:00Z', now)).toBe(120); expect(minutesUntil('2027-02-01T00:00:00Z', now)).toBe(5); expect(minutesUntil('2027-04-01T00:00:00Z', now)).toBe(10_080); });
   it('needs a flexible job', () => { const base = { category: 'plumbing', title: 'Leaking tap', suggestedPrice: 5000, area: 'Remera', lat: -1.95, lng: 30.1, startsAt: new Date(Date.now() + 86_400_000).toISOString() }; expect(createJobSchema.safeParse({ ...base, urgency: 'flexible' }).success).toBe(true); expect(createJobSchema.safeParse({ ...base, urgency: 'now' }).success).toBe(false); });
 });
+describe('services', () => {
+  it('has each id once, a group with something in it, and three names', () => {
+    expect(CATEGORIES.map((c) => c.id)).toEqual([...CATEGORY_IDS]);
+    for (const g of GROUPS) expect(CATEGORIES.some((c) => c.group === g.id)).toBe(true);
+    for (const { label } of [...CATEGORIES, ...GROUPS]) for (const l of LOCALES) expect(label[l].trim()).not.toBe('');
+  });
+  it.each([['laundry', 'laundry'], ['kumesa', 'laundry'], ['electricite', 'electrical'], ['Électricité', 'electrical'], ['fridge', 'appliance'], ['cheveux', 'hair'], ['mudasobwa', 'computers'], ['robine', 'plumbing'], ['fix my tap', 'plumbing'], ['anglais', 'languages'], ['umuriro', 'electrical']])('finds "%s"', (q, id) => expect(searchServices(q)[0]?.id).toBe(id));
+  it('offers both answers when a word fits two services', () => expect(searchServices('tv').map((c) => c.id)).toEqual(expect.arrayContaining(['appliance', 'internet'])));
+  it.each(['', '  ', 'zzzz', 'babysitter'])('finds nothing for "%s"', (q) => expect(searchServices(q)).toEqual([]));
+  it.each([['translate a letter from English to French', 'translation'], ['I want to learn English', 'languages'], ['Gusuka umusatsi', 'hair'], ['my cooker is broken', 'appliance'], ['réparer mon téléphone', 'phones'], ['weld my gate', 'welding'], ['gufotora ubukwe', 'photography']])('reads "%s"', (text, id) => expect(draftJob(text).category).toBe(id));
+  it('says so when the work is not offered yet, and only then', () => {
+    expect(draftJob('I need a babysitter tonight').restricted).toBe(true);
+    expect(draftJob('Nshaka umuzamu nijoro').restricted).toBe(true);
+    expect(draftJob('plant flowers from the nursery').restricted).toBe(false);
+  });
+  it('never makes up a price', () => { for (const id of CATEGORY_IDS) expect(draftJob('', id)).toMatchObject({ priceMin: 0, priceMax: 0, priceSource: 'none' }); });
+  it('gives an older app a service it knows', () => { expect(knownTo('hair', 1)).toBe('other'); expect(knownTo('plumbing', 1)).toBe('plumbing'); expect(knownTo('hair', CATALOG_VERSION)).toBe('hair'); });
+  it('asks for the right check', () => {
+    expect(checkNeeded('painting', { idVerified: false, licences: [] })).toBeNull();
+    expect(checkNeeded('plumbing', { idVerified: false, licences: [] })).toBe('id');
+    expect(checkNeeded('electrical', { idVerified: false, licences: ['electrical'] })).toBe('id');
+    expect(checkNeeded('electrical', { idVerified: true, licences: [] })).toBe('licence');
+    expect(checkNeeded('electrical', { idVerified: true, licences: ['electrical'] })).toBeNull();
+  });
+});
+
 describe('icons', () => { it.each(CATEGORIES.map((c) => c.id))('has one for %s', (id) => expect(ICONS[id]).toBeDefined()); });

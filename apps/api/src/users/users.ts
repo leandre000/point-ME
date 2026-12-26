@@ -1,14 +1,17 @@
-import { Controller, Delete, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Patch, Post, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, FREE_WORKER_JOBS, inServiceArea, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type AdminMatchView, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
+import { approximate, FREE_WORKER_JOBS, getCategory, inServiceArea, knownTo, MAX_SKILLS, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type AdminMatchView, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
+import type { Request } from 'express';
 import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { callable, CurrentUser, needsContact } from '../common/auth.js';
+import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
-import { Alert, AuditLog, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
+import { Alert, AuditLog, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, ServiceWait, User, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
+import { WaitsService } from './waits.js';
 
 export function personView(u: User): PersonView {
   const w = u.worker;
@@ -26,7 +29,7 @@ export interface Nearby { lat: number; lng: number; radiusKm: number; category?:
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly alerts: AlertsService, private readonly storage: StorageService, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>) {}
+  constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly alerts: AlertsService, private readonly storage: StorageService, private readonly waits: WaitsService, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>) {}
 
   async me(id: string): Promise<MeView> {
     const u = await this.users.findOneOrFail({ where: { id }, relations: { worker: true } });
@@ -36,7 +39,7 @@ export class UsersService {
     const week = w ? await this.db.getRepository(Job).createQueryBuilder('j').select('count(*)::int', 'jobs').addSelect('coalesce(sum(j."agreedPrice"), 0)::int', 'earned').where(`j."workerId" = :id AND j.status = 'completed' AND j."completedAt" > now() - interval '7 days'`, { id }).getRawOne<{ jobs: number; earned: number }>() : null;
     return {
       id, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: u.isAdmin,
-      worker: w ? { ...personView(u), skills: w.skills, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
+      worker: w ? { ...personView(u), skills: w.skills, licences: w.licences, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
       freeJobsLeft: Math.max(0, FREE_WORKER_JOBS - done), needsPlan: Boolean(w) && needsPlan(done, sub?.endsAt ?? null),
       week: week ?? { jobs: 0, earned: 0 }, unreadAlerts: await this.alerts.unread(id),
@@ -56,11 +59,15 @@ export class UsersService {
     return this.db.query(`SELECT u.id, u.name, coalesce(u."contactPhone", u.phone) AS phone, string_agg(DISTINCT s.name, ', ') AS suspended FROM users u JOIN users s ON s."suspendedAt" IS NOT NULL AND s.id <> u.id AND coalesce(u."contactPhone", u.phone) IN (s.phone, s."contactPhone") WHERE u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND ($1::uuid IS NULL OR u.id = $1) GROUP BY u.id ORDER BY u."createdAt" DESC LIMIT 100`, [only ?? null]);
   }
 
-  async upsertWorker(user: User, p: WorkerProfileInput): Promise<MeView> {
+  async upsertWorker(user: User, p: WorkerProfileInput, version: number): Promise<MeView> {
     if (!user.name) throw new AppError(409, 'NAME_REQUIRED', 'Add your name first so clients know who is coming.');
     needsContact(user);
     if (!inServiceArea(p)) throw new AppError(409, 'OUT_OF_AREA', 'PointMe is only open in Kigali for now.');
-    await this.workers.upsert({ userId: user.id, ...p }, ['userId']);
+    // An older app cannot show the newer services, so saving from it must not remove them.
+    const hidden = user.worker?.skills.filter((s) => knownTo(s, version) !== s) ?? [];
+    const sent = hidden.length && !user.worker!.skills.includes('other') ? p.skills.filter((s) => s !== 'other') : p.skills;
+    await this.workers.upsert({ userId: user.id, ...p, skills: [...new Set([...sent, ...hidden])].slice(0, MAX_SKILLS) }, ['userId']);
+    await this.waits.tellAbout(user.id);
     return this.me(user.id);
   }
 
@@ -68,7 +75,13 @@ export class UsersService {
     const qb = this.workers.createQueryBuilder('w').innerJoinAndSelect('w.user', 'u')
       .where(boxSql('w')).andWhere(`${distanceSql('w')} <= :r`).andWhere('w."isAvailable" AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND w."userId" <> :viewerId')
       .setParameters({ lat: q.lat, lng: q.lng, r: q.radiusKm, viewerId }).take(50);
-    if (q.category) qb.andWhere(':category = ANY(w.skills)', { category: q.category });
+    if (q.category) {
+      // Only people who may answer this kind of job, so the number shown is true.
+      qb.andWhere(':category = ANY(w.skills)', { category: q.category });
+      const { needs } = getCategory(q.category);
+      if (needs !== 'open') qb.andWhere('w."idVerifiedAt" IS NOT NULL');
+      if (needs === 'licence') qb.andWhere(':category = ANY(w.licences)');
+    }
     return (await qb.getMany()).map((w) => ({ ...personView(Object.assign(w.user, { worker: w })), skills: w.skills, ...approximate(w) }));
   }
 
@@ -87,7 +100,7 @@ export class UsersService {
     const u = await this.users.findOne({ where: { id }, relations: { worker: true } });
     if (!u || u.deletedAt) throw new AppError(404, 'NOT_FOUND', 'Profile not found.');
     const reviews = await this.db.getRepository(Review).find({ where: { subjectId: id }, order: { createdAt: 'DESC' }, take: 20, select: { id: true, stars: true, comment: true, createdAt: true } });
-    return { ...personView(u), skills: u.worker?.skills ?? [], isWorker: Boolean(u.worker), memberSince: u.createdAt.toISOString().slice(0, 7), saved: await this.db.getRepository(SavedWorker).existsBy({ clientId: viewerId, workerId: id }), reviews: reviews.map((r) => ({ id: r.id, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })) };
+    return { ...personView(u), skills: u.worker?.skills ?? [], licences: u.worker?.licences.filter((l) => u.worker!.skills.includes(l)) ?? [], isWorker: Boolean(u.worker), memberSince: u.createdAt.toISOString().slice(0, 7), saved: await this.db.getRepository(SavedWorker).existsBy({ clientId: viewerId, workerId: id }), reviews: reviews.map((r) => ({ id: r.id, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })) };
   }
 
   /** Data access right: everything we hold that the person gave us. */
@@ -123,6 +136,7 @@ export class UsersService {
       await tx.update(Message, { senderId: user.id }, { body: '[deleted]' });
       await tx.update(Job, { askedWorkerId: user.id }, { askedWorkerId: null });
       await tx.delete(SavedWorker, [{ clientId: user.id }, { workerId: user.id }]);
+      await tx.delete(ServiceWait, { userId: user.id });
       await tx.delete(RefreshToken, { userId: user.id });
       await tx.delete(PushToken, { userId: user.id });
       await tx.delete(WorkerProfile, { userId: user.id });
@@ -141,7 +155,7 @@ export class UsersController {
   @Patch('me') update(@CurrentUser() u: User, @ZBody(updateMeSchema) b: Partial<User>) { return this.svc.update(u, b); }
   @Get('me/export') export(@CurrentUser() u: User) { return this.svc.exportData(u.id); }
   @Delete('me') @HttpCode(204) erase(@CurrentUser() u: User) { return this.svc.erase(u); }
-  @Put('me/worker') worker(@CurrentUser() u: User, @ZBody(workerProfileSchema) b: WorkerProfileInput) { return this.svc.upsertWorker(u, b); }
+  @Put('me/worker') worker(@CurrentUser() u: User, @ZBody(workerProfileSchema) b: WorkerProfileInput, @Req() req: Request) { return this.svc.upsertWorker(u, b, catalogOf(req)); }
   @Post('me/push-tokens') @HttpCode(204) async push(@CurrentUser() u: User, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.save({ token: b.token, userId: u.id }); }
   /** On sign-out, so the next person on this phone does not get these alerts. */
   @Delete('me/push-tokens') @HttpCode(204) async unpush(@CurrentUser() u: User, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.delete({ token: b.token, userId: u.id }); }

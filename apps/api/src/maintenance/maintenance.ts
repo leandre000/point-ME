@@ -6,6 +6,7 @@ import { BillingService } from '../billing/billing.js';
 import { config } from '../config.js';
 import { JobPhoto, JobVoice } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
+import { WaitsService } from '../users/waits.js';
 
 const EVERY = 10 * 60_000;
 
@@ -17,7 +18,7 @@ const EVERY = 10 * 60_000;
 export class MaintenanceService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly log = new Logger('Maintenance');
   private timer?: NodeJS.Timeout;
-  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly billing: BillingService, private readonly storage: StorageService) {}
+  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly billing: BillingService, private readonly storage: StorageService, private readonly waits: WaitsService) {}
 
   onApplicationBootstrap() {
     if (config().NODE_ENV === 'test') return;
@@ -29,7 +30,7 @@ export class MaintenanceService implements OnApplicationBootstrap, OnApplication
   onApplicationShutdown() { clearInterval(this.timer); }
 
   async run(): Promise<void> {
-    for (const [name, step] of Object.entries({ expire: () => this.expireJobs(), payments: () => this.billing.settlePending(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
+    for (const [name, step] of Object.entries({ expire: () => this.expireJobs(), payments: () => this.billing.settlePending(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), waits: () => this.waits.forgetOld(), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
       try { const n = await step(); if (n) this.log.log(JSON.stringify({ step: name, rows: n })); } catch (e) { this.log.error(JSON.stringify({ step: name, error: e instanceof Error ? e.message : 'failed' })); }
     }
   }

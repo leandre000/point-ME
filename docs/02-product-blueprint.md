@@ -43,7 +43,7 @@ These are planning examples, not real customers.
 ## The main journey
 
 1. The client writes what is wrong.
-2. PointMe suggests the trade, urgency and a starting price. The client can change all of it.
+2. PointMe suggests the kind of work and the urgency. The client can change both, and writes a price.
 3. Available workers in range with that skill get an alert.
 4. Workers accept the price or send their own, with an arrival time.
 5. The client accepts one. The exact place, phone number and chat open for those two people.
@@ -55,7 +55,7 @@ These are planning examples, not real customers.
 | Feature | What it does | Status in the starter code |
 |---|---|---|
 | Phone sign-in | Six-digit code, no password | Built and tested |
-| Job drafting | Finds the trade, urgency and price guide from plain words | Built. The AI model is optional and off. |
+| Job drafting | Finds the trade and urgency from plain words | Built. The AI model is optional and off. |
 | Nearby jobs and workers | Map and list inside the pilot area | Built |
 | Offers | One live offer per worker per job. Workers cannot see rival prices. | Built and tested |
 | Chat | Only between the two matched people | Built and tested |

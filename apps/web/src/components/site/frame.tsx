@@ -26,7 +26,7 @@ export const DownloadButton = ({ l, className = 'btn-main' }: { l: Locale; class
 export function SiteFooter({ l }: { l: Locale }) {
   const s = site[l];
   const groups: Array<[string, Array<[string, string]>]> = [
-    [s.services, CATEGORIES.filter((c) => c.id !== 'other').slice(0, 6).map((c) => [c.label[l], `/app/new?kind=${c.id}`])],
+    [s.services, CATEGORIES.filter((c) => c.common).slice(0, 6).map((c) => [c.label[l], `/app/new?kind=${c.id}`])],
     [s.people, [[s.startEarning, '/app/work'], [s.plans, '/plan']]],
     [s.company, [[t(l, 'getApp'), '/get'], [t(l, 'help'), '/help'], [t(l, 'privacy'), '/privacy'], [t(l, 'terms'), '/terms'], [s.deletion, '/delete-account']]],
   ];

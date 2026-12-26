@@ -1,5 +1,5 @@
 import { Controller, Get, Module } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -9,6 +9,7 @@ import { AlertsController, AlertsService } from './alerts/alerts.js';
 import { AuthController, AuthService, SignInController } from './auth/auth.js';
 import { BillingController, BillingService } from './billing/billing.js';
 import { AuthGuard, Public } from './common/auth.js';
+import { CatalogInterceptor } from './common/catalog.js';
 import { ClientThrottler, ErrorFilter } from './common/http.js';
 import { canEmail, config, isSandbox } from './config.js';
 import { dataSourceOptions } from './db/data-source.js';
@@ -22,6 +23,7 @@ import { VoiceController, VoiceService } from './jobs/voice.js';
 import { MaintenanceService } from './maintenance/maintenance.js';
 import { RealtimeGateway } from './realtime/realtime.js';
 import { UsersController, UsersService } from './users/users.js';
+import { WaitsController, WaitsService } from './users/waits.js';
 
 @Public() @Controller('health')
 class HealthController {
@@ -42,10 +44,10 @@ class SiteController { @Get() site() { return { sandbox: isSandbox(), email: can
     JwtModule.registerAsync({ useFactory: () => ({ secret: config().JWT_SECRET, signOptions: { expiresIn: '15m' } }) }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
   ],
-  controllers: [HealthController, SiteController, AuthController, SignInController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController],
+  controllers: [HealthController, SiteController, AuthController, SignInController, WaitsController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController],
   providers: [
-    AuthGuard, AuthService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService,
-    { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter },
+    AuthGuard, AuthService, WaitsService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService,
+    { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter }, { provide: APP_INTERCEPTOR, useClass: CatalogInterceptor },
   ],
 })
 export class AppModule {}

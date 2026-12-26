@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATEGORY_IDS } from './catalog.js';
+import { CATEGORY_IDS, MAX_SKILLS } from './catalog.js';
 import { MAX_DAYS_AHEAD } from './domain.js';
 
 /** Accepts 078..., 25078... or +25078... and always returns +2507XXXXXXXX. */
@@ -28,7 +28,7 @@ export const updateMeSchema = z.object({
 });
 export const workerProfileSchema = z.object({
   headline: z.string().trim().min(3).max(80),
-  skills: z.array(z.enum(CATEGORY_IDS)).min(1).max(5),
+  skills: z.array(z.enum(CATEGORY_IDS)).min(1).max(MAX_SKILLS),
   ...point,
   radiusKm: z.number().int().min(1).max(20).default(5),
   isAvailable: z.boolean().default(true),
@@ -70,6 +70,10 @@ export const checkoutSchema = z.object({ plan: z.enum(['weekly', 'monthly']) });
 export const draftSchema = z.object({ text: z.string().trim().max(500).default(''), category: z.enum(CATEGORY_IDS).optional() }).refine((d) => d.text.length >= 5 || (d.category && !d.text), { path: ['text'], message: 'Describe the problem, or choose a kind of work.' });
 export const pushTokenSchema = z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/) });
 export const resolveReportSchema = z.object({ note: z.string().trim().min(3).max(500), suspendUserId: z.uuid().optional(), outcome: z.enum(['completed', 'cancelled']).default('cancelled') });
+
+/** Tell me when someone near this place offers this service. */
+export const waitSchema = z.object({ category: z.enum(CATEGORY_IDS), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), radiusKm: z.number().int().min(1).max(20).default(5) });
+export type WaitInput = z.infer<typeof waitSchema>;
 
 export type CreateJob = z.infer<typeof createJobSchema>;
 export type CreateOffer = z.infer<typeof createOfferSchema>;

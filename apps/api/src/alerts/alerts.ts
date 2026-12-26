@@ -1,9 +1,11 @@
-import { Controller, Get, HttpCode, Injectable, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Injectable, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { t, type AlertView, type MessageKey } from '@pointme/shared';
-import { In, IsNull, Repository } from 'typeorm';
+import type { Request } from 'express';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { CurrentUser } from '../common/auth.js';
+import { catalogOf } from '../common/catalog.js';
 import { Alert, PushToken, User } from '../db/entities.js';
 import { PushService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
@@ -22,8 +24,9 @@ export class AlertsService {
     void this.push.send(devices.map((d) => ({ to: d.token, body: t(d.user.locale, key, values), data })));
   }
 
-  async list(userId: string): Promise<AlertView[]> {
-    const rows = await this.alerts.find({ where: { userId }, order: { createdAt: 'DESC' }, take: 50 });
+  async list(userId: string, version: number): Promise<AlertView[]> {
+    // An app that has no text for an alert would stop on it.
+    const rows = await this.alerts.find({ where: { userId, ...(version < 2 ? { key: Not(In(['alertServiceHere', 'alertLicence'])) } : {}) }, order: { createdAt: 'DESC' }, take: 50 });
     return rows.map((a) => ({ id: a.id, key: a.key, values: a.values, jobId: a.jobId, createdAt: a.createdAt.toISOString(), read: Boolean(a.readAt) }));
   }
   unread(userId: string): Promise<number> { return this.alerts.countBy({ userId, readAt: IsNull() }); }
@@ -33,6 +36,6 @@ export class AlertsService {
 @ApiTags('alerts') @ApiBearerAuth() @Controller('alerts')
 export class AlertsController {
   constructor(private readonly svc: AlertsService) {}
-  @Get() list(@CurrentUser() u: User) { return this.svc.list(u.id); }
+  @Get() list(@CurrentUser() u: User, @Req() req: Request) { return this.svc.list(u.id, catalogOf(req)); }
   @Post('read') @HttpCode(204) read(@CurrentUser() u: User) { return this.svc.markRead(u.id); }
 }

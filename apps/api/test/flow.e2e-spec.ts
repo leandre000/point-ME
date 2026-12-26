@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { WAV_RATE, wavFile, type Tokens } from '@pointme/shared';
+import { CATALOG_HEADER, CATALOG_VERSION, WAV_RATE, wavFile, type Tokens } from '@pointme/shared';
 import type { GoogleIdentity } from '../src/integrations/integrations.js';
 import type { AddressInfo } from 'node:net';
 import { io } from 'socket.io-client';
@@ -27,10 +27,11 @@ const KIMIRONKO = { lat: -1.93781, lng: 30.12624 };
 const job = { category: 'plumbing', title: 'Kitchen pipe is leaking', suggestedPrice: 8000, urgency: 'today', area: 'Kimironko', ...KIMIRONKO };
 
 const api = () => request(app.getHttpServer());
-const as = (token: string) => ({
-  get: (p: string) => api().get(`/v1${p}`).set('authorization', `Bearer ${token}`),
+/** `version` is the catalogue the app knows. Apps from before it send nothing. */
+const as = (token: string, version = String(CATALOG_VERSION)) => ({
+  get: (p: string) => api().get(`/v1${p}`).set('authorization', `Bearer ${token}`).set(CATALOG_HEADER, version),
   post: (p: string, b: object = {}) => api().post(`/v1${p}`).set('authorization', `Bearer ${token}`).send(b),
-  put: (p: string, b: object) => api().put(`/v1${p}`).set('authorization', `Bearer ${token}`).send(b),
+  put: (p: string, b: object) => api().put(`/v1${p}`).set('authorization', `Bearer ${token}`).set(CATALOG_HEADER, version).send(b),
   patch: (p: string, b: object) => api().patch(`/v1${p}`).set('authorization', `Bearer ${token}`).send(b),
   del: (p: string) => api().delete(`/v1${p}`).set('authorization', `Bearer ${token}`),
 });
@@ -516,7 +517,7 @@ describe('hire again', () => {
     const add = (count: number, price: number) => db.query(`INSERT INTO jobs ("clientId", "workerId", category, title, description, "suggestedPrice", "agreedPrice", urgency, status, area, lat, lng, "expiresAt", "completedAt") SELECT $1, $2, 'painting', 'Paint', '', $4::int, $4::int, 'today', 'completed', 'Remera', -1.94, 30.12, now(), now() FROM generate_series(1, $3::int)`, [c.id, w.id, count, price]);
     const guide = async () => (await c.post('/ai/draft-job', { text: 'paint my living room walls' }).expect(200)).body;
     await add(9, 20_200);
-    expect((await guide()).priceSource).toBe('guide');
+    expect(await guide()).toMatchObject({ priceSource: 'none', priceMin: 0, priceMax: 0 });
     await add(3, 40_000);
     expect(await guide()).toMatchObject({ category: 'painting', priceSource: 'finished_jobs', priceMin: 20_000, priceMax: 25_000 });
   });
@@ -695,6 +696,88 @@ describe('sign in by email or Google', () => {
   });
 
   it('says which ways are switched on', async () => { expect((await api().get('/v1/site').expect(200)).body).toMatchObject({ email: true, google: false }); });
+});
+
+describe('any local job', () => {
+  const hairJob = { ...job, category: 'hair', title: 'Braid my hair on Saturday' };
+  const staff = async () => { const s = await login('Staff S'); await db.query('UPDATE users SET "isAdmin" = true WHERE id = $1', [s.id]); return s; };
+
+  it('gives an older app "Something else" and keeps what it cannot show', async () => {
+    const [c, w] = [await login('New app'), await worker('Old app', true, ['plumbing', 'hair'])];
+    const { body: j } = await c.post('/jobs', hairJob).expect(201);
+    const old = as(w.tokens.accessToken, '');
+    const near = async (who: { get: typeof old.get }) => (await who.get(`/jobs/nearby?lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}`).expect(200)).body.find((x: { id: string }) => x.id === j.id).category;
+    expect(await near(old)).toBe('other');
+    expect(await near(w)).toBe('hair');
+    expect((await old.get('/me').expect(200)).body.worker.skills).toEqual(['plumbing']);
+    await old.put('/me/worker', { headline: 'Pipes', skills: ['painting'], ...KIMIRONKO }).expect(200);
+    expect((await w.get('/me')).body.worker.skills).toEqual(['painting', 'hair']);
+    // A person with only newer services still sees one, because an older app needs at least one.
+    const only = await worker('Only new', true, ['hair']);
+    const older = as(only.tokens.accessToken, '');
+    expect((await older.get('/me')).body.worker.skills).toEqual(['other']);
+    await older.put('/me/worker', { headline: 'Braids', skills: ['other'], ...KIMIRONKO }).expect(200);
+    expect((await only.get('/me')).body.worker.skills).toEqual(['hair']);
+  });
+
+  it('needs a licence that staff have seen for electrical work, and nothing for painting', async () => {
+    const [c, w, s] = [await login('Lights'), await worker('Electrician', false, ['electrical', 'painting']), await staff()];
+    const { body: j } = await c.post('/jobs', { ...job, category: 'electrical', title: 'Socket does not work' }).expect(201);
+    const { body: p } = await c.post('/jobs', { ...job, category: 'painting', title: 'Paint one wall' }).expect(201);
+    const offer = (id: string) => w.post(`/jobs/${id}/offers`, { price: 9000, etaMinutes: 30 });
+    await offer(p.id).expect(201);
+    expect((await offer(j.id).expect(403)).body.code).toBe('ID_REQUIRED');
+    await s.post(`/admin/workers/${w.id}/verify`).expect(204);
+    expect((await offer(j.id).expect(403)).body.code).toBe('LICENCE_REQUIRED');
+    expect((await s.get('/admin/workers/pending')).body.find((x: { id: string }) => x.id === w.id)).toMatchObject({ idVerified: true, licencesToCheck: ['electrical'] });
+    await w.post(`/admin/workers/${w.id}/licences/electrical`).expect(403); // Only staff.
+    await s.post(`/admin/workers/${w.id}/licences/painting`).expect(422);
+    await s.post(`/admin/workers/${w.id}/licences/electrical`).expect(204);
+    await s.post(`/admin/workers/${w.id}/licences/electrical`).expect(204); // Twice changes nothing.
+    await offer(j.id).expect(201);
+    expect((await c.get(`/people/${w.id}`)).body.licences).toEqual(['electrical']);
+    expect((await s.get('/admin/workers/pending')).body.some((x: { id: string }) => x.id === w.id)).toBe(false);
+    expect((await w.get('/alerts')).body.map((a: { key: string }) => a.key)).toContain('alertLicence');
+    expect((await db.query(`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'worker.licence' AND "targetId" = $1`, [w.id]))[0].n).toBe(1);
+  });
+
+  it('tells a waiting person once, when someone near them may really answer', async () => {
+    const [c, far, s] = [await login('Waiting'), await login('Far away'), await staff()];
+    const got = async (who: Actor) => (await who.get('/alerts')).body.filter((a: { key: string }) => a.key === 'alertServiceHere');
+    await c.post('/me/waits', { category: 'beauty', ...KIMIRONKO, radiusKm: 5 }).expect(204);
+    await c.post('/me/waits', { category: 'beauty', ...KIMIRONKO, radiusKm: 5 }).expect(204);
+    await far.post('/me/waits', { category: 'beauty', lat: -2.0, lng: 30.0, radiusKm: 2 }).expect(204);
+    expect((await c.get('/me/waits')).body).toEqual(['beauty']);
+    const [kept] = await db.query('SELECT lat FROM service_waits WHERE "userId" = $1', [c.id]);
+    expect(kept.lat).not.toBe(KIMIRONKO.lat); // The neighbourhood, not the house.
+    await worker('Painter only', true, ['painting']);
+    const w = await worker('Nails', false, ['beauty']);
+    expect(await got(c)).toHaveLength(0); // They cannot answer before the ID check.
+    const count = async () => (await c.get(`/workers/nearby?lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}&category=beauty`)).body.length;
+    expect(await count()).toBe(0);
+    await s.post(`/admin/workers/${w.id}/verify`).expect(204);
+    expect((await got(c))[0].values).toEqual({ service: 'Inzara na makiyaje' }); // In the language of the person who waits.
+    expect(await count()).toBe(1);
+    await w.put('/me/worker', { headline: 'Nails', skills: ['beauty'], ...KIMIRONKO }).expect(200);
+    expect(await got(c)).toHaveLength(1);
+    expect(await got(far)).toHaveLength(0);
+    // An app that has no text for this alert does not get it.
+    expect((await as(c.tokens.accessToken, '').get('/alerts')).body.map((a: { key: string }) => a.key)).not.toContain('alertServiceHere');
+  });
+
+  it('lets a person stop waiting, forgets old waits, and refuses other cities', async () => {
+    const c = await login('Stops');
+    await c.post('/me/waits', { category: 'welding', ...KIMIRONKO }).expect(204);
+    await c.del('/me/waits/welding').expect(204);
+    expect((await c.get('/me/waits')).body).toEqual([]);
+    expect((await c.post('/me/waits', { category: 'welding', lat: 48.8, lng: 2.3 }).expect(409)).body.code).toBe('OUT_OF_AREA');
+    await c.post('/me/waits', { category: 'childcare', ...KIMIRONKO }).expect(422);
+    await c.post('/me/waits', { category: 'welding', ...KIMIRONKO }).expect(204);
+    await db.query(`UPDATE service_waits SET "createdAt" = now() - interval '91 days' WHERE "userId" = $1`, [c.id]);
+    const { MaintenanceService } = await import('../src/maintenance/maintenance.js');
+    await app.get(MaintenanceService).run();
+    expect((await c.get('/me/waits')).body).toEqual([]);
+  });
 });
 
 describe('photos and voice notes in the bucket', () => {

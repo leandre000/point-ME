@@ -16,7 +16,7 @@ Prepared, not submitted. Check every line against the final app before you send 
 
 > PointMe helps you find someone nearby to fix, build, clean or carry.
 >
-> Say what is wrong in your own words. PointMe turns it into a job with a price guide. Skilled people near you answer with their price and arrival time. You choose who comes.
+> Say what is wrong in your own words. PointMe turns it into a job. Skilled people near you answer with their price and arrival time. You choose who comes.
 >
 > Your exact address and phone number stay hidden until you accept an offer. Then only that worker sees them.
 >
