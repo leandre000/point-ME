@@ -1,8 +1,9 @@
 /**
  * Creates MTN MoMo sandbox access and tries one payment. No real money exists in the sandbox.
  * $env:MOMO_SUBSCRIPTION_KEY = "<primary key of your Collections subscription>"; node scripts/momo-sandbox.mjs
- * Prints the settings for Render. They are secret: do not commit or share them.
+ * Copies the settings for Render to the clipboard, so the keys never stay on the screen. Do not commit or share them.
  */
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
 const key = process.env.MOMO_SUBSCRIPTION_KEY;
@@ -24,10 +25,8 @@ const pay = randomUUID();
 await call('Asking for a payment', 'POST', '/collection/v1_0/requesttopay', { ...auth, 'x-reference-id': pay }, { amount: '1000', currency: 'EUR', externalId: pay, payer: { partyIdType: 'MSISDN', partyId: '250780000003' }, payerMessage: 'PointMe test', payeeNote: 'PointMe test' });
 let status = 'PENDING';
 for (let i = 0; i < 10 && status === 'PENDING'; i++) { await new Promise((r) => { setTimeout(r, 2000); }); ({ status } = await call('Reading the payment', 'GET', `/collection/v1_0/requesttopay/${pay}`, auth)); }
-console.log(`Test payment: ${status}\n\nPut these in Render, service pointme-api-staging, Environment:\n
-PAYMENT_PROVIDER=momo
-MOMO_BASE_URL=${base}
-MOMO_SUBSCRIPTION_KEY=(the key you already have)
-MOMO_API_USER=${user}
-MOMO_API_KEY=${apiKey}
-MOMO_TARGET_ENV=sandbox`);
+const settings = { PAYMENT_PROVIDER: 'momo', MOMO_BASE_URL: base, MOMO_SUBSCRIPTION_KEY: key, MOMO_API_USER: user, MOMO_API_KEY: apiKey, MOMO_TARGET_ENV: 'sandbox' };
+const [copy, ...args] = { win32: ['clip'], darwin: ['pbcopy'] }[process.platform] ?? ['xclip', '-selection', 'clipboard'];
+execFileSync(copy, args, { input: Object.entries(settings).map(([name, value]) => `${name}=${value}`).join('\n') });
+console.log(`Test payment: ${status}`);
+console.log('Six settings are on your clipboard. In Render, open pointme-api-staging, Environment, "Add from .env", and paste them.');
