@@ -20,7 +20,10 @@ appId: rw.pointme.app
 - tapOn: "Send"
 - extendedWaitUntil: { visible: "Call 112", timeout: 20000 }
 - takeScreenshot: 35-help
+# With the keyboard open, Android's first Back only closes the keyboard.
 - back
+- waitForAnimationToEnd
+- runFlow: { when: { visible: "Call 112" }, commands: [back] }
 - extendedWaitUntil: { visible: "Email address", timeout: 20000 }
 - tapOn: { below: "Email address" }
 - inputText: "client@pointme.test"
