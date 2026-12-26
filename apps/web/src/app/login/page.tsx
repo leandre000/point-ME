@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { HelpButton } from '@/components/help/button';
 import { CodeForm, GoogleLink, useSite } from '@/components/sign-in';
-import { ErrorNote, Logo, SandboxBar } from '@/components/ui';
+import { ErrorNote, Logo, SandboxBar, WakingNote } from '@/components/ui';
 import { LanguagePicker, useT } from '@/lib/i18n';
 
 export default function Login() {
@@ -14,7 +14,7 @@ export default function Login() {
   const [q, setQ] = useState<{ next: string; error: string | null }>({ next: '/app', error: null });
   useEffect(() => { const p = new URLSearchParams(location.search); const next = p.get('next'); setQ({ next: next && /^\/[a-z]/i.test(next) ? next : '/app', error: p.get('error') }); }, []); // same-site paths only
   return (
-    <><SandboxBar />
+    <><SandboxBar /><WakingNote />
       <main className="mx-auto grid min-h-[90dvh] max-w-sm content-center gap-6 px-5 py-8">
         <div className="flex items-center justify-between"><Logo /><LanguagePicker /></div>
         <div><h1 className="text-4xl">{t(sent ? 'enterCode' : 'signInTitle')}</h1>{!sent && <p className="mt-2 text-slate">{t('signInHint')}</p>}</div>

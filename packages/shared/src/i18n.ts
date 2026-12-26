@@ -19,7 +19,7 @@ const text = {
   send: ['Send', 'Ohereza', 'Envoyer'],
   retry: ['Try again', 'Ongera ugerageze', 'Réessayer'],
   loading: ['Loading', 'Birimo gufunguka', 'Chargement'],
-  waking: ['The server is waking up. This can take a minute.', 'Seriveri irimo gukanguka. Bishobora gufata umunota.', 'Le serveur se réveille. Cela peut prendre une minute.'],
+  waking: ['PointMe is waking up. This can take a minute. What you typed is safe.', 'PointMe irimo gukanguka. Bishobora gufata umunota. Ibyo wanditse birahari.', 'PointMe se réveille. Cela peut prendre une minute. Votre texte est gardé.'],
   offline: ['No connection. What you see may be old. We will update it when you are back online.', 'Nta murongo wa interineti. Ibyo ubona bishobora kuba bishaje. Tuzabivugurura nusubiraho.', 'Pas de connexion. Ces informations peuvent dater. Nous les mettrons à jour à votre retour en ligne.'],
   yes: ['Yes', 'Yego', 'Oui'],
   goBack: ['Go back', 'Subira inyuma', 'Revenir'],

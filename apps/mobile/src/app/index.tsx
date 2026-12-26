@@ -72,7 +72,7 @@ export default function Home() {
           {waiting.length ? <><T v="h2">{t('yourOffer')}</T>{waiting.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}</> : null}
         </> : <>
           <T v="h2">{t('describe')}</T>
-          <T v="small">{workers.data ? (workers.data.length ? t('peopleNear', { n: workers.data.length }) : t('noPeopleNear')) : t('sayIt')}</T>
+          <T v="small">{workers.data?.length ? t('peopleNear', { n: workers.data.length }) : t('sayIt')}</T>
           <Button title={t('getHelpNow')} tone="main" onPress={() => router.push('/new')} />
           {mine.data ? <ErrorNote code={mine.error} /> : <Waiting error={mine.error} retry={mine.reload} />}
           {active.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}

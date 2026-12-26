@@ -1,4 +1,4 @@
-import type { ApiError } from '@pointme/shared';
+import { noticeSlow, type ApiError } from '@pointme/shared';
 
 export class RequestError extends Error { constructor(public code: string, public status: number) { super(code); } }
 
@@ -31,4 +31,4 @@ async function run<T>(method: Method, path: string, body: unknown, quiet: boolea
   return data as T;
 }
 /** quiet: a signed-out visitor stays on the page instead of going to sign in. */
-export function api<T>(method: Method, path: string, body?: unknown, { quiet = false } = {}): Promise<T> { return inTurn(() => run<T>(method, path, body, quiet)); }
+export function api<T>(method: Method, path: string, body?: unknown, { quiet = false } = {}): Promise<T> { const work = inTurn(() => run<T>(method, path, body, quiet)); return quiet || body instanceof Blob ? work : noticeSlow(work); }

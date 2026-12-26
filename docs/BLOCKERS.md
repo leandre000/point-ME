@@ -105,5 +105,5 @@ If the API does not start, its log names the missing setting. To go back, set `P
 1. Ask MTN Rwanda for a MoMo business (merchant) account and access to the live Collections API. They will want your business papers. Ask them for the live address, the target environment name for Rwanda, and access to the Partner Portal. I could not confirm those values from public pages.
 2. In the Partner Portal, create the live API user and API key. The script above works for the sandbox only.
 3. Set `MOMO_BASE_URL`, `MOMO_SUBSCRIPTION_KEY`, `MOMO_API_USER`, `MOMO_API_KEY` and `MOMO_TARGET_ENV` in Render to the live values. The API asks for RWF as soon as the target is not `sandbox`.
-4. Set `APP_ENV=production`. The API then refuses to start with any test setting, so email (B13) must be ready first.
+4. Set `APP_ENV=production` in Render, and `NEXT_PUBLIC_LIVE=true` in Vercel, which removes the "Test site" bar. The API then refuses to start with any test setting, so email (B13) must be ready first.
 5. Buy one weekly plan yourself with your own phone. Check that the money arrives in the merchant account and the plan becomes active.

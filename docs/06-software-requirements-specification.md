@@ -172,6 +172,8 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | NF-07 | Production refuses to start with test payment settings, test accounts, or no way to email a code | Automated test | Tested |
 | NF-08 | All traffic uses HTTPS | Host settings | Met: both hosts force HTTPS |
 | NF-09 | Every change passes lint, types, tests and build before merging | CI | In use on every pull request |
+| NF-10 | On a mid-range phone, a public page shows its main content within 2.5 s, moves by less than 0.1, answers a tap within 200 ms and scores 90 or more in Lighthouse | `scripts/speed.mjs` on every pull request | Met on the test machine. See HANDOVER for the numbers. |
+| NF-11 | When the server is asleep, the person is told so within 5 seconds and keeps what they typed | Automated test | Tested on the website |
 | NF-10 | A missed live event never leaves wrong information on screen | Events only trigger a reload | Built |
 
 ## 5. Outside connections

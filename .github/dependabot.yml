@@ -9,6 +9,12 @@ updates:
       - dependency-name: "react*"
       - dependency-name: "expo*"
       - dependency-name: "@expo*"
+      # Types must match the Node version in .nvmrc, or code that Node cannot run would pass. Raise both together.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Tried 7.1.2 on 26 December 2026: our build, checks and Expo still need version 6 (D59).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups: { minor-and-patch: { update-types: [minor, patch] } }
   - package-ecosystem: github-actions
     directory: /

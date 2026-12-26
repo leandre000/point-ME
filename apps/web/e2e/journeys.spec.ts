@@ -142,6 +142,17 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
   }
 });
 
+test('a sleeping server: a note explains the wait, and what was typed stays', async ({ page }) => {
+  await page.route('**/api/auth/**', async (route) => { await new Promise((r) => { setTimeout(r, 6000); }); await route.fulfill({ status: 502, json: { code: 'API_DOWN', message: '' } }); });
+  await page.goto('/login?lang=en');
+  await page.getByLabel('Email address').fill('someone@pointme.test');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(page.getByText('PointMe is waking up. This can take a minute.')).toBeVisible();
+  await expect(page.getByText('Try again in a moment.')).toBeVisible();
+  await expect(page.getByText('This can take a minute.')).toBeHidden();
+  await expect(page.getByLabel('Email address')).toHaveValue('someone@pointme.test');
+});
+
 test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/);

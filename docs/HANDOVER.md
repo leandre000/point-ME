@@ -24,7 +24,7 @@ This is the only API that is deployed. It is the build that real users would get
 
 **Install the app:** open the download link on the phone, open the file, and allow installs from your browser when Android asks. iPhone users can add the website to their home screen.
 
-The free API sleeps after 15 minutes. The first request then takes about a minute.
+The free API sleeps after 15 minutes. The first request then takes about a minute. The website's public pages do not wait for it. Signed-in screens say "PointMe is waking up" and keep what was typed.
 
 ## 3. Test accounts
 
@@ -68,6 +68,8 @@ What I recommend next, and which paid plans to take when, is in the [roadmap](RO
 | Android app | Release build on an Android 14 emulator against the live API. Client: sign in, send a job, cancel one, accept an offer, chat, finish, review, save the worker, ask them by name for the next day. Worker: sign in, offer, match, finish, account, sign out. Offers and messages arrived live. | All passed |
 | iPhone app | Release build on a simulator with Xcode 26: first start, language, answer from the API, typing | All passed |
 | Speed (NF-01) | 50 people at once on the production container, 512 MB and 1 CPU, on GitHub | 95% of requests under 13 ms. The goal is 500 ms. |
+| Speed with a full city | 50,000 people, 20,000 workers and 200,000 jobs in a throwaway database on a laptop | The slowest screen, "jobs near you", needed 137 ms. All others needed under 30 ms. No new index was needed. |
+| Speed of the public pages (NF-10) | `scripts/speed.mjs`: a phone four times slower than the laptop, on slow mobile internet, the middle of three runs | Score 93 to 99, main content after 0.8 to 1.1 s, almost no movement, answer to a tap within 80 ms. Before this round: 88 to 95, with movement up to 0.09. |
 | Restore (NF-04) | Encrypted backup of 5,004 people and 10,002 jobs, restored to an empty database | Same counts, 2 seconds |
 | Logs (NF-06) | Read the live API logs after a full run | Only method, path, status and time. No phone numbers, codes, tokens or messages. |
 | Security | CodeQL, secret scan of the full history, package audit and review, server image scan | The new scans found 36 holes in tools inside the image, and one package. All are fixed, and nothing at high level is left. |

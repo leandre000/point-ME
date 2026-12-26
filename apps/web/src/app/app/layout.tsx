@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { HelpButton } from '@/components/help/button';
 import { Icon } from '@/components/icon';
-import { ErrorNote, Logo, OfflineBar, Pim, SandboxBar, useAction, useApi, Waiting } from '@/components/ui';
+import { ErrorNote, Logo, OfflineBar, Pim, SandboxBar, useAction, useApi, Waiting, WakingNote } from '@/components/ui';
 import { api } from '@/lib/api';
 import { hasChosenLanguage, LanguagePicker, useT } from '@/lib/i18n';
 import { MeContext } from '@/lib/me';
@@ -29,7 +29,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <MeContext value={me ? { me, setMe: setData, reload } : null}>
       <div className="min-h-dvh bg-mist">
-        <OfflineBar /><SandboxBar />
+        <OfflineBar /><SandboxBar /><WakingNote />
         <header className="border-b border-line bg-white">
           <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-5 py-3"><Link href="/app" aria-label={t('home')}><Logo /></Link><div className="flex items-center gap-2"><HelpButton round signedIn /><LanguagePicker /></div></div>
           {me?.name && <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-3" aria-label="PointMe">
