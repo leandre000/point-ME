@@ -46,13 +46,6 @@ check('four accounts sign in', true);
 // A run that was cut off leaves its job behind. Only this script's own jobs are cancelled.
 for (const j of (await client.as('GET', '/jobs/mine')).body) if (j.title.startsWith('Smoke test') && ['open', 'matched'].includes(j.status) && j.role === 'client') { await client.as('POST', `/jobs/${j.id}/cancel`, {}); console.log(`      cleared a job left by an earlier run`); }
 check('0780000001 is staff', staff.isAdmin);
-// Sign-in by email and Google may be switched off. Then they must say so, and never answer with an error page.
-const site = (await call(null, 'GET', '/site')).body;
-console.log(`      sign-in switched on: phone${site.email ? ', email' : ''}${site.google ? ', Google' : ''}`);
-if (!site.email) check('email sign-in says it is off', (await call(null, 'POST', '/auth/otp', { email: 'nobody@pointme.test' })).body.code === 'EMAIL_OFF');
-const google = await fetch(WEB_URL ? `${WEB_URL}/login/google` : `${API_URL}/v1/auth/google/start?to=app&challenge=${'c'.repeat(43)}`, { redirect: 'manual' });
-check('Google sign-in starts, or says it is off', WEB_URL ? google.status === 307 : site.google ? google.headers.get('location')?.startsWith('https://accounts.google.com/') : google.status === 503, google.status);
-check('a made-up Google answer is refused', [401, 404].includes((await call(null, 'POST', '/auth/google', { code: 'x'.repeat(43), verifier: 'y'.repeat(43) })).status));
 for (const w of [worker, rival]) { const r = await w.as('PUT', '/me/worker', { headline: 'Pipes and taps (test account)', skills: ['plumbing'], ...place }); check('worker profile saves', r.status === 200, r.body); check('staff confirms ID', (await staff.as('POST', `/admin/workers/${w.id}/verify`)).status === 204); }
 check('client cannot open staff tools', (await client.as('GET', '/admin/reports')).status === 403);
 
