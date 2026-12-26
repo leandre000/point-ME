@@ -71,4 +71,4 @@ jobs:
         run: for f in api.log web.log; do echo "== $f"; tail -n 40 $f; done
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: screens, path: apps/web/screens, retention-days: 7 }
+        with: { name: screens, path: "apps/web/screens\napps/web/test-results/**/error-context.md", retention-days: 7 }
