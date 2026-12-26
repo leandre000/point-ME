@@ -5,6 +5,6 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "English", timeout: 120000 }
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 120000 } # Only shows when the API has answered.
-- tapOn: { below: "Phone number" }
-- inputText: "0780000002"
+- tapOn: { below: "Email address" }
+- inputText: "client@pointme.test"
 - takeScreenshot: iphone-start
