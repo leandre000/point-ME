@@ -101,7 +101,7 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-60 | Should | Done | `api/src/users`, person page, client home | API, Browser, Live, Emulator |
 | FR-61 | Should | Done | `api/src/jobs` `checkAsked` | API: strangers, wrong trade, privacy. Browser, Live, Emulator |
 | FR-62 | Should | Done | `shared` `createJobSchema`, both "new job" screens | API: limits. Unit, Browser, Live, Emulator |
-| FR-63 | Should | Done. Live sites show the starting guide until a trade has 10 finished jobs. | `api/src/jobs` `price` | API |
+| FR-63 | Should | Done. Until a trade has 10 finished jobs, no price is suggested (D40). | `api/src/jobs` `price` | API |
 | FR-64 | Should | Done | Job screens in web and mobile | Browser: no phone number or place in the text |
 | FR-65 | Must | Done. Kinyarwanda and French need a native review (B6). | `web/src/app/get`, `help`, `delete-account` | Browser, Live |
 | FR-66 | Should | Done | `shared` `createOfferSchema`, offer forms, job screens | Unit, API: limits and older apps. Browser, Live, Emulator |
@@ -112,3 +112,8 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-71 | Must | Done | `needsContact` | API, Browser |
 | FR-72 | Must | Done | `users.sharedWithSuspended`, staff page | API |
 | FR-73 | Must | Done | `api/src/integrations/email-budget.ts` | API |
+| FR-74 | Must | Done | `shared/src/catalog.ts` | Shared: search and drafting in three languages. Browser: any service |
+| FR-75 | Must | Done | `shared/src/domain.ts` `checkNeeded`, `api/src/admin` | API: licence, staff only, wrong service |
+| FR-76 | Should | Done | `api/src/users/waits.ts` | API: once, near only, only who may answer, forgotten after 90 days. Browser |
+| FR-77 | Must | Done | `api/src/common/catalog.ts` | API: older app sees and saves |
+| FR-78 | Should | Done | `web/src/components/site/service-search.tsx`, `web/src/proxy.ts` | Browser: website |

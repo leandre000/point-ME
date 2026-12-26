@@ -34,7 +34,7 @@ export function CodeForm({ add = false, onSent, onDone }: { add?: boolean; onSen
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       {/* A pasted code may hold a space or a dash, so the length is cut after cleaning, not by the browser. */}
-      {sent ? <div key="code" className="grid gap-2"><label className="grid gap-2 font-medium"><span className="break-words">{t('codeSentTo', { to })}</span><input className="field text-2xl tracking-[.3em]" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus required /></label><p className="text-sm text-slate">{t('codeSpam')}</p></div>
+      {sent ? <div key="code" className="grid gap-2"><label className="grid gap-2 font-medium"><span className="break-words">{t('codeSent', { to })}</span><input className="field text-2xl tracking-[.3em]" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus required /></label><p className="text-sm text-slate">{t('codeSpam')}</p></div>
         : <label key="email" className="grid gap-2 font-medium">{t('emailAddress')}<input className="field" type="email" autoComplete="email" maxLength={254} value={to} onChange={(e) => setTo(e.target.value)} required /></label>}
       <ErrorNote code={error} />
       <button className="btn btn-main" disabled={busy}>{busy ? t('loading') : t(!sent ? 'sendCode' : add ? 'confirmCode' : 'signIn')}</button>

@@ -1,6 +1,6 @@
 import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { canTransition, resolveReportSchema, type AdminMatchView, type AdminReportView, type AdminWorkerView, type AuditView } from '@pointme/shared';
+import { canTransition, CATEGORIES, getCategory, isCategory, resolveReportSchema, type AdminMatchView, type AdminReportView, type AdminWorkerView, type AuditView } from '@pointme/shared';
 import { DataSource, In, IsNull } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { AdminOnly, callable, CurrentUser } from '../common/auth.js';
@@ -8,16 +8,18 @@ import { AppError, ZBody } from '../common/http.js';
 import { AuditLog, Job, RefreshToken, Report, User, WorkerProfile } from '../db/entities.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
 import { UsersService } from '../users/users.js';
+import { WaitsService } from '../users/waits.js';
 
 /** Staff tools. Every change writes an audit row in the same transaction. */
 @ApiTags('admin') @ApiBearerAuth() @AdminOnly() @Controller('admin')
 export class AdminController {
-  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly live: RealtimeGateway, private readonly users: UsersService) {}
+  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly live: RealtimeGateway, private readonly users: UsersService, private readonly waits: WaitsService) {}
 
   @Get('workers/pending')
   async pending(): Promise<AdminWorkerView[]> {
-    const rows = await this.db.getRepository(WorkerProfile).find({ where: { idVerifiedAt: IsNull(), user: { suspendedAt: IsNull() } }, relations: { user: true }, take: 100 });
-    return rows.map((w) => ({ id: w.userId, name: w.user.name, phone: callable(w.user), headline: w.headline, skills: w.skills }));
+    const licensed = CATEGORIES.filter((c) => c.needs === 'licence').map((c) => c.id);
+    const rows = await this.db.getRepository(WorkerProfile).createQueryBuilder('w').innerJoinAndSelect('w.user', 'u').where('u."suspendedAt" IS NULL').andWhere('(w."idVerifiedAt" IS NULL OR EXISTS (SELECT 1 FROM unnest(w.skills) s WHERE s = ANY(:licensed) AND NOT s = ANY(w.licences)))', { licensed }).take(100).getMany();
+    return rows.map((w) => ({ id: w.userId, name: w.user.name, phone: callable(w.user), headline: w.headline, skills: w.skills, idVerified: Boolean(w.idVerifiedAt), licencesToCheck: w.skills.filter((s) => licensed.includes(s) && !w.licences.includes(s)) }));
   }
 
   /** Staff check the ID in person. PointMe records that it was checked and by whom, not the ID number. */
@@ -30,7 +32,22 @@ export class AdminController {
       await tx.insert(AuditLog, { actorId: admin.id, action: 'worker.verified', targetId: id, data: {} });
       return true;
     });
-    if (fresh) await this.alerts.tell([id], 'alertVerified', {}, null);
+    if (fresh) { await this.alerts.tell([id], 'alertVerified', {}, null); await this.waits.tellAbout(id); }
+  }
+
+  /** Staff saw the licence for one service. As with the ID, only the fact is kept, not the document. */
+  @Post('workers/:id/licences/:service') @HttpCode(204)
+  async licence(@CurrentUser() admin: User, @Param('id', ParseUUIDPipe) id: string, @Param('service') service: string) {
+    if (!isCategory(service) || getCategory(service).needs !== 'licence') throw new AppError(422, 'VALIDATION', 'This service does not need a licence.');
+    const worker = await this.db.transaction(async (tx) => {
+      const w = await tx.findOne(WorkerProfile, { where: { userId: id }, lock: { mode: 'pessimistic_write' } });
+      if (!w?.skills.includes(service)) throw new AppError(404, 'NOT_FOUND', 'This worker does not list that service.');
+      if (w.licences.includes(service)) return null;
+      await tx.update(WorkerProfile, { userId: id }, { licences: [...w.licences, service] });
+      await tx.insert(AuditLog, { actorId: admin.id, action: 'worker.licence', targetId: id, data: { note: service } });
+      return tx.findOneByOrFail(User, { id });
+    });
+    if (worker) { await this.alerts.tell([id], 'alertLicence', { service: getCategory(service).label[worker.locale] }, null); await this.waits.tellAbout(id); }
   }
 
   /** What staff need to call both people. The exact place is left out because they do not need it. */

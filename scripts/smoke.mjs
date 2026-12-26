@@ -2,7 +2,7 @@
  * Runs the core flow for every role against a running test site.
  * API_URL=https://... SANDBOX_CODE=... node scripts/smoke.mjs
  * With WEB_URL=https://... instead of API_URL, everything goes through the website and its cookies.
- * Uses the test accounts only. 0780000001 must be staff (docs/RUNBOOK.md).
+ * Uses the test accounts only. staff@pointme.test must be staff (docs/RUNBOOK.md).
  */
 const { API_URL, WEB_URL, SANDBOX_CODE } = process.env;
 if (!(API_URL || WEB_URL) || !SANDBOX_CODE) throw new Error('Set SANDBOX_CODE, and API_URL or WEB_URL.');
@@ -30,26 +30,28 @@ async function opens(page, cookie) {
     try { return (await fetch(WEB_URL + page, { headers: { cookie } })).status; } catch (e) { if (attempt === 6) throw e; await new Promise((r) => setTimeout(r, 1500)); }
   }
 }
-async function login(phone, name) {
-  const sent = await call(null, 'POST', '/auth/otp', { phone });
+async function login(email, name, number) {
+  const sent = await call(null, 'POST', '/auth/otp', { email });
   if (sent.status !== 200 && sent.body.code !== 'OTP_TOO_SOON') throw new Error(`Code for ${name}: ${sent.body.code}`);
-  const { status, body, cookies } = await call(null, 'POST', '/auth/verify', { phone, code: SANDBOX_CODE });
+  const { status, body, cookies } = await call(null, 'POST', '/auth/verify', { email, code: SANDBOX_CODE });
   if (status !== 200) throw new Error(`Sign in for ${name}: ${body.code}`);
   const as = (method, path, b) => call(WEB_URL ? cookies.map((c) => c.split(';')[0]).join('; ') : body.accessToken, method, path, b);
   const me = await as('GET', '/me');
   if (!me.body.name || (me.body.name.startsWith('Test ') && me.body.name !== name)) await as('PATCH', '/me', { name, locale: 'en' });
+  if (!me.body.contactPhone) await as('PATCH', '/me', { contactPhone: number });
   return { as, id: me.body.id, isAdmin: me.body.isAdmin, tokens: body, cookies };
 }
 const place = { lat: -1.93781, lng: 30.12624 };
-const [staff, client, worker, rival] = await Promise.all([login('0780000001', 'Diane (test)'), login('0780000002', 'Aline (test)'), login('0780000003', 'Jean (test)'), login('0780000004', 'Eric (test)')]);
+const [staff, client, worker, rival] = await Promise.all([login('staff@pointme.test', 'Diane (test)', '0780000001'), login('client@pointme.test', 'Aline (test)', '0780000002'), login('worker@pointme.test', 'Jean (test)', '0780000003'), login('worker2@pointme.test', 'Eric (test)', '0780000004')]);
 check('four accounts sign in', true);
 // A run that was cut off leaves its job behind. Only this script's own jobs are cancelled.
 for (const j of (await client.as('GET', '/jobs/mine')).body) if (j.title.startsWith('Smoke test') && ['open', 'matched'].includes(j.status) && j.role === 'client') { await client.as('POST', `/jobs/${j.id}/cancel`, {}); console.log(`      cleared a job left by an earlier run`); }
-check('0780000001 is staff', staff.isAdmin);
-// Sign-in by email and Google may be switched off. Then they must say so, and never answer with an error page.
+check('the staff account is staff', staff.isAdmin);
+// Nobody signs in by phone, and an address nobody listed never gets the shared code.
 const site = (await call(null, 'GET', '/site')).body;
-console.log(`      sign-in switched on: phone${site.email ? ', email' : ''}${site.google ? ', Google' : ''}`);
-if (!site.email) check('email sign-in says it is off', (await call(null, 'POST', '/auth/otp', { email: 'nobody@pointme.test' })).body.code === 'EMAIL_OFF');
+console.log(`      sign-in switched on: ${site.email ? 'email' : 'none'}${site.google ? ', Google' : ''}`);
+check('sign-in by phone is off', (await call(null, 'POST', '/auth/otp', { phone: '0780000002' })).body.code === 'SMS_OFF');
+check('the test code opens no other account', (await call(null, 'POST', '/auth/verify', { email: 'nobody@pointme.test', code: SANDBOX_CODE })).status === 401);
 const google = await fetch(WEB_URL ? `${WEB_URL}/login/google` : `${API_URL}/v1/auth/google/start?to=app&challenge=${'c'.repeat(43)}`, { redirect: 'manual' });
 check('Google sign-in starts, or says it is off', WEB_URL ? google.status === 307 : site.google ? google.headers.get('location')?.startsWith('https://accounts.google.com/') : google.status === 503, google.status);
 check('a made-up Google answer is refused', [401, 404].includes((await call(null, 'POST', '/auth/google', { code: 'x'.repeat(43), verifier: 'y'.repeat(43) })).status));

@@ -46,10 +46,17 @@ async function becomeWorker(page: Page) {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(/\/app\/work$/);
 }
+/** No price is suggested until enough jobs are finished, so the person always writes one. */
+async function pay(page: Page, rwf: number) {
+  const price = page.getByRole('textbox', { name: 'What would you like to pay?' });
+  await expect(price).toHaveValue('');
+  await price.fill(String(rwf));
+}
 async function postJob(page: Page, words: string): Promise<string> {
   await page.goto('/app/new');
   await page.getByLabel('Describe it in your own words').fill(words);
   await page.getByRole('button', { name: 'Continue' }).click();
+  await pay(page, 8000);
   await expect(page.locator('[data-map=ready]'), 'map tiles are drawn').toBeVisible({ timeout: 30_000 });
   await page.getByLabel('Neighbourhood').fill('Kimironko');
   await page.getByRole('button', { name: 'Use my location' }).click();
@@ -66,6 +73,34 @@ test('public pages at phone and desktop widths, in three languages', async ({ pa
   }
   await page.goto('/');
   for (const [lang, words] of [['rw', 'Injira'], ['fr', 'Se connecter'], ['en', 'Sign in']] as const) { await page.getByRole('combobox').selectOption(lang); await expect(page.getByRole('link', { name: words })).toBeVisible(); }
+});
+
+test('website: a shared link keeps its language, the search opens the form, and nothing in the hero waits for a script', async ({ page, browser }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/?lang=fr');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(page).toHaveTitle('PointMe : de bonnes mains, tout près');
+  expect(await page.locator('meta[property="og:image"]').getAttribute('content')).toContain('/share/fr.png');
+  const facts = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '') as { '@graph': Array<Record<string, unknown>> };
+  expect(facts['@graph'].map((f) => f['@type'])).toEqual(['Organization', 'WebSite', 'Service', 'FAQPage']);
+  expect(JSON.stringify(facts)).not.toMatch(/rating|review/i); // We have none to show.
+  await page.getByRole('combobox').selectOption('en'); // The choice wins over the link.
+  await expect(page.getByRole('link', { name: 'Post a job' })).toBeVisible();
+  await page.goto('/help');
+  await expect(page.getByRole('heading', { name: 'How can we help?' })).toBeVisible();
+  await page.goto('/?lang=xx');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  for (const l of ['en', 'rw', 'fr']) expect((await page.request.get(`/share/${l}.png`)).headers()['content-type']).toBe('image/png');
+
+  await page.getByLabel('What do you need done?').fill('laundry');
+  await expect(page.getByRole('search').getByRole('link', { name: 'Laundry and ironing' })).toHaveAttribute('href', '/app/new?kind=laundry');
+
+  const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: PHONE })).newPage();
+  await plain.goto('/');
+  await expect(plain.locator('.pin')).toHaveCount(7);
+  await plain.getByLabel('What do you need done?').fill('Wash my curtains');
+  await plain.getByLabel('What do you need done?').press('Enter');
+  await expect(plain).toHaveURL(/\/app\/new\?text=Wash/);
 });
 
 test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {
@@ -179,11 +214,16 @@ test('voice note: a client speaks instead of writing, and only the chosen worker
   await client.getByRole('button', { name: 'Record a voice note' }).click();
   await expect(client.getByText('Recording. 0:02 of 1:00')).toBeVisible();
   await client.getByRole('button', { name: 'Stop' }).click();
-  await client.getByLabel('Choose the kind of work').selectOption('plumbing');
+  // The recording is not listened to, so the kind of work is asked for.
+  await client.getByRole('button', { name: 'Continue' }).click();
+  await expect(client.getByText('Choose the kind of work first.')).toBeVisible();
+  await client.getByLabel('Search for a service').fill('robine');
+  await client.getByRole('button', { name: 'Plumbing' }).click();
   await look(client, 'voice-ready');
   await client.getByRole('button', { name: 'Continue' }).click();
   await expect(client.getByRole('heading', { name: 'Check your request' })).toBeVisible();
   await expect(client.getByLabel('Title')).toHaveValue('Plumbing: voice note');
+  await pay(client, 7000);
   await client.getByLabel('Neighbourhood').fill('Kimironko');
   await client.getByRole('button', { name: 'Use my location' }).click();
   await client.getByRole('button', { name: 'Send to nearby workers' }).click();
@@ -262,6 +302,7 @@ test('hire again: save a worker, ask them by name for a chosen day', async ({ br
   await client.getByLabel('When').selectOption('day');
   const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   await client.getByLabel('Day and time').fill(`${day}T09:30`);
+  await pay(client, 8000);
   await client.getByLabel('Neighbourhood').fill('Kimironko');
   await client.getByRole('button', { name: 'Use my location' }).click();
   await look(client, 'job-form-day');
@@ -327,4 +368,41 @@ test('Google: the button leads to Google, and an answer this browser did not ask
   await page.goto(`/login/google/done?code=${'x'.repeat(43)}`);
   await expect(page.getByText('Google sign-in did not finish. Please try again.')).toBeVisible();
   await look(page, 'login-google-failed');
+});
+
+test('any service: search, an honest answer when nobody is near, and an alert when someone joins', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const client = await person(browser, '0780000009', 'Grace Client');
+  await client.goto('/app/new');
+  await client.getByLabel('Describe it in your own words').fill('Gusuka umusatsi ku wa gatandatu');
+  await client.getByRole('button', { name: 'Continue' }).click();
+  await expect(client.getByRole('group', { name: 'Kind of work' })).toContainText('Hair at home');
+  await expect(client.getByText('We do not have enough finished jobs to suggest a price yet.')).toBeVisible();
+  await client.getByRole('button', { name: 'Change' }).click();
+  await look(client, 'services');
+  await client.getByLabel('Search for a service').fill('zzzz');
+  await expect(client.getByText('We have no service with that name.')).toBeVisible();
+  await client.getByLabel('Search for a service').fill('maquillage');
+  await client.getByRole('button', { name: 'Nails and make-up' }).click();
+  await expect(client.getByText('Nobody near you offers this yet.')).toBeVisible();
+  await client.getByRole('button', { name: 'Tell me when someone joins' }).click();
+  await expect(client.getByText('We will tell you when someone near you offers this.')).toBeVisible();
+  await look(client, 'nobody-near');
+
+  const worker = await person(browser, '0780000005', 'Diane Nails');
+  await worker.goto('/app/work/profile');
+  await worker.getByLabel('What do you do best?').fill('Nails and make-up');
+  await worker.getByLabel('Search for a service').fill('inzara');
+  await worker.getByRole('button', { name: 'Nails and make-up' }).click();
+  await worker.getByLabel('Search for a service').fill('');
+  await look(worker, 'worker-services');
+  await worker.getByRole('button', { name: 'Use my location' }).click();
+  await worker.getByRole('button', { name: 'Save' }).click();
+  await expect(worker.getByText(/Some kinds of work need an ID check.*Nails and make-up/)).toBeVisible();
+  sql(`UPDATE worker_profiles SET "idVerifiedAt" = now() WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('0780000005')}')`);
+  await worker.goto('/app/work/profile');
+  await worker.getByRole('button', { name: 'Save' }).click();
+  await expect(worker).toHaveURL(/\/app\/work$/);
+  await client.goto('/app/alerts');
+  await expect(client.getByText('Someone near you now offers this: Nails and make-up')).toBeVisible();
 });

@@ -2,7 +2,7 @@ import type { SiteView } from '@pointme/shared';
 import { useEffect, useState } from 'react';
 import { api } from './api';
 
-/** What the server has switched on: ways to sign in, and whether SMS and payments are pretend. Only the phone until it answers. */
+/** Whether Google is switched on, and whether payments are pretend. Google stays hidden until the server answers. */
 export function useSite(): SiteView {
   const [site, setSite] = useState<SiteView>({ sandbox: false });
   useEffect(() => { api<SiteView>('GET', '/site').then(setSite).catch(() => undefined); }, []);

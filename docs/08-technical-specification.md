@@ -67,6 +67,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 |---|---|---|
 | users | Phone, name, language, staff flag, suspension | Unique phone, sign-in email and Google account, each optional |
 | worker_profiles | Skills, base, range, ID check date, totals | One for each user |
+| service_waits | Who wants to know when a service starts near them. Neighbourhood only | Many for each user, 90 days |
 | jobs | Request, place, prices, state, confirmations | Index on state and place |
 | offers | Price, arrival time, state | One for each worker and job |
 | messages | Chat | Index on job and time |
@@ -114,6 +115,7 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | POST /files/presign | Get a link to upload a photo |
 | GET /admin/stats, /admin/reports, /admin/workers/pending | Staff lists |
 | POST /admin/workers/:id/verify | Record an ID check |
+| POST /admin/workers/:id/licences/:service | Record that staff saw the licence for one service |
 | POST /admin/reports/:id/resolve | Close a report |
 | GET /health, /health/ready | Is the server up, is the database reachable |
 

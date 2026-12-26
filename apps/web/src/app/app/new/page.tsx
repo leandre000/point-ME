@@ -1,32 +1,34 @@
 'use client';
-import { CATEGORIES, formatRwf, fromKigali, KIGALI, MAX_DAYS_AHEAD, MAX_PHOTOS, toKigali, getCategory, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
+import { formatRwf, isCategory, fromKigali, KIGALI, MAX_DAYS_AHEAD, MAX_PHOTOS, toKigali, getCategory, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
 import { useRouter } from 'next/navigation';
 import { use, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { MapPicker, type Spot } from '@/components/map';
+import { ServiceField, ServicePicker } from '@/components/service-picker';
 import { NeedsContact } from '@/components/sign-in';
 import { ErrorNote, Notice, PriceStepper, useAction, useApi } from '@/components/ui';
 import { VoicePlayer, VoiceRecorder, blobSeconds } from '@/components/voice';
-import { api } from '@/lib/api';
+import { api, RequestError } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { shrinkPhoto } from '@/lib/photo';
 
-type Props = { searchParams: Promise<{ ask?: string; kind?: string }> };
+type Props = { searchParams: Promise<{ ask?: string; kind?: string; text?: string }> };
 export default function Page(p: Props) { return <NeedsContact><NewJob {...p} /></NeedsContact>; }
 
 function NewJob({ searchParams }: Props) {
-  const { ask, kind } = use(searchParams);
-  const chosen = CATEGORIES.find((c) => c.id === kind);
+  const { ask, kind, text: words } = use(searchParams);
+  const chosen = kind && isCategory(kind) ? getCategory(kind) : undefined;
   const router = useRouter();
   const { t, locale } = useT();
   const { busy, error, setError, run } = useAction();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(words?.slice(0, 500) ?? '');
   const [voice, setVoice] = useState<Blob | null>(null);
   /** Chosen by the person when they speak instead of writing, because we do not listen to the recording. */
   const [spoken, setSpoken] = useState<CategoryId | ''>(chosen?.id ?? '');
   const onlyVoice = Boolean(voice) && !text.trim();
   const [draft, setDraft] = useState<JobDraft | null>(null);
   const [price, setPrice] = useState(0);
+  const [waiting, setWaiting] = useState(false);
   /** Empty unless the client picks a day. Kept as typed, in Kigali time. */
   const [day, setDay] = useState('');
   const [dated, setDated] = useState(false);
@@ -42,6 +44,7 @@ function NewJob({ searchParams }: Props) {
   const locate = () => navigator.geolocation.getCurrentPosition((p) => { setSpot({ lat: p.coords.latitude, lng: p.coords.longitude }); setPlaceNote(''); }, () => setPlaceNote(t('noLocation')), { timeout: 15_000 });
   const voiceTitle = (c: CategoryId) => `${getCategory(c).label[locale]}: ${t('voiceNote').toLowerCase()}`;
   const read = () => run(async () => {
+    if (onlyVoice && !spoken) throw new RequestError('CHOOSE_KIND', 0);
     const heard = await api<JobDraft>('POST', '/ai/draft-job', onlyVoice ? { category: spoken } : { text });
     if (onlyVoice) heard.title = voiceTitle(heard.category);
     const d = chosen && heard.category === 'other' ? { ...heard, category: chosen.id } : heard; // The words win over the link they came from.
@@ -67,7 +70,7 @@ function NewJob({ searchParams }: Props) {
       {asked && <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice>}
       <label className="grid gap-2 font-medium">{t('ownWords')}<textarea className="field min-h-36" value={text} onChange={(e) => setText(e.target.value)} minLength={5} maxLength={500} placeholder={t('describeHint')} required={!voice} /></label>
       <section className="grid gap-3" aria-labelledby="say"><p id="say" className="font-medium">{t('orSayIt')}</p><VoiceRecorder value={voice} onChange={setVoice} /></section>
-      {onlyVoice && <label className="grid gap-2 font-medium">{t('chooseKind')}<select className="field" value={spoken} onChange={(e) => setSpoken(e.target.value as CategoryId)} required><option value="" disabled>{t('kindOfWork')}</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label[locale]}</option>)}</select></label>}
+      {onlyVoice && <section className="grid gap-3" aria-labelledby="kind"><p id="kind" className="font-medium">{t('chooseKind')}</p><ServicePicker chosen={spoken ? [spoken] : []} onPick={(id) => { setSpoken(id); setError(null); }} /></section>}
       <ErrorNote code={error} /><button className="btn btn-main" disabled={busy}>{busy ? t('loading') : t('continue')}</button>
     </form>
   );
@@ -79,14 +82,15 @@ function NewJob({ searchParams }: Props) {
       <label className="grid gap-2 font-medium">{t('title')}<input className="field" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} minLength={5} maxLength={80} required /></label>
       <label className="grid gap-2 font-medium">{t('ownWords')}<textarea className="field" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} /></label>
       {voice && <VoicePlayer from={voice} seconds={blobSeconds(voice)} />}
+      {draft.restricted && <Notice>{t('notYet')}</Notice>}
+      <ServiceField value={draft.category} onChange={(next) => { setWaiting(false); setDraft({ ...draft, category: next, title: draft.title === voiceTitle(draft.category) ? voiceTitle(next) : draft.title }); }} />
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="grid gap-2 font-medium">{t('kindOfWork')}<select className="field" value={draft.category} onChange={(e) => { const next = e.target.value as CategoryId; setDraft({ ...draft, category: next, title: draft.title === voiceTitle(draft.category) ? voiceTitle(next) : draft.title }); }}>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label[locale]}</option>)}</select></label>
         <label className="grid gap-2 font-medium">{t('when')}<select className="field" value={dated ? 'day' : draft.urgency} onChange={(e) => { const v = e.target.value; setDated(v === 'day'); if (v !== 'day') setDraft({ ...draft, urgency: v as JobDraft['urgency'] }); }}>{(['now', 'today', 'flexible'] as const).map((u) => <option key={u} value={u}>{t(u)}</option>)}<option value="day">{t('chooseDay')}</option></select></label>
-        {dated && <label className="grid gap-2 font-medium sm:col-start-2">{t('startTime')}<input className="field" type="datetime-local" value={day} min={toKigali(new Date(Date.now() + 2 * 3_600_000))} max={toKigali(new Date(Date.now() + (MAX_DAYS_AHEAD * 24 - 1) * 3_600_000))} onChange={(e) => setDay(e.target.value)} required /></label>}
+        {dated && <label className="grid gap-2 font-medium">{t('startTime')}<input className="field" type="datetime-local" value={day} min={toKigali(new Date(Date.now() + 2 * 3_600_000))} max={toKigali(new Date(Date.now() + (MAX_DAYS_AHEAD * 24 - 1) * 3_600_000))} onChange={(e) => setDay(e.target.value)} required /></label>}
       </div>
-      <div className="grid gap-2"><p className="font-medium">{t('wouldPay')}</p><PriceStepper label={t('wouldPay')} value={price} onChange={setPrice} /><p className="text-sm text-slate">{t(draft.priceSource === 'finished_jobs' ? 'guideReal' : 'guide', { min: formatRwf(draft.priceMin), max: formatRwf(draft.priceMax) })}. {t('guideHint')}</p></div>
+      <div className="grid gap-2"><p className="font-medium">{t('wouldPay')}</p><PriceStepper label={t('wouldPay')} value={price} onChange={setPrice} /><p className="text-sm text-slate">{draft.priceSource === 'finished_jobs' ? `${t('guideReal', { min: formatRwf(draft.priceMin), max: formatRwf(draft.priceMax) })}.` : t('noGuide')} {t('guideHint')}</p></div>
       <label className="grid gap-2 font-medium">{t('area')}<input className="field" value={area} onChange={(e) => setArea(e.target.value)} placeholder="Kimironko" minLength={2} maxLength={80} required /></label>
-      <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('exactPlace')}</legend><MapPicker label={t('placeHint')} value={spot} onChange={(s) => { setSpot(s); setPlaceNote(''); }} /><button type="button" className="btn btn-line" onClick={locate}><Icon name="crosshair" />{t('useMyLocation')}</button><p className="text-sm text-slate">{t('placeHint')}</p>{near.data && <p className="text-sm font-medium">{near.data.length ? t('peopleNear', { n: near.data.length }) : t('noPeopleNear')}</p>}</fieldset>
+      <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('exactPlace')}</legend><MapPicker label={t('placeHint')} value={spot} onChange={(s) => { setSpot(s); setPlaceNote(''); }} /><button type="button" className="btn btn-line" onClick={locate}><Icon name="crosshair" />{t('useMyLocation')}</button><p className="text-sm text-slate">{t('placeHint')}</p>{near.data && (near.data.length ? <p className="text-sm font-medium">{t('peopleNear', { n: near.data.length })}</p> : <div className="grid justify-items-start gap-3 rounded-2xl bg-mist p-4" role="status"><p className="font-medium">{t(waiting ? 'willTell' : 'noPeopleNear')}</p>{!waiting && <button type="button" className="btn btn-line" disabled={busy} onClick={() => void run(async () => { await api('POST', '/me/waits', { category: draft.category, ...(spot ?? KIGALI), radiusKm: spot ? 5 : 15 }); setWaiting(true); })}><Icon name="bell" />{t('tellMe')}</button>}</div>)}</fieldset>
       <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('photos')} <span className="font-normal text-slate">({t('optional')})</span></legend>
         {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
         {photos.length > 0 && <ul className="flex flex-wrap gap-3">{photos.map((p, i) => <li key={p.url} className="grid gap-1"><img src={p.url} alt={`${t('photos')} ${i + 1}`} className="h-24 w-32 rounded-xl object-cover" /><button type="button" className="min-h-11 text-sm font-medium text-signal-ink" onClick={() => { URL.revokeObjectURL(p.url); setPhotos(photos.filter((x) => x !== p)); }}>{t('remove')}</button></li>)}</ul>}
