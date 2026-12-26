@@ -1,4 +1,4 @@
-import { isSandbox, parseConfig } from './config.js';
+import { apiUrl, canEmail, isSandbox, parseConfig, webUrl } from './config.js';
 
 const base = { DATABASE_URL: 'postgres://x', JWT_SECRET: 'x'.repeat(40), OTP_PEPPER: 'y'.repeat(20) };
 const sms = { SMS_PROVIDER: 'africastalking', AT_USERNAME: 'u', AT_API_KEY: 'k' };
@@ -33,5 +33,19 @@ describe('configuration', () => {
   it('refuses missing keys and a weak signing secret', () => {
     expect(() => parseConfig({ ...base, NODE_ENV: 'production', SMS_PROVIDER: 'africastalking', ...momo })).toThrow(/AT_USERNAME/);
     expect(() => parseConfig({ ...base, JWT_SECRET: 'short' })).toThrow(/32/);
+  });
+});
+
+describe('email and Google sign-in settings', () => {
+  const live = { NODE_ENV: 'production', APP_ENV: 'staging', DATABASE_URL: 'postgres://x', JWT_SECRET: 'x'.repeat(32), OTP_PEPPER: 'x'.repeat(16), SMS_PROVIDER: 'sandbox', SANDBOX_PHONES: '+250780000001', SANDBOX_CODE: '123456' };
+  it('shows email only when something can send it', () => {
+    expect(canEmail(parseConfig({ ...live, SANDBOX_EMAILS: 'a@pointme.test' }))).toBe(false);
+    expect(canEmail(parseConfig({ ...live, BREVO_API_KEY: 'k' }))).toBe(true);
+  });
+  it('wants both Google settings, or neither', () => { expect(() => parseConfig({ ...live, GOOGLE_CLIENT_ID: 'only' })).toThrow(/both/); });
+  it('never lets shared test addresses near real sign-in', () => { expect(() => parseConfig({ ...live, APP_ENV: 'production', PAYMENT_PROVIDER: 'mock', SMS_PROVIDER: 'africastalking', AT_USERNAME: 'a', AT_API_KEY: 'b', SANDBOX_EMAILS: 'a@pointme.test' })).toThrow(/SANDBOX_EMAILS/); });
+  it('knows its own address and the website it serves', () => {
+    const c = parseConfig({ ...live, RENDER_EXTERNAL_URL: 'https://api.example/', CORS_ORIGINS: 'https://web.example, https://other.example' });
+    expect([apiUrl(c), webUrl(c)]).toEqual(['https://api.example', 'https://web.example']);
   });
 });

@@ -5,7 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { checkoutSchema, formatRwf, needsPlan, PLANS, type PlanId } from '@pointme/shared';
 import { randomUUID } from 'node:crypto';
 import { Between, DataSource, MoreThan, Repository } from 'typeorm';
-import { CurrentUser } from '../common/auth.js';
+import { CurrentUser, needsPhone } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
 import { Payment, Subscription, User } from '../db/entities.js';
 import { EmailService, PaymentGateway } from '../integrations/integrations.js';
@@ -27,6 +27,8 @@ export class BillingService {
 
   async checkout(user: User, plan: PlanId): Promise<Payment> {
     if (!user.worker) throw new AppError(409, 'NOT_A_WORKER', 'Only people who offer services need a plan. Asking for help is always free.');
+    needsPhone(user);
+    const { phone } = user;
     const { payment, repeated } = await this.db.transaction(async (tx) => {
       await tx.findOneOrFail(User, { where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
       // A second tap while the first prompt is still on the phone continues that payment instead of asking twice.
@@ -35,7 +37,7 @@ export class BillingService {
       return { payment: await tx.save(Payment, { id: randomUUID(), userId: user.id, plan, amount: PLANS[plan].priceRwf, provider: this.gateway.name, status: 'pending' as const }), repeated: false };
     });
     if (repeated) return payment;
-    try { await this.gateway.request(payment.id, user.phone, payment.amount, `PointMe ${PLANS[plan].name}`); } catch (e) { await this.payments.update(payment.id, { status: 'failed' }); throw e; }
+    try { await this.gateway.request(payment.id, phone, payment.amount, `PointMe ${PLANS[plan].name}`); } catch (e) { await this.payments.update(payment.id, { status: 'failed' }); throw e; }
     return payment;
   }
 
@@ -44,7 +46,7 @@ export class BillingService {
     const known = await this.payments.findOneBy({ id, userId });
     if (!known) throw new AppError(404, 'NOT_FOUND', 'Payment not found.');
     if (known.status !== 'pending') return { status: known.status, endsAt: (await this.active(userId))?.endsAt ?? null };
-    const state = await this.gateway.status(id, phone);
+    const state = await this.gateway.status(id, phone ?? '');
     const result = await this.db.transaction(async (tx) => {
       // Lock the person, not just the payment, so two different payments still stack instead of overlapping.
       await tx.findOneOrFail(User, { where: { id: userId }, lock: { mode: 'pessimistic_write' } });

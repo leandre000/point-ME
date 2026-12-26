@@ -31,9 +31,15 @@ export class AuthGuard implements CanActivate {
   async authenticate(token: string): Promise<User> {
     let sub: string;
     try { ({ sub } = await this.jwt.verifyAsync<{ sub: string }>(token)); } catch { throw new AppError(401, 'UNAUTHENTICATED', 'Your session has expired. Please sign in again.'); }
+    if (typeof sub !== 'string' || !sub) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in.'); // An empty id would match the first account.
     const user = await this.users.findOne({ where: { id: sub }, relations: { worker: true } });
     if (!user || user.deletedAt) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in.');
     if (user.suspendedAt) throw new AppError(403, 'SUSPENDED', 'This account is suspended. Contact support.');
     return user;
   }
+}
+
+/** The two matched people must be able to call each other, so posting and working need a confirmed number. */
+export function needsPhone(user: User): asserts user is User & { phone: string } {
+  if (!user.phone) throw new AppError(409, 'PHONE_REQUIRED', 'Confirm your phone number first, so the other person can call you.');
 }

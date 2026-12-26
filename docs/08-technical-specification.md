@@ -65,7 +65,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 
 | Table | Holds | Protected by |
 |---|---|---|
-| users | Phone, name, language, staff flag, suspension | Unique phone |
+| users | Phone, name, language, staff flag, suspension | Unique phone, sign-in email and Google account, each optional |
 | worker_profiles | Skills, base, range, ID check date, totals | One for each user |
 | jobs | Request, place, prices, state, confirmations | Index on state and place |
 | offers | Price, arrival time, state | One for each worker and job |
@@ -74,7 +74,8 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | payments | Plan, amount, state | Reference is the primary key |
 | subscriptions | Start and end | One for each payment |
 | reports | Reason, details, outcome | |
-| otp_codes | Hashed code, tries, expiry | One for each phone |
+| otp_codes | Hashed code, tries, expiry | One for each phone number or email address |
+| google_codes | What Google said about someone, for two minutes | One-time, hashed |
 | refresh_tokens | Hashed token, session family | |
 | push_tokens | Device address for alerts | |
 | audit_logs | Who did what, when | Never edited by the app |
@@ -146,6 +147,7 @@ Connect with a token, then send **job:join** with a job ID. The server sends **o
 | JWT_SECRET, OTP_PEPPER | Signing secrets, made with openssl |
 | WEB_PROXY_SECRET | Same on API and website, so limits apply to each visitor |
 | SMS_PROVIDER, AT_*, SANDBOX_* | Code delivery. SANDBOX_* is for the test site only. |
+| GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, API_PUBLIC_URL | Sign in with Google. Without them the button is hidden. |
 | PAYMENT_PROVIDER, MOMO_* | Plan payments |
 | RESEND_API_KEY, BREVO_API_KEY, EMAIL_FROM | Email |
 | S3_* | File storage |

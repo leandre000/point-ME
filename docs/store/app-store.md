@@ -28,6 +28,8 @@ Use the full description in [google-play.md](google-play.md). Leave out any sent
 
 App privacy answers: phone number, name, email, precise location, photos, voice notes (audio data) and other user content. All are linked to the person, used only to run the app, and never used for tracking.
 
+Sign-in: the app offers Google. Guideline 4.8 then asks for another way in that collects only a name and email address, lets people keep the address private, and does no advertising tracking. Email codes may not be enough, because the address is not hidden. Add Sign in with Apple before submitting. It needs the paid account (B12).
+
 ## Steps
 
 1. Join the Apple Developer Program at https://developer.apple.com/programs/ (paid each year).

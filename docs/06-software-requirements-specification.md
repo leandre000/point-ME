@@ -138,6 +138,10 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | FR-65 | Public pages explain how to install the app, get help and delete an account, in three languages | Must | Tested in the browser |
 | FR-66 | A worker can say how much of the price is for materials. The client sees labour and materials apart, before and after accepting. Materials always cost less than the whole price. | Should | Tested |
 | FR-67 | A client can record a voice note of up to a minute instead of writing, listen before sending and remove it. Workers can listen while the job is open, then only the chosen one until the job ends. | Should | Tested |
+| FR-68 | A person can sign in with a code sent by email, under the same limits as the phone code | Should | Tested |
+| FR-69 | A person can sign in with Google. The first time makes an account, later times open the same one. | Should | Tested up to Google's own page |
+| FR-70 | A signed-in person can add or change a phone number, email address or Google account after proving it is theirs. One that belongs to another account is refused. | Should | Tested |
+| FR-71 | Posting a job and offering skills need a confirmed phone number | Must | Tested |
 
 ## 4. Quality requirements
 

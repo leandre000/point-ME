@@ -3,12 +3,15 @@ import { CATEGORIES, type CategoryId, type MeView } from '@pointme/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MapPicker, type Spot } from '@/components/map';
+import { NeedsPhone } from '@/components/sign-in';
 import { ErrorNote, Notice, useAction } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/me';
 
-export default function WorkerProfile() {
+export default function Page() { return <NeedsPhone><WorkerProfile /></NeedsPhone>; }
+
+function WorkerProfile() {
   const router = useRouter();
   const { t, locale } = useT();
   const { me, setMe } = useMe();

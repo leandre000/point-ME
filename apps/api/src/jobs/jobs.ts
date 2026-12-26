@@ -6,7 +6,7 @@ import { approximate, canTransition, createJobSchema, createOfferSchema, distanc
 import { DataSource, EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
-import { CurrentUser } from '../common/auth.js';
+import { CurrentUser, needsPhone } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { Job, Message, Offer, Report, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { AiService } from '../integrations/integrations.js';
@@ -63,6 +63,7 @@ export class JobsService {
 
   async create(user: User, input: CreateJob): Promise<JobView> {
     if (!user.name) throw new AppError(409, 'NAME_REQUIRED', 'Add your name first so workers know who they are helping.');
+    needsPhone(user);
     if (!inServiceArea(input)) throw new AppError(409, 'OUT_OF_AREA', 'PointMe is only open in Kigali for now.');
     if (input.askedWorkerId) await this.checkAsked(user, input.askedWorkerId, input.category);
     const { job, repeated } = await this.db.transaction(async (tx) => {
@@ -107,6 +108,7 @@ export class JobsService {
   }
 
   async offer(user: User, jobId: string, input: CreateOffer): Promise<JobView> {
+    needsPhone(user);
     if (!user.worker) throw new AppError(409, 'NOT_A_WORKER', 'Set up your worker profile before sending offers.');
     const mayOffer = await this.billing.canOffer(user);
     const { clientId, title } = await this.db.transaction(async (tx) => {
