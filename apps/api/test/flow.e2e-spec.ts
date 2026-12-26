@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { io } from 'socket.io-client';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { bucket } from './bucket.js';
 
 process.env['DATABASE_URL'] = process.env['TEST_DATABASE_URL'] ?? process.env['DATABASE_URL'];
 process.env['JWT_SECRET'] ??= 'test-secret-test-secret-test-secret-1234';
@@ -694,4 +695,100 @@ describe('sign in by email or Google', () => {
   });
 
   it('says which ways are switched on', async () => { expect((await api().get('/v1/site').expect(200)).body).toMatchObject({ email: true, google: false }); });
+});
+
+describe('photos and voice notes in the bucket', () => {
+  let files: Awaited<ReturnType<typeof bucket>>;
+  let settings: Record<string, unknown>;
+  let storage: { copyFromDatabase(): Promise<number>; dropDatabaseCopies(): Promise<{ dropped: number; kept: number }>; sweep(): Promise<number> };
+  let read: (key: string) => Promise<Buffer | null>;
+  let destroy: (key: string) => Promise<unknown>;
+  const down = async <T>(during: () => Promise<T>) => { settings['S3_BUCKET'] = 'not-there'; try { return await during(); } finally { settings['S3_BUCKET'] = 'pointme-files'; } };
+  const waiting = async () => (await db.query('SELECT key FROM file_removals WHERE "after" <= now()') as Array<{ key: string }>).map((r) => r.key);
+  const maintain = async () => { const { MaintenanceService } = await import('../src/maintenance/maintenance.js'); await app.get(MaintenanceService).run(); };
+
+  beforeAll(async () => {
+    files = await bucket();
+    settings = (await import('../src/config.js')).config() as unknown as Record<string, unknown>;
+    // Everything below runs on files that were in the database first, as on the live site.
+    const { StorageService } = await import('../src/integrations/storage.js');
+    storage = app.get(StorageService);
+    Object.assign(settings, { S3_ENDPOINT: files.endpoint, S3_REGION: 'eu-central-1', S3_BUCKET: 'pointme-files', S3_ACCESS_KEY_ID: 'pointme', S3_SECRET_ACCESS_KEY: 'pointme-local' });
+    const sdk = await import('@aws-sdk/client-s3');
+    const s3 = new sdk.S3Client({ endpoint: files.endpoint, region: 'eu-central-1', forcePathStyle: true, credentials: { accessKeyId: 'pointme', secretAccessKey: 'pointme-local' }, requestChecksumCalculation: 'WHEN_REQUIRED' });
+    await s3.send(new sdk.CreateBucketCommand({ Bucket: 'pointme-files' }));
+    read = async (Key) => { try { return Buffer.from(await (await s3.send(new sdk.GetObjectCommand({ Bucket: 'pointme-files', Key }))).Body!.transformToByteArray()); } catch { return null; } };
+    destroy = (Key) => s3.send(new sdk.DeleteObjectsCommand({ Bucket: 'pointme-files', Delete: { Objects: [{ Key }] } }));
+  });
+  afterAll(() => { files.close(); Object.assign(settings, { S3_ENDPOINT: undefined }); });
+
+  /** A job with one photo and one voice note. */
+  async function withFiles(name: string) {
+    const client = await login(name);
+    const { body: j } = await client.post('/jobs', job).expect(201);
+    const photo = (await upload(client, j.id, JPEG).expect(201)).body.photos[0] as string;
+    const voice = (await say(client, j.id, VOICE).expect(201)).body.voice.id as string;
+    return { client, job: j.id as string, photo, voice };
+  }
+  const row = async (table: string, id: string) => (await db.query(`SELECT storage, octet_length(data) AS bytes FROM ${table} WHERE id = $1`, [id]))[0];
+
+  it('stores new files in the bucket only, and gives them only to people who may see the job', async () => {
+    const a = await withFiles('Bucket User'); const w = await worker('Bucket Worker'); const visitor = await login('Bucket Visitor');
+    expect(await row('job_photos', a.photo)).toEqual({ storage: 's3', bytes: null });
+    expect((await read(`photos/${a.photo}`))!.toString('latin1')).not.toContain('SECRET');
+    expect(Buffer.from((await w.get(`/jobs/${a.job}/photos/${a.photo}`).expect(200)).body)).toEqual(await read(`photos/${a.photo}`));
+    expect((await w.get(`/jobs/${a.job}/voice`).expect(200)).headers['content-type']).toBe('audio/wav');
+    await visitor.get(`/jobs/${a.job}/voice`).expect(404);
+    expect(await waiting()).toEqual([]);
+  });
+
+  it('copies what the database holds, compares it, and can run again', async () => {
+    settings['S3_ENDPOINT'] = undefined; const a = await withFiles('Before The Bucket'); settings['S3_ENDPOINT'] = files.endpoint;
+    expect((await row('job_photos', a.photo)).storage).toBe('db');
+    await expect(down(() => storage.copyFromDatabase())).rejects.toThrow();
+    expect((await row('job_photos', a.photo)).storage).toBe('db'); // Nothing counts as moved while the bucket is down.
+    while (await storage.copyFromDatabase());
+    const moved = await row('job_photos', a.photo); expect(moved.storage).toBe('s3'); expect(moved.bytes).toBeGreaterThan(0); // The database copy stays.
+    expect((await read(`voices/${a.voice}`))!.length).toBe((await row('job_voices', a.voice)).bytes);
+    expect(await storage.copyFromDatabase()).toBe(0);
+    await down(() => a.client.get(`/jobs/${a.job}/voice`).expect(200)); // Until then the copy also covers a bucket that is down.
+  });
+
+  it('removes a database copy only when the bucket has the same file', async () => {
+    settings['S3_ENDPOINT'] = undefined; const [good, lost] = [await withFiles('Good Copy'), await withFiles('Lost Copy')]; settings['S3_ENDPOINT'] = files.endpoint;
+    while (await storage.copyFromDatabase());
+    await destroy(`photos/${lost.photo}`);
+    const total = await storage.dropDatabaseCopies(); expect(total.kept).toBe(1); expect(total.dropped).toBeGreaterThan(0);
+    expect((await row('job_photos', good.photo)).bytes).toBeNull(); expect((await row('job_photos', lost.photo)).bytes).toBeGreaterThan(0);
+    await good.client.get(`/jobs/${good.job}/photos/${good.photo}`).expect(200); await lost.client.get(`/jobs/${lost.job}/photos/${lost.photo}`).expect(200);
+  });
+
+  it('deletes the files with the account, even when the bucket was down at that moment', async () => {
+    const [now, later] = [await withFiles('Leaves Now'), await withFiles('Leaves During Trouble')];
+    await now.client.del('/me').expect(204); await maintain();
+    expect(await read(`photos/${now.photo}`)).toBeNull(); expect(await read(`voices/${now.voice}`)).toBeNull();
+    await down(async () => { await later.client.del('/me').expect(204); await maintain(); });
+    expect(await read(`photos/${later.photo}`)).not.toBeNull(); expect(await waiting()).toEqual(expect.arrayContaining([`photos/${later.photo}`, `voices/${later.voice}`]));
+    await maintain();
+    expect(await read(`photos/${later.photo}`)).toBeNull(); expect(await read(`voices/${later.voice}`)).toBeNull(); expect(await waiting()).toEqual([]);
+  });
+
+  it('deletes the files 90 days after the job, and not a day before', async () => {
+    const [old, recent] = [await withFiles('Old Job'), await withFiles('Recent Job')];
+    for (const [a, days] of [[old, 91], [recent, 89]] as const) { await a.client.post(`/jobs/${a.job}/cancel`).expect(200); await db.query(`UPDATE jobs SET "createdAt" = now() - $2 * interval '1 day' WHERE id = $1`, [a.job, days]); }
+    await maintain();
+    expect(await read(`photos/${old.photo}`)).toBeNull(); expect(await read(`voices/${old.voice}`)).toBeNull(); expect(await row('job_photos', old.photo)).toBeUndefined();
+    expect(await read(`photos/${recent.photo}`)).not.toBeNull(); expect(await read(`voices/${recent.voice}`)).not.toBeNull();
+  });
+
+  it('leaves nothing behind after a refused upload, a second recording or a removed photo', async () => {
+    const a = await withFiles('Tidy');
+    await upload(a.client, a.job, JPEG).expect(201); await upload(a.client, a.job, JPEG).expect(201); await upload(a.client, a.job, JPEG).expect(409);
+    const [refused] = await db.query('SELECT key FROM file_removals WHERE "after" > now()') as Array<{ key: string }>;
+    expect(await read(refused!.key)).not.toBeNull();
+    await db.query(`UPDATE file_removals SET "after" = now()`); await storage.sweep(); expect(await read(refused!.key)).toBeNull(); // An hour later.
+    const next = (await say(a.client, a.job, VOICE).expect(201)).body.voice.id as string; await a.client.del(`/jobs/${a.job}/photos/${a.photo}`).expect(200);
+    await storage.sweep();
+    expect(await read(`voices/${a.voice}`)).toBeNull(); expect(await read(`photos/${a.photo}`)).toBeNull(); expect(await read(`voices/${next}`)).not.toBeNull();
+  });
 });

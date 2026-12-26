@@ -8,7 +8,7 @@ import { DataSource } from 'typeorm';
 import { CurrentUser } from '../common/auth.js';
 import { AppError } from '../common/http.js';
 import { Job, JobVoice, User } from '../db/entities.js';
-import { StorageService } from '../integrations/integrations.js';
+import { StorageService } from '../integrations/storage.js';
 import { JobsService } from './jobs.js';
 
 const invalid = () => new AppError(422, 'VOICE_INVALID', 'Record a voice note of 1 to 60 seconds.');
@@ -94,19 +94,16 @@ export class VoiceService {
     const id = randomUUID();
     const kind = this.storage.kind;
     if (kind === 's3') { if (!(await this.db.getRepository(Job).existsBy({ id: jobId, clientId: user.id }))) throw noVoice(); await this.storage.put(id, bytes, 'voices', VOICE_TYPES[type]); }
-    let old: JobVoice | null;
-    try {
-      old = await this.db.transaction(async (tx) => {
-        const job = await tx.findOne(Job, { where: { id: jobId, clientId: user.id }, lock: { mode: 'pessimistic_write' } });
-        if (!job) throw new AppError(404, 'NOT_FOUND', 'Job not found.');
-        if (!canTransition(job.status, 'cancelled')) throw new AppError(409, 'BAD_STATE', 'A voice note can only be added while the job is active.');
-        const before = await tx.findOneBy(JobVoice, { jobId });
-        if (before) await tx.delete(JobVoice, before.id);
-        await tx.insert(JobVoice, { id, jobId, type, seconds, storage: kind, data: kind === 'db' ? bytes : null });
-        return before;
-      });
-    } catch (e) { if (kind === 's3') await this.storage.remove([id], 'voices').catch(() => undefined); throw e; }
-    if (old?.storage === 's3') await this.storage.remove([old.id], 'voices');
+    await this.db.transaction(async (tx) => {
+      const job = await tx.findOne(Job, { where: { id: jobId, clientId: user.id }, lock: { mode: 'pessimistic_write' } });
+      if (!job) throw new AppError(404, 'NOT_FOUND', 'Job not found.');
+      if (!canTransition(job.status, 'cancelled')) throw new AppError(409, 'BAD_STATE', 'A voice note can only be added while the job is active.');
+      const before = await tx.findOneBy(JobVoice, { jobId });
+      if (before) { await tx.delete(JobVoice, before.id); await this.storage.remove(tx, [before], 'voices'); }
+      await tx.insert(JobVoice, { id, jobId, type, seconds, storage: kind, data: kind === 'db' ? bytes : null });
+      if (kind === 's3') await this.storage.keep(tx, id, 'voices');
+    });
+    this.storage.sweepSoon();
     return this.jobs.get(jobId, user);
   }
 
@@ -115,14 +112,14 @@ export class VoiceService {
     const { voice } = await this.jobs.get(jobId, user);
     const v = voice && await this.db.getRepository(JobVoice).findOne({ where: { id: voice.id, jobId }, select: { id: true, type: true, storage: true, data: true } });
     if (!v) throw noVoice();
-    return { type: VOICE_TYPES[v.type], bytes: v.storage === 's3' ? await this.storage.get(v.id, 'voices') : v.data! };
+    return { type: VOICE_TYPES[v.type], bytes: await this.storage.read(v, 'voices') };
   }
 
   async remove(user: User, jobId: string): Promise<JobView> {
     const v = await this.db.getRepository(JobVoice).findOneBy({ jobId, job: { clientId: user.id } });
     if (!v) throw noVoice();
-    if (v.storage === 's3') await this.storage.remove([v.id], 'voices');
-    await this.db.getRepository(JobVoice).delete(v.id);
+    await this.db.transaction(async (tx) => { await tx.delete(JobVoice, v.id); await this.storage.remove(tx, [v], 'voices'); });
+    this.storage.sweepSoon();
     return this.jobs.get(jobId, user);
   }
 }

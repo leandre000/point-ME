@@ -34,7 +34,7 @@ SANDBOX_CODE=... API_URL=https://pointme-api-staging.onrender.com node scripts/s
 
 Neon keeps a short history for point-in-time restore. The free plan covers 6 hours, which is less than NF-04 asks for.
 
-For a daily backup, set the secrets named in `.github/workflows/backup.yml` and the variable `BACKUPS_ENABLED=true`. By hand, with `pg_dump` and `gpg` installed:
+For a daily backup, follow "Backups, step by step" in [BLOCKERS](BLOCKERS.md#backups-step-by-step). By hand, with `pg_dump` and `gpg` installed:
 
 ```sh
 DATABASE_URL=... BACKUP_PASSPHRASE=... sh scripts/backup.sh backup.dump.gpg
@@ -52,7 +52,7 @@ DATABASE_URL=... BACKUP_PASSPHRASE=... sh scripts/backup.sh backup.dump.gpg
 They sign in once. Then run this in the Neon SQL editor:
 
 ```sql
-UPDATE users SET "isAdmin" = true WHERE phone = '+2507XXXXXXXX';
+UPDATE users SET "isAdmin" = true WHERE "loginEmail" = 'you@example.com';
 ```
 
 ## Common failures

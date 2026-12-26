@@ -83,7 +83,7 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 - Email: only the listed test addresses can sign in until you add the Brevo key (B13). No real email has been sent yet.
 - Google: built and tested up to Google's own page. Nobody has signed in with it on the live site (B14).
 - Payments: a stand-in approves them, and declines numbers ending in 9. On 26 December 2026 the owner ran `scripts/momo-sandbox.mjs` and MTN's sandbox approved a test payment. The same day the live API took its first payment through MTN's sandbox: 3,500 RWF for a monthly plan, recorded as `momo` and paid. Real payments still need a merchant account (B2).
-- Photos and voice notes are kept in the database, not in Cloudflare R2 (B3).
+- Photos and voice notes are kept in the database until you add the two keys for the bucket (B3).
 - Job drafts use built-in rules. No AI model is connected.
 
 **Missing**
@@ -114,6 +114,6 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 4. Ask a native speaker to correct the Kinyarwanda text (B6).
 5. Add the Brevo key and the Google client, then sign in each way yourself (B13, B14).
 6. Open a Google Play account and start its 14-day test with 12 people (B11). Then Apple, if you want iPhone (B12).
-7. Set up R2 for photos and nightly backups (B3, B10), then Expo for phone alerts (B4).
+7. Add the keys for the photo bucket and the nightly backup (B3, B10), then Expo for phone alerts (B4).
 8. Time the app on two low-cost phones (B7).
 9. Before the first real user: move to paid hosting (B5), use a new empty database, new secrets and `APP_ENV=production`, and do one real payment.

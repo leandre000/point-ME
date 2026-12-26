@@ -65,7 +65,7 @@ Every bug gets a test that fails first. Every new rule tests the refusal as well
 2. **Neon.** Create two projects in Frankfurt with PostgreSQL 17. Copy the direct connection strings.
 3. **Render.** New Blueprint, choose the repository. Fill in the empty secrets. Remove the production service from the plan until you are ready to pay.
 4. **Vercel.** Import the repository, set the root folder to apps/web, set the production branch to production. Add API_URL, NEXT_PUBLIC_SITE_URL and WEB_PROXY_SECRET.
-5. **Cloudflare R2.** Two buckets: photos and backups. A separate key for each.
+5. **Buckets.** `pointme-files` in the main Neon project and `pointme-backups` in a second one. A separate key for each: see BLOCKERS.
 6. **Expo.** Run eas init in apps/mobile. Add an EXPO_TOKEN secret in GitHub.
 7. **Backups.** Add the secrets named in backup.yml and set the variable BACKUPS_ENABLED to true.
 8. **First staff account.** Sign in once, then run in the Neon editor: UPDATE users SET "isAdmin" = true WHERE "loginEmail" = 'you@example.com';
@@ -103,8 +103,8 @@ Before public launch, pay an outside tester for a two-day review and fix everyth
 
 ## Backups
 
-- Every night at 01:23 UTC the database is exported, encrypted and copied to R2.
-- Delete copies older than 30 days with an R2 lifecycle rule.
+- Every night at 01:23 UTC the database is exported, encrypted, stored in the backup bucket, downloaded again and restored into an empty database, which is then compared.
+- The same run deletes copies older than 30 days.
 - The passphrase is kept in a password manager and on paper. Without it the backups are useless.
 - Once a quarter, restore into an empty database with scripts/restore.sh and count users and jobs. The script refuses a database that already has tables.
 

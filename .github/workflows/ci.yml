@@ -24,7 +24,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Start MinIO, so that the storage tests talk to a real S3 server
+        run: |
+          docker run -d --name bucket -p 9000:9000 -e MINIO_ROOT_USER=pointme -e MINIO_ROOT_PASSWORD=pointme-local minio/minio:RELEASE.2025-04-22T22-12-26Z server /data
+          for i in $(seq 40); do curl -sf localhost:9000/minio/health/ready && exit 0; sleep 1; done; docker logs bucket; exit 1
       - run: pnpm test:e2e
+        env: { S3_TEST_ENDPOINT: "http://localhost:9000" }
       - run: pnpm build
       - run: pnpm --filter @pointme/mobile bundle
       - run: pnpm audit --prod --audit-level high

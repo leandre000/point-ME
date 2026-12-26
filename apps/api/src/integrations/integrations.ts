@@ -197,18 +197,3 @@ export class AiService {
     } catch (e) { this.log.warn(`falling back to rules: ${String(e)}`); return rules; }
   }
 }
-
-type Folder = 'photos' | 'voices';
-/** Photo and voice bytes go to S3-compatible storage (Cloudflare R2) when its keys are set, and into the database until then. */
-@Injectable()
-export class StorageService {
-  get kind(): 'db' | 's3' { const c = config(); return c.S3_ENDPOINT && c.S3_BUCKET && c.S3_ACCESS_KEY_ID && c.S3_SECRET_ACCESS_KEY ? 's3' : 'db'; }
-  private async client() {
-    const c = config();
-    const sdk = await import('@aws-sdk/client-s3');
-    return { sdk, bucket: c.S3_BUCKET!, s3: new sdk.S3Client({ endpoint: c.S3_ENDPOINT!, region: c.S3_REGION, forcePathStyle: true, credentials: { accessKeyId: c.S3_ACCESS_KEY_ID!, secretAccessKey: c.S3_SECRET_ACCESS_KEY! } }) };
-  }
-  async put(id: string, bytes: Buffer, folder: Folder = 'photos', type = 'image/jpeg'): Promise<void> { const { sdk, s3, bucket } = await this.client(); await s3.send(new sdk.PutObjectCommand({ Bucket: bucket, Key: `${folder}/${id}`, Body: bytes, ContentType: type })); }
-  async get(id: string, folder: Folder = 'photos'): Promise<Buffer> { const { sdk, s3, bucket } = await this.client(); const r = await s3.send(new sdk.GetObjectCommand({ Bucket: bucket, Key: `${folder}/${id}` })); return Buffer.from(await r.Body!.transformToByteArray()); }
-  async remove(ids: string[], folder: Folder = 'photos'): Promise<void> { if (!ids.length) return; const { sdk, s3, bucket } = await this.client(); await s3.send(new sdk.DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: ids.map((id) => ({ Key: `${folder}/${id}` })) } })); }
-}
