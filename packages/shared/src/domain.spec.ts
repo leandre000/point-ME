@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approximate, canTransition, distanceKm, draftJob, errorText, etaText, formatRwf, inServiceArea, JOB_STATUSES, KIGALI, LOCALES, MESSAGE_KEYS, needsPlan, nextLevel, phoneSchema, t, trustLevel } from './index.js';
+import { approximate, canTransition, CATEGORIES, createJobSchema, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, ICONS, inServiceArea, JOB_STATUSES, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, needsPlan, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
 
 describe('paywall rule', () => {
   const now = new Date('2027-04-01');
@@ -43,3 +43,9 @@ describe('text', () => {
   });
 });
 it('formats francs', () => expect(formatRwf(1234567)).toBe('RWF 1,234,567'));
+describe('choosing a day', () => {
+  it('always means Kigali time', () => { expect(fromKigali('2027-03-02T09:30')).toBe('2027-03-02T07:30:00.000Z'); expect(toKigali(new Date('2027-03-02T07:30:00Z'))).toBe('2027-03-02T09:30'); expect(momentText('en', '2027-03-02T07:30:00Z')).toContain('09:30'); });
+  it('turns the start into an arrival time an offer accepts', () => { const now = Date.parse('2027-03-01T00:00:00Z'); expect(minutesUntil('2027-03-01T02:00:00Z', now)).toBe(120); expect(minutesUntil('2027-02-01T00:00:00Z', now)).toBe(5); expect(minutesUntil('2027-04-01T00:00:00Z', now)).toBe(10_080); });
+  it('needs a flexible job', () => { const base = { category: 'plumbing', title: 'Leaking tap', suggestedPrice: 5000, area: 'Remera', lat: -1.95, lng: 30.1, startsAt: new Date(Date.now() + 86_400_000).toISOString() }; expect(createJobSchema.safeParse({ ...base, urgency: 'flexible' }).success).toBe(true); expect(createJobSchema.safeParse({ ...base, urgency: 'now' }).success).toBe(false); });
+});
+describe('icons', () => { it.each(CATEGORIES.map((c) => c.id))('has one for %s', (id) => expect(ICONS[id]).toBeDefined()); });

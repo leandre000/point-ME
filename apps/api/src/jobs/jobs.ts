@@ -2,13 +2,13 @@ import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post } fro
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, canTransition, createJobSchema, createOfferSchema, distanceKm, draftSchema, getCategory, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, nearbySchema, reportSchema, reviewSchema, type CreateJob, type CreateOffer, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
+import { approximate, canTransition, createJobSchema, createOfferSchema, distanceKm, draftSchema, getCategory, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
 import { DataSource, EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { CurrentUser } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
-import { Job, Message, Offer, Report, Review, User, WorkerProfile } from '../db/entities.js';
+import { Job, Message, Offer, Report, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { AiService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
 import { boxSql, distanceSql, personView, type Nearby } from '../users/users.js';
@@ -31,6 +31,7 @@ export class JobsService {
     return {
       id: job.id, category: job.category, title: job.title, description: job.description, suggestedPrice: job.suggestedPrice, agreedPrice: role !== 'viewer' ? job.agreedPrice : null,
       urgency: job.urgency, status, area: job.area, ...(exact ? { lat: job.lat, lng: job.lng } : approximate(job)), exactLocation: exact,
+      startsAt: job.startsAt?.toISOString() ?? null, askedForMe: job.askedWorkerId === viewer.id,
       distanceKm: from ? Math.round(distanceKm(from, job) * 10) / 10 : null, createdAt: job.createdAt.toISOString(), expiresAt: job.expiresAt.toISOString(), role,
       clientDone: Boolean(job.clientDoneAt), workerDone: Boolean(job.workerDoneAt), client: personView(job.client), worker: job.worker ? personView(job.worker) : null,
       offers: offers.toSorted((a, b) => a.price - b.price).map((o) => ({ id: o.id, price: o.price, etaMinutes: o.etaMinutes, message: o.message, status: o.status, createdAt: o.createdAt.toISOString(), worker: personView(o.worker) })),
@@ -48,32 +49,52 @@ export class JobsService {
     return this.view(job, viewer, viewer.worker, await this.reviews.existsBy({ jobId: id, authorId: viewer.id }));
   }
 
+  /** Once a trade has enough finished jobs, the guide shows what people really paid: the middle half, rounded to 500. */
+  async price(draft: JobDraft): Promise<JobDraft> {
+    const [r] = await this.db.query(`SELECT count(*)::int AS n, percentile_cont(0.25) WITHIN GROUP (ORDER BY "agreedPrice") AS low, percentile_cont(0.75) WITHIN GROUP (ORDER BY "agreedPrice") AS high FROM jobs WHERE category = $1 AND status = 'completed' AND "completedAt" > now() - interval '180 days'`, [draft.category]) as Array<{ n: number; low: number | null; high: number | null }>;
+    if (!r || r.n < MIN_PRICES || r.low === null || r.high === null) return draft;
+    const round = (x: number) => Math.max(1000, Math.round(x / 500) * 500);
+    return { ...draft, priceMin: round(r.low), priceMax: round(r.high), priceSource: 'finished_jobs' };
+  }
+
   async create(user: User, input: CreateJob): Promise<JobView> {
     if (!user.name) throw new AppError(409, 'NAME_REQUIRED', 'Add your name first so workers know who they are helping.');
     if (!inServiceArea(input)) throw new AppError(409, 'OUT_OF_AREA', 'PointMe is only open in Kigali for now.');
+    if (input.askedWorkerId) await this.checkAsked(user, input.askedWorkerId, input.category);
     const { job, repeated } = await this.db.transaction(async (tx) => {
       // Locking the person makes the limit and the repeat check hold when several requests arrive together.
       await tx.findOneOrFail(User, { where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
       const earlier = input.requestKey ? await tx.findOneBy(Job, { clientId: user.id, requestKey: input.requestKey }) : null;
       if (earlier) return { job: earlier, repeated: true };
       if ((await tx.countBy(Job, { clientId: user.id, status: 'open', expiresAt: MoreThan(new Date()) })) >= MAX_OPEN_JOBS) throw new AppError(409, 'TOO_MANY_OPEN', `You already have ${MAX_OPEN_JOBS} open jobs. Close one first.`);
-      return { job: await tx.save(Job, { ...input, clientId: user.id, status: 'open' as const, expiresAt: new Date(Date.now() + JOB_LIFETIME_HOURS[input.urgency] * 3_600_000) }), repeated: false };
+      return { job: await tx.save(Job, { ...input, clientId: user.id, status: 'open' as const, expiresAt: input.startsAt ? new Date(input.startsAt) : new Date(Date.now() + JOB_LIFETIME_HOURS[input.urgency] * 3_600_000) }), repeated: false };
     });
     if (repeated) return this.get(job.id, user);
     const near = await this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id').where(boxSql('w')).andWhere(`${distanceSql('w')} <= w."radiusKm"`).andWhere('w."isAvailable" AND :category = ANY(w.skills) AND w."userId" <> :me AND u."suspendedAt" IS NULL')
       .setParameters({ lat: input.lat, lng: input.lng, r: 20, category: input.category, me: user.id }).limit(200).getRawMany<{ id: string }>();
-    await this.alerts.tell(near.map((n) => n.id), 'alertNewJob', { area: job.area, title: job.title }, job.id);
+    const asked = input.askedWorkerId;
+    if (asked) await this.alerts.tell([asked], 'alertAsked', { name: user.name, title: job.title }, job.id);
+    await this.alerts.tell(near.map((n) => n.id).filter((id) => id !== asked), 'alertNewJob', { area: job.area, title: job.title }, job.id);
     return this.get(job.id, user);
+  }
+
+  /** You can ask for someone you saved or worked with, so nobody can send alerts to strangers one by one. */
+  private async checkAsked(user: User, workerId: string, category: string): Promise<void> {
+    const w = await this.workers.findOne({ where: { userId: workerId }, relations: { user: true } });
+    const known = await this.db.getRepository(SavedWorker).existsBy({ clientId: user.id, workerId }) || await this.jobs.existsBy({ clientId: user.id, workerId, status: 'completed' });
+    if (!w || !known || w.user.suspendedAt || workerId === user.id) throw new AppError(404, 'NOT_FOUND', 'We could not find that worker.');
+    if (!w.skills.some((s) => s === category)) throw new AppError(409, 'ASKED_SKILL', 'This worker does not do that kind of work.');
   }
 
   async nearby(user: User, q: Nearby): Promise<JobView[]> {
     const qb = this.jobs.createQueryBuilder('j').leftJoinAndSelect('j.client', 'c').leftJoinAndSelect('c.worker', 'cw').leftJoinAndSelect('j.photos', 'p').leftJoinAndSelect('j.offers', 'o').leftJoinAndSelect('o.worker', 'ow').leftJoinAndSelect('ow.worker', 'oww')
-      .where(`j.status = 'open' AND j."expiresAt" > now() AND j."clientId" <> :me AND c."suspendedAt" IS NULL`).andWhere(boxSql('j')).andWhere(`${distanceSql('j')} <= :r`)
+      .where(`j.status = 'open' AND j."expiresAt" > now() AND j."clientId" <> :me AND c."suspendedAt" IS NULL`).andWhere(`((${boxSql('j')} AND ${distanceSql('j')} <= :r) OR j."askedWorkerId" = :me)`)
       .setParameters({ me: user.id, lat: q.lat, lng: q.lng, r: q.radiusKm }).orderBy('j.createdAt', 'DESC').take(50);
     if (q.category) qb.andWhere('j.category = :category', { category: q.category });
     // A worker cannot answer other trades, so they are left out unless asked for.
     else if (user.worker) qb.andWhere('j.category = ANY(:skills)', { skills: user.worker.skills });
-    return (await qb.getMany()).map((j) => this.view(j, user, q));
+    // Jobs that ask for this worker by name come first.
+    return (await qb.getMany()).map((j) => this.view(j, user, q)).toSorted((a, b) => Number(b.askedForMe) - Number(a.askedForMe));
   }
 
   async mine(user: User): Promise<JobView[]> {
@@ -204,7 +225,7 @@ const messageView = (m: Message): MessageView => ({ id: m.id, jobId: m.jobId, se
 @ApiTags('jobs') @ApiBearerAuth() @Controller()
 export class JobsController {
   constructor(private readonly svc: JobsService, private readonly ai: AiService) {}
-  @Post('ai/draft-job') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) draft(@ZBody(draftSchema) b: { text: string }) { return this.ai.draft(b.text); }
+  @Post('ai/draft-job') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) async draft(@ZBody(draftSchema) b: { text: string }) { return this.svc.price(await this.ai.draft(b.text)); }
   @Post('jobs') create(@CurrentUser() u: User, @ZBody(createJobSchema) b: CreateJob) { return this.svc.create(u, b); }
   @Get('jobs/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearby(u, q); }
   @Get('jobs/mine') mine(@CurrentUser() u: User) { return this.svc.mine(u); }

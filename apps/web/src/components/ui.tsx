@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { api, RequestError } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { Icon } from './icon';
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
@@ -81,9 +82,9 @@ export function Person({ p, link = false }: { p: PersonView; link?: boolean }) {
       <div className="min-w-0">
         <p className="truncate font-semibold">{link ? <Link href={`/app/people/${p.id}`} className="inline-block py-2 underline decoration-line underline-offset-4 hover:decoration-moss">{p.name}</Link> : p.name}</p>
         <p className="flex flex-wrap gap-x-3 text-sm text-slate">
-          <span>{p.ratingCount ? t('rating', { avg: p.ratingAvg, n: p.ratingCount }) : t('newHere')}</span>
+          <span className="inline-flex items-center gap-1">{p.ratingCount > 0 && <Icon name="starFill" size={14} className="text-moss" />}{p.ratingCount ? t('rating', { avg: p.ratingAvg, n: p.ratingCount }) : t('newHere')}</span>
           {p.trustLevel !== 'new' && <span>{t(LEVEL[p.trustLevel])}</span>}
-          {p.idVerified && <span className="font-semibold text-moss">{t('idChecked')}</span>}
+          {p.idVerified && <span className="inline-flex items-center gap-1 font-semibold text-moss"><Icon name="shieldFill" size={16} />{t('idChecked')}</span>}
         </p>
       </div>
     </div>
@@ -95,10 +96,10 @@ export function PriceStepper({ value, onChange, label }: { value: number; onChan
   const round = 'grid size-14 shrink-0 cursor-pointer place-items-center rounded-full border border-slate/50 bg-white font-display text-2xl font-bold hover:bg-mist';
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl bg-mist p-3">
-      <button type="button" className={round} aria-label={`${label}: -500`} onClick={() => step(-500)}>−</button>
+      <button type="button" className={round} aria-label={`${label}: -500`} onClick={() => step(-500)}><Icon name="minus" /></button>
       <label className="grid min-w-0 text-center"><span className="sr-only">{label}</span><span className="text-sm text-slate" aria-hidden="true">RWF</span>
         <input className="w-full min-w-0 rounded-xl bg-transparent text-center font-display text-4xl font-bold" inputMode="numeric" pattern="[0-9]*" value={value || ''} onChange={(e) => onChange(Math.min(2_000_000, Number(e.target.value.replace(/\D/g, ''))))} required /></label>
-      <button type="button" className={round} aria-label={`${label}: +500`} onClick={() => step(500)}>+</button>
+      <button type="button" className={round} aria-label={`${label}: +500`} onClick={() => step(500)}><Icon name="plus" /></button>
     </div>
   );
 }

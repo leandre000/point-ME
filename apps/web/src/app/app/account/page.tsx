@@ -2,6 +2,7 @@
 import type { MeView } from '@pointme/shared';
 import Link from 'next/link';
 import { useState } from 'react';
+import { Icon } from '@/components/icon';
 import { ErrorNote, Notice, useAction } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -28,8 +29,8 @@ export default function Account() {
         <label className="grid gap-2 font-medium"><span>{t('email')} <span className="font-normal text-slate">({t('optional')})</span></span><input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
         <ErrorNote code={error} />{saved && <Notice tone="info">{t('saved')}</Notice>}<button className="btn btn-main" disabled={busy}>{t('save')}</button>
       </form>
-      <div className="grid gap-3"><Link href="/app/work/profile" className="btn btn-line">{t(me.worker ? 'editWorker' : 'offerSkills')}</Link>{me.worker && <Link href="/plan" className="btn btn-line">{t('plan')}</Link>}<button className="btn btn-line" disabled={busy} onClick={() => void download()}>{t('exportData')}</button><button className="btn btn-line" disabled={busy} onClick={() => void leave()}>{t('signOut')}</button><button className="btn btn-line text-signal-ink" disabled={busy} onClick={remove}>{t('deleteAccount')}</button></div>
-      <nav className="flex gap-6 text-sm"><Link className="py-3 underline" href="/privacy">{t('privacy')}</Link><Link className="py-3 underline" href="/terms">{t('terms')}</Link></nav>
+      <div className="grid gap-3"><Link href="/app/work/profile" className="btn btn-line">{t(me.worker ? 'editWorker' : 'offerSkills')}</Link>{me.worker && <Link href="/plan" className="btn btn-line">{t('plan')}</Link>}<button className="btn btn-line" disabled={busy} onClick={() => void download()}><Icon name="download" />{t('exportData')}</button><button className="btn btn-line" disabled={busy} onClick={() => void leave()}><Icon name="signOut" />{t('signOut')}</button><button className="btn btn-line text-signal-ink" disabled={busy} onClick={remove}><Icon name="trash" />{t('deleteAccount')}</button></div>
+      <nav className="flex flex-wrap gap-x-6 text-sm"><Link className="py-3 underline" href="/get">{t('getApp')}</Link><Link className="py-3 underline" href="/help">{t('help')}</Link><Link className="py-3 underline" href="/privacy">{t('privacy')}</Link><Link className="py-3 underline" href="/terms">{t('terms')}</Link></nav>
     </div>
   );
 }

@@ -57,7 +57,7 @@ async function postJob(page: Page, words: string): Promise<string> {
 test('public pages at phone and desktop widths, in three languages', async ({ page }) => {
   for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) {
     await page.setViewportSize(viewport);
-    for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
+    for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/delete-account', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
   }
   await page.goto('/');
   for (const [lang, words] of [['rw', 'Injira'], ['fr', 'Se connecter'], ['en', 'Sign in']] as const) { await page.getByRole('combobox').selectOption(lang); await expect(page.getByRole('link', { name: words })).toBeVisible(); }
@@ -124,6 +124,8 @@ test('client, worker and staff: from request to review, then a report', async ({
   await client.getByRole('radio', { name: '5 of 5' }).check({ force: true });
   await client.getByRole('button', { name: 'Send review' }).click();
   await expect(client.getByText('Finished and reviewed.')).toBeVisible();
+  await client.getByRole('link', { name: 'Ask Eric Plumber again' }).click();
+  await expect(client.getByText('You are asking Eric Plumber first.')).toBeVisible();
   await client.goto('/app/alerts');
   await look(client, 'client-alerts');
   await client.goto('/app/account');
@@ -182,4 +184,46 @@ test('offline: the page says so and keeps what was typed', async ({ browser }) =
   await client.context().setOffline(false);
   await client.getByRole('button', { name: 'Continue' }).click();
   await expect(client.getByLabel('Neighbourhood')).toBeVisible();
+});
+
+test('hire again: save a worker, ask them by name for a chosen day', async ({ browser }) => {
+  // Runs after the first journey, so these two know each other and Eric's ID is checked.
+  const client = await person(browser, '0780000002', 'Aline Client');
+  const worker = await person(browser, '0780000003', 'Eric Plumber');
+  await client.goto('/app');
+  await client.getByRole('link', { name: /pipe/i }).first().click();
+  await client.locator('a[href^="/app/people/"]').first().click();
+  await client.getByRole('button', { name: 'Save worker' }).click();
+  await expect(client.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true');
+  await look(client, 'person-saved');
+  await client.goto('/app');
+  await expect(client.getByRole('heading', { name: 'Your saved workers' })).toBeVisible();
+  await look(client, 'client-home-saved');
+  await client.getByRole('link', { name: 'Ask Eric Plumber again' }).click();
+  await client.getByLabel('Describe it in your own words').fill('Fit a new kitchen tap');
+  await client.getByRole('button', { name: 'Continue' }).click();
+  await client.getByLabel('When').selectOption('day');
+  const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  await client.getByLabel('Day and time').fill(`${day}T09:30`);
+  await client.getByLabel('Neighbourhood').fill('Kimironko');
+  await client.getByRole('button', { name: 'Use my location' }).click();
+  await look(client, 'job-form-day');
+  await client.getByRole('button', { name: 'Send to nearby workers' }).click();
+  await expect(client.getByText(/^Starts .*09:30/)).toBeVisible();
+  await worker.goto('/app/work');
+  await expect(worker.getByText('Asked for you')).toBeVisible();
+  await look(worker, 'worker-feed-asked');
+  await worker.getByRole('button', { name: 'Send offer' }).first().click();
+  await expect(worker.getByLabel('When can you arrive?')).toHaveCount(0); // the client already chose
+  await worker.getByRole('button', { name: 'Send offer' }).first().click();
+  await expect(worker.getByText('Your offer is with the client.').first()).toBeVisible();
+  await client.getByRole('button', { name: /^Accept RWF/ }).click();
+  await client.context().grantPermissions(['clipboard-write', 'clipboard-read']);
+  await client.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined }); });
+  await client.getByRole('button', { name: 'Tell someone you trust' }).click();
+  await expect(client.getByText('Copied. Paste it in a message.')).toBeVisible();
+  const shared = await client.evaluate(() => navigator.clipboard.readText());
+  expect(shared).toContain('Eric Plumber');
+  expect(shared).not.toMatch(/\+?250|-1\.9/); // never a phone number or an exact place
+  await look(client, 'client-matched-tell');
 });

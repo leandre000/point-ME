@@ -218,7 +218,31 @@ const text = {
   alertDisputed: ['"{title}" is under review by our team', '"{title}" irimo gusuzumwa n’itsinda ryacu', '« {title} » est examiné par notre équipe'],
   alertResolved: ['Our review of "{title}" is finished', 'Isuzuma rya "{title}" ryarangiye', 'Notre examen de « {title} » est terminé'],
   alertVerified: ['Your ID check is recorded. You can now send offers in every trade you listed.', 'Indangamuntu yawe yemejwe. Ushobora gutanga ibiciro mu mirimo yose wanditse.', 'Votre identité est vérifiée. Vous pouvez faire des offres dans tous vos métiers.'],
+  alertAsked: ['{name} asked for you: {title}', '{name} yagusabye: {title}', '{name} vous demande : {title}'],
+  // Hire again, choose a day, tell someone
+  saveWorker: ['Save worker', 'Bika umukozi', 'Garder cet artisan'],
+  savedWorker: ['Saved', 'Yabitswe', 'Gardé'],
+  savedWorkers: ['Your saved workers', 'Abakozi wabitse', 'Vos artisans gardés'],
+  noSaved: ['Save a worker you like, and you can ask for them by name next time.', 'Bika umukozi wakunze, ubutaha uzamusabe mu izina.', 'Gardez un artisan que vous appréciez pour le redemander.'],
+  askAgain: ['Ask {name} again', 'Ongera usabe {name}', 'Redemander {name}'],
+  askingFor: ['You are asking {name} first. Others nearby can answer too.', 'Urabanza kubaza {name}. Abandi bari hafi na bo bashobora gusubiza.', 'Vous demandez d’abord {name}. D’autres peuvent aussi répondre.'],
+  askedYou: ['Asked for you', 'Ni wowe basabye', 'Vous demande'],
+  chooseDay: ['Choose a day', 'Hitamo umunsi', 'Choisir un jour'],
+  startTime: ['Day and time', 'Umunsi n’isaha', 'Jour et heure'],
+  anyTime: ['Any time', 'Igihe icyo ari cyo cyose', 'N’importe quand'],
+  startsOn: ['Starts {when}', 'Bitangira {when}', 'Début {when}'],
+  tomorrow: ['Tomorrow', 'Ejo', 'Demain'],
+  guideReal: ['People usually paid {min} to {max}', 'Abantu bakunze kwishyura {min} kugeza kuri {max}', 'Les gens ont payé en général {min} à {max}'],
+  tellSomeone: ['Tell someone you trust', 'Bwira uwo wizeye', 'Prévenir un proche'],
+  tellSomeoneHint: ['Send a friend who is coming and when.', 'Ohereza inshuti amakuru y’uza n’igihe.', 'Envoyez à un proche qui vient et quand.'],
+  tellText: ['{name} is coming to help me through PointMe. Job: {title}, {area}. {id}', '{name} aje kumfasha binyuze kuri PointMe. Akazi: {title}, {area}. {id}', '{name} vient m’aider via PointMe. Travail : {title}, {area}. {id}'],
+  copied: ['Copied. Paste it in a message.', 'Byakoporowe. Bishyire mu butumwa.', 'Copié. Collez-le dans un message.'],
+  memberSince: ['On PointMe since {when}', 'Kuri PointMe kuva {when}', 'Sur PointMe depuis {when}'],
+  help: ['Help', 'Ubufasha', 'Aide'],
+  getApp: ['Get the app', 'Shyiramo porogaramu', 'Installer l’application'],
+  menu: ['Menu', 'Ibikubiyemo', 'Menu'],
   // Errors, by server code
+  'error.ASKED_SKILL': ['This worker does not do that kind of work. Pick another kind, or send it to everyone.', 'Uyu mukozi ntakora uwo murimo. Hitamo undi, cyangwa ubyohereze bose.', 'Cet artisan ne fait pas ce type de travail. Changez-le ou envoyez à tous.'],
   'error.NETWORK': ['No connection. Check your internet and try again.', 'Nta interineti. Reba umurongo wawe wongere ugerageze.', 'Pas de connexion. Vérifiez votre internet et réessayez.'],
   'error.NO_LOCATION': ['We could not get your location. Tap the map instead.', 'Ntitwashoboye kubona aho uri. Kanda ku ikarita.', 'Position introuvable. Touchez la carte.'],
   'error.UNKNOWN': ['Something went wrong. Please try again.', 'Habaye ikibazo. Ongera ugerageze.', 'Un problème est survenu. Réessayez.'],
@@ -276,3 +300,8 @@ export function etaText(locale: Locale, minutes: number): string {
   if (minutes < 120) return t(locale, 'minutes', { n: minutes });
   return t(locale, 'hours', { n: Math.round(minutes / 60) });
 }
+
+const DATES: Record<Locale, string> = { en: 'en-GB', fr: 'fr-FR', rw: 'rw-RW' };
+/** A chosen day and time, always in Kigali time. */
+export const momentText = (locale: Locale, iso: string): string => new Date(iso).toLocaleString(DATES[locale], { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Kigali' });
+export const monthText = (locale: Locale, month: string): string => new Date(`${month}-15T12:00:00Z`).toLocaleDateString(DATES[locale], { month: 'long', year: 'numeric', timeZone: 'Africa/Kigali' });

@@ -10,6 +10,9 @@ export interface JobView {
   urgency: 'now' | 'today' | 'flexible'; status: JobStatus; area: string; lat: number; lng: number; exactLocation: boolean;
   distanceKm: number | null; createdAt: string; expiresAt: string; role: 'client' | 'worker' | 'viewer';
   clientDone: boolean; workerDone: boolean; client: PersonView; worker: PersonView | null; offers: OfferView[]; offerCount: number; reviewedByMe: boolean;
+  startsAt: string | null;
+  /** The client asked for the person looking at this job by name. */
+  askedForMe: boolean;
   /** Photo IDs. Load each from /jobs/:id/photos/:photoId. */
   photos: string[];
   /** Only present for the two matched people, while the job is active. */
@@ -20,7 +23,8 @@ export interface MeView { id: string; phone: string; name: string; email: string
 export interface AlertView { id: string; key: MessageKey; values: Record<string, string>; jobId: string | null; createdAt: string; read: boolean }
 export interface WorkerNearView extends PersonView { skills: CategoryId[]; lat: number; lng: number }
 export interface ReviewView { id: string; stars: number; comment: string; createdAt: string }
-export interface ProfileView extends PersonView { skills: CategoryId[]; reviews: ReviewView[] }
+/** `saved` is about the person looking, not the profile. `memberSince` is a month, such as 2026-12. */
+export interface ProfileView extends PersonView { skills: CategoryId[]; reviews: ReviewView[]; saved: boolean; isWorker: boolean; memberSince: string }
 export interface SiteView { sandbox: boolean }
 export interface AdminReportView { id: string; reason: string; details: string; createdAt: string; jobId: string; jobTitle: string; jobStatus: JobStatus; reporter: { id: string; name: string; phone: string }; subject: { id: string; name: string; phone: string } }
 export interface AdminWorkerView { id: string; name: string; phone: string; headline: string; skills: CategoryId[] }

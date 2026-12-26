@@ -63,6 +63,7 @@ beforeAll(async () => {
   setup(app);
   db = app.get(DataSource);
   await db.dropDatabase();
+  await db.query('DROP FUNCTION IF EXISTS audit_logs_are_permanent() CASCADE'); // So the tests can run again on the same database.
   await db.runMigrations();
   const { ThrottlerStorage } = await import('@nestjs/throttler');
   const storage = app.get(ThrottlerStorage) as { increment: unknown };
@@ -386,5 +387,69 @@ describe('erasure and records', () => {
   it('keeps the audit log unchangeable, even with direct database access', async () => {
     await expect(db.query('UPDATE audit_logs SET action = \'x\'')).rejects.toThrow(/cannot be changed/);
     await expect(db.query('DELETE FROM audit_logs')).rejects.toThrow(/cannot be changed/);
+  });
+});
+
+describe('hire again', () => {
+  const later = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  it('keeps a private list of saved workers', async () => {
+    const [c, w, other] = [await login('Saver'), await worker('Saved W'), await login('Not A Worker')];
+    await c.put(`/me/saved/${w.id}`, {}).expect(204);
+    await c.put(`/me/saved/${w.id}`, {}).expect(204); // saving twice changes nothing
+    const { body: list } = await c.get('/me/saved').expect(200);
+    expect(list.map((p: { id: string }) => p.id)).toEqual([w.id]);
+    expect(JSON.stringify(list)).not.toContain(w.phone);
+    expect((await c.get(`/people/${w.id}`)).body).toMatchObject({ saved: true, isWorker: true });
+    expect((await other.get(`/people/${w.id}`)).body.saved).toBe(false);
+    expect((await w.get('/me/saved')).body).toEqual([]);
+    expect((await c.get('/me/export')).body.savedWorkers).toEqual(['Saved W']);
+    await c.put(`/me/saved/${other.id}`, {}).expect(404); // not a worker
+    await c.put(`/me/saved/${c.id}`, {}).expect(404);
+    await api().get('/v1/me/saved').expect(401);
+    await c.del(`/me/saved/${w.id}`).expect(204);
+    expect((await c.get('/me/saved')).body).toEqual([]);
+    await c.put(`/me/saved/${w.id}`, {}).expect(204);
+    await w.del('/me').expect(204);
+    expect((await c.get('/me/saved')).body).toEqual([]);
+  });
+  it('asks a known worker first, even outside their usual area, and still lets others answer', async () => {
+    const [c, w, near] = [await login('Asker'), await worker('Asked W'), await worker('Near W')];
+    await c.post('/jobs', { ...job, askedWorkerId: w.id }).expect(404); // a stranger
+    await finish(c, w); // now they know each other
+    await w.put('/me/worker', { headline: 'Pipes', skills: ['plumbing'], lat: -1.99, lng: 30.02, radiusKm: 1 }).expect(200);
+    expect((await c.post('/jobs', { ...job, category: 'gardening', askedWorkerId: w.id }).expect(409)).body.code).toBe('ASKED_SKILL');
+    const { body: older } = await c.post('/jobs', { ...job, askedWorkerId: w.id }).expect(201);
+    await c.post('/jobs', { ...job, title: 'A newer job for everyone' }).expect(201);
+    const far = (await w.get('/jobs/nearby?lat=-1.99&lng=30.02&radiusKm=1').expect(200)).body;
+    expect(far.map((j: { id: string }) => j.id)).toEqual([older.id]);
+    expect(far[0]).toMatchObject({ askedForMe: true, exactLocation: false, contactPhone: null });
+    const wide = (await w.get('/jobs/nearby?lat=-1.93781&lng=30.12624&radiusKm=5')).body;
+    expect(wide[0].id).toBe(older.id);
+    const seen = (await near.get(`/jobs/${older.id}`)).body;
+    expect(seen.askedForMe).toBe(false);
+    expect(JSON.stringify(seen)).not.toContain(w.id); // who was asked stays private
+    await near.post(`/jobs/${older.id}/offers`, { price: 7000, etaMinutes: 60 }).expect(201);
+    const keys = async (a: Actor) => (await a.get('/alerts')).body.filter((x: { jobId: string }) => x.jobId === older.id).map((x: { key: string }) => x.key);
+    expect(await keys(w)).toEqual(['alertAsked']);
+    expect(await keys(near)).toEqual(['alertNewJob']);
+  });
+  it('waits for offers until the chosen time, and refuses times that make no sense', async () => {
+    const c = await login('Planner');
+    const startsAt = later(48);
+    const { body: j } = await c.post('/jobs', { ...job, urgency: 'flexible', startsAt }).expect(201);
+    expect(j).toMatchObject({ startsAt, expiresAt: startsAt });
+    await c.post('/jobs', { ...job, urgency: 'now', startsAt }).expect(422);
+    await c.post('/jobs', { ...job, urgency: 'flexible', startsAt: later(0.5) }).expect(422);
+    await c.post('/jobs', { ...job, urgency: 'flexible', startsAt: later(24 * 8) }).expect(422);
+    await c.post('/jobs', { ...job, urgency: 'flexible', startsAt: 'tomorrow' }).expect(422);
+  });
+  it('shows real prices only after ten finished jobs', async () => {
+    const [c, w] = [await login('Prices'), await worker('Prices W', true, ['painting'])];
+    const add = (count: number, price: number) => db.query(`INSERT INTO jobs ("clientId", "workerId", category, title, description, "suggestedPrice", "agreedPrice", urgency, status, area, lat, lng, "expiresAt", "completedAt") SELECT $1, $2, 'painting', 'Paint', '', $4::int, $4::int, 'today', 'completed', 'Remera', -1.94, 30.12, now(), now() FROM generate_series(1, $3::int)`, [c.id, w.id, count, price]);
+    const guide = async () => (await c.post('/ai/draft-job', { text: 'paint my living room walls' }).expect(200)).body;
+    await add(9, 20_200);
+    expect((await guide()).priceSource).toBe('guide');
+    await add(3, 40_000);
+    expect(await guide()).toMatchObject({ category: 'painting', priceSource: 'finished_jobs', priceMin: 20_000, priceMax: 25_000 });
   });
 });

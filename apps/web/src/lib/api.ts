@@ -25,7 +25,7 @@ async function run<T>(method: Method, path: string, body: unknown, quiet: boolea
   } catch { throw new RequestError('NETWORK', 0); }
   const data: unknown = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401 && !quiet && !path.startsWith('/auth')) location.assign(`/login?next=${encodeURIComponent(location.pathname)}`);
+    if (res.status === 401 && !quiet && !path.startsWith('/auth')) location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
     throw new RequestError((data as ApiError | null)?.code ?? 'UNKNOWN', res.status);
   }
   return data as T;

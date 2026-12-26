@@ -1,61 +1,51 @@
-import { CATEGORIES, formatRwf, PLANS, t, type Locale } from '@pointme/shared';
+import { CATEGORIES, formatRwf, PLANS, t } from '@pointme/shared';
+import Image from 'next/image';
 import Link from 'next/link';
-import { Logo, SandboxBar } from '@/components/ui';
-import { LanguagePicker } from '@/lib/i18n';
+import { Icon } from '@/components/icon';
+import { DownloadButton, SiteFooter, SiteHeader } from '@/components/site/frame';
+import { PhoneShot, Steps, Streets } from '@/components/site/motion';
+import { site } from '@/components/site/text';
+import { SandboxBar } from '@/components/ui';
 import { pageLocale } from '@/lib/language';
-
-/** Text used only on this page. Kinyarwanda and French are first drafts (docs/BLOCKERS.md, B6). */
-const copy: Record<Locale, { lead: string; steps: Array<[string, string]>; stepsTitle: string; ask: string; keep: string; keepText: string; plans: string; workers: string; example: string; job: string; near: [string, string] }> = {
-  en: {
-    lead: 'Tell us what needs fixing. Skilled people in your Kigali neighbourhood answer with a price. You choose.',
-    stepsTitle: 'Three steps, no phone tag',
-    steps: [['Say what is wrong', 'Write it the way you would text a friend. PointMe picks the trade and suggests a starting price.'], ['Compare real offers', 'Nearby workers send their price and arrival time. You see their reviews and whether their ID was checked.'], ['Pay them directly', 'Agree, get it done, pay by cash or Mobile Money. We take nothing from the job.']],
-    ask: 'What people ask for', keep: 'Workers keep 100%', keepText: 'Your first two finished jobs are free. After that, a flat plan lets you send as many offers as you like. No cut of your work, ever.',
-    plans: 'See plans', workers: 'For workers', example: 'Example job. Prices are illustrative.', job: 'Kitchen pipe is leaking', near: ['Plumber, 0.6 km away', 'Plumber, 1.4 km away'],
-  },
-  rw: {
-    lead: 'Tubwire igikeneye gukorwa. Abahanga bo mu gace utuyemo i Kigali bagusubize n’igiciro. Ni wowe uhitamo.',
-    stepsTitle: 'Intambwe eshatu gusa',
-    steps: [['Vuga ikibazo', 'Cyandike nk’uko wakibwira inshuti. PointMe ihitamo umwuga ikanagusaba igiciro fatizo.'], ['Gereranya ibiciro', 'Abakozi bari hafi bohereza igiciro n’igihe bazagerera aho. Ubona ibitekerezo n’uko indangamuntu yabo yarebwe.'], ['Ishyura umukozi ako kanya', 'Mwumvikane, akazi gakorwe, wishyure mu ntoki cyangwa kuri Mobile Money. Nta cyo dukuraho.']],
-    ask: 'Ibyo abantu basaba', keep: 'Umukozi atwara 100%', keepText: 'Imirimo ibiri ya mbere urangije ni ubuntu. Nyuma yaho, ifatabuguzi rikwemerera kohereza ibiciro byose ushaka. Nta mugabane dufata.',
-    plans: 'Reba amafatabuguzi', workers: 'Abakozi', example: 'Urugero. Ibiciro ni ibyo gusobanura gusa.', job: 'Itiyo yo mu gikoni iravuza', near: ['Umupolombiye, kuri km 0.6', 'Umupolombiye, kuri km 1.4'],
-  },
-  fr: {
-    lead: 'Dites-nous ce qu’il faut réparer. Des artisans de votre quartier à Kigali répondent avec un prix. Vous choisissez.',
-    stepsTitle: 'Trois étapes, sans appels sans fin',
-    steps: [['Dites ce qui ne va pas', 'Écrivez comme à un ami. PointMe trouve le métier et propose un prix de départ.'], ['Comparez de vraies offres', 'Les artisans proches envoient leur prix et leur heure d’arrivée. Vous voyez leurs avis et si leur identité a été vérifiée.'], ['Payez-les directement', 'Mettez-vous d’accord, faites faire le travail, payez en espèces ou par Mobile Money. Nous ne prenons rien.']],
-    ask: 'Ce que les gens demandent', keep: 'L’artisan garde 100 %', keepText: 'Vos deux premiers travaux terminés sont gratuits. Ensuite, un forfait fixe permet d’envoyer autant d’offres que vous voulez. Jamais de commission.',
-    plans: 'Voir les forfaits', workers: 'Pour les artisans', example: 'Exemple. Les prix sont donnés à titre d’illustration.', job: 'Le tuyau de la cuisine fuit', near: ['Plombier, à 0,6 km', 'Plombier, à 1,4 km'],
-  },
-};
+import ask from '../../public/app/ask.png';
+import choose from '../../public/app/choose.png';
+import matched from '../../public/app/matched.png';
+import work from '../../public/app/work.png';
 
 export default async function Home() {
   const l = await pageLocale();
-  const c = copy[l];
+  const s = site[l];
   return (
     <>
       <SandboxBar />
-      <div className="bg-pine text-white">
-        <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2 gap-y-3 px-4 py-5 sm:px-5"><Logo light /><nav className="flex items-center gap-2"><Link href="/plan" className="hidden px-3 py-3 font-medium sm:block">{c.workers}</Link><LanguagePicker light refresh /><Link href="/login" className="btn border border-white/40 px-3 hover:bg-white/10 sm:px-6">{t(l, 'signIn')}</Link></nav></header>
-        <section className="mx-auto grid max-w-6xl items-end gap-12 px-5 pt-14 pb-20 lg:grid-cols-[1.2fr_1fr]">
-          <div>
-            <h1 className="text-5xl leading-[1.02] sm:text-7xl">{t(l, 'tagline')}</h1>
-            <p className="mt-6 max-w-lg text-lg text-white/85">{c.lead}</p>
-            <div className="mt-8 flex flex-wrap gap-3"><Link href="/app/new" className="btn btn-main">{t(l, 'getHelpNow')}</Link><Link href="/app/work" className="btn border border-white/40 hover:bg-white/10">{t(l, 'offerSkills')}</Link></div>
+      <div className="overflow-hidden bg-pine text-white">
+        <SiteHeader l={l} dark />
+        <section className="relative mx-auto max-w-6xl px-5 pt-10 lg:pt-4">
+          <div className="lg:max-w-[580px] lg:py-20">
+            <h1 className="text-6xl leading-[0.98] sm:text-8xl">{t(l, 'tagline')}</h1>
+            <p className="mt-7 max-w-lg text-lg text-white/85 sm:text-xl">{s.lead}</p>
+            <div className="mt-9 flex flex-wrap gap-3"><DownloadButton l={l} /><Link href="/app/new" className="btn border border-white/40 hover:bg-white/10">{s.browser}</Link></div>
           </div>
-          <figure className="rounded-3xl bg-white p-5 text-ink">
-            <p className="font-display text-xl font-bold">{c.job}</p><p className="mt-1 text-sm text-slate">Kimironko, {t(l, 'today')}</p>
-            {([[c.near[0], 8000, 20], [c.near[1], 7500, 45]] as const).map(([who, price, eta]) => <div key={who} className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-mist p-4"><div><p className="font-semibold">{who}</p><p className="text-sm text-slate">{t(l, 'hereIn', { eta: t(l, 'minutes', { n: eta }) })}</p></div><p className="shrink-0 font-display text-lg font-bold">{formatRwf(price)}</p></div>)}
-            <figcaption className="mt-3 text-xs text-slate">{c.example}</figcaption>
-          </figure>
+          <div className="-mx-10 mt-6 -mb-16 sm:mx-auto sm:max-w-lg lg:absolute lg:-top-4 lg:-right-20 lg:m-0 lg:w-[600px] lg:max-w-none"><Streets /></div>
         </section>
       </div>
       <main>
-        <section className="mx-auto max-w-6xl px-5 py-20"><h2 className="max-w-xl text-4xl">{c.stepsTitle}</h2><ol className="mt-10 grid gap-8 md:grid-cols-3">{c.steps.map(([title, text], i) => <li key={title}><span className="grid size-10 place-items-center rounded-full bg-pine font-display font-bold text-hivis" aria-hidden="true">{i + 1}</span><h3 className="mt-4 text-xl">{title}</h3><p className="mt-2 text-slate">{text}</p></li>)}</ol></section>
-        <section className="bg-mist py-20"><div className="mx-auto max-w-6xl px-5"><h2 className="text-4xl">{c.ask}</h2><ul className="mt-6 flex max-w-3xl flex-wrap gap-x-4 gap-y-2">{CATEGORIES.filter((x) => x.id !== 'other').map((x) => <li key={x.id} className="text-xl font-semibold after:text-moss after:content-['.']">{x.label[l]}</li>)}</ul></div></section>
-        <section className="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:grid-cols-2"><div><h2 className="text-4xl">{c.keep}</h2><p className="mt-4 max-w-md text-slate">{c.keepText}</p><Link href="/plan" className="btn btn-dark mt-6">{c.plans}</Link></div><dl className="grid content-start gap-4 sm:grid-cols-2">{Object.values(PLANS).map((p) => <div key={p.id} className="card"><dt className="text-slate">{t(l, p.id)}</dt><dd className="mt-2 font-display text-3xl font-bold whitespace-nowrap">{formatRwf(p.priceRwf)}</dd></div>)}</dl></section>
+        <section className="mx-auto max-w-6xl px-5 py-24">
+          <h2 className="text-4xl sm:text-5xl">{s.ask}</h2>
+          <ul className="mt-10 grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">{CATEGORIES.filter((c) => c.id !== 'other').map((c) => <li key={c.id}><Link href={`/app/new?kind=${c.id}`} className="group flex min-h-16 items-center gap-3 font-semibold sm:text-lg"><Icon name={c.id} size={32} className="text-moss" /><span className="underline decoration-transparent underline-offset-4 group-hover:decoration-moss">{c.label[l]}</span></Link></li>)}</ul>
+        </section>
+        <section id="how" className="scroll-mt-6 bg-mist py-24"><div className="mx-auto max-w-6xl px-5"><h2 className="text-4xl sm:text-5xl">{s.stepsTitle}</h2><div className="mt-12 lg:mt-0"><Steps steps={s.steps} shots={[ask, choose, matched]} alts={s.screens} /></div></div></section>
+        <section className="mx-auto max-w-6xl px-5 py-24"><h2 className="text-4xl sm:text-5xl">{s.safeTitle}</h2><ul className="mt-10 grid gap-10 md:grid-cols-3">{s.safe.map(([icon, title, text]) => <li key={title}><Icon name={icon} size={34} className="text-moss" /><h3 className="mt-4 text-xl">{title}</h3><p className="mt-2 text-slate">{text}</p></li>)}</ul></section>
+        <section id="workers" className="scroll-mt-6 overflow-hidden bg-pine text-white"><div className="mx-auto grid max-w-6xl items-center gap-x-12 px-5 lg:grid-cols-[1.3fr_1fr]">
+          <div className="py-24"><h2 className="text-5xl sm:text-6xl">{s.workersTitle}</h2><p className="mt-6 max-w-md text-lg text-white/85">{s.workersText}</p>
+            <dl className="mt-10 flex flex-wrap gap-x-12 gap-y-6">{Object.values(PLANS).map((p) => <div key={p.id}><dt className="text-white/75">{t(l, p.id)}</dt><dd className="mt-1 font-display text-4xl font-bold whitespace-nowrap">{formatRwf(p.priceRwf)}</dd></div>)}</dl>
+            <div className="mt-10 flex flex-wrap gap-3"><Link href="/app/work" className="btn btn-main">{s.startEarning}</Link><Link href="/plan" className="btn border border-white/40 hover:bg-white/10">{s.plans}</Link></div></div>
+          <PhoneShot src={work} alt="" className="mx-auto -mb-64 max-w-[277px] lg:mt-20 lg:-mb-40" />
+        </div></section>
+        <section className="bg-hivis text-pine-deep"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-10 px-5 py-20"><div><h2 className="text-5xl sm:text-6xl">{s.getTitle}</h2><p className="mt-4 text-lg">{s.getText}</p><div className="mt-8 flex flex-wrap items-center gap-3"><DownloadButton l={l} className="btn-dark" /><Link href="/get" className="btn hover:bg-black/5">{s.installTitle}</Link></div></div>
+          <figure className="hidden text-center md:block"><Image src="/app/qr.svg" alt="" width={168} height={168} unoptimized /><figcaption className="mt-3 font-medium">{s.scan}</figcaption></figure></div></section>
       </main>
-      <footer className="bg-pine-deep text-white/85"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-10"><Logo light /><nav className="flex gap-6"><Link className="py-3" href="/privacy">{t(l, 'privacy')}</Link><Link className="py-3" href="/terms">{t(l, 'terms')}</Link></nav></div></footer>
+      <SiteFooter l={l} />
     </>
   );
 }
