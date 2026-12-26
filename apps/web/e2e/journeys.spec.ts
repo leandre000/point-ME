@@ -84,15 +84,17 @@ test('website: a shared link keeps its language, the search opens the form, and 
   await page.setViewportSize(PHONE);
   await page.goto('/?lang=fr');
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-  await expect(page).toHaveTitle('PointMe : de bonnes mains, tout près');
+  await expect(page).toHaveTitle('PointMe : trouvez un bon artisan près de chez vous');
   expect(await page.locator('meta[property="og:image"]').getAttribute('content')).toContain('/share/fr.png');
-  const facts = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '') as { '@graph': Array<Record<string, unknown>> };
-  expect(facts['@graph'].map((f) => f['@type'])).toEqual(['Organization', 'WebSite', 'Service', 'FAQPage']);
+  const factsOf = async () => JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '') as { '@type'?: string; '@graph': Array<Record<string, unknown>> };
+  const facts = await factsOf();
+  expect(facts['@graph'].map((f) => f['@type'])).toEqual(['Organization', 'WebSite', 'Service']);
   expect(JSON.stringify(facts)).not.toMatch(/rating|review/i); // We have none to show.
   await page.getByRole('combobox').selectOption('en'); // The choice wins over the link.
-  await expect(page.getByRole('link', { name: 'Post a job' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Find a good worker near you.' })).toBeVisible();
   await page.goto('/help');
   await expect(page.getByRole('heading', { name: 'How can we help?' })).toBeVisible();
+  expect((await factsOf())['@type']).toBe('FAQPage');
   await page.goto('/?lang=xx');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   for (const l of ['en', 'rw', 'fr']) expect((await page.request.get(`/share/${l}.png`)).headers()['content-type']).toBe('image/png');
@@ -100,9 +102,26 @@ test('website: a shared link keeps its language, the search opens the form, and 
   await page.getByLabel('What do you need done?').fill('laundry');
   await expect(page.getByRole('search').getByRole('link', { name: 'Laundry and ironing' })).toHaveAttribute('href', '/app/new?kind=laundry');
 
+  // The search is whole on the first screen, and the headline stays short, on a small phone and on a computer.
+  for (const [width, height, lines] of [[360, 640, 3], [1280, 720, 2]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const l of ['en', 'rw', 'fr']) {
+      await page.goto(`/?lang=${l}`);
+      const box = (await page.getByRole('search').getByRole('button').boundingBox())!;
+      expect(box.y + box.height, `${l} at ${width}: search on the first screen`).toBeLessThanOrEqual(height);
+      expect(await page.locator('h1').evaluate((h) => Math.round(h.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(h).lineHeight))), `${l} at ${width}: headline lines`).toBeLessThanOrEqual(lines);
+    }
+  }
+  const shape = () => page.locator('.pin-icon path').first().getAttribute('d');
+  const before = await shape();
+  await page.locator('input[name=text]').fill('coiffure');
+  await expect.poll(shape, 'the pin shows the work being typed').not.toBe(before);
+
   const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: PHONE })).newPage();
   await plain.goto('/');
-  await expect(plain.locator('.pin')).toHaveCount(7);
+  await expect(plain.locator('.pin-icon')).toBeVisible();
+  await expect(plain.getByRole('search').getByRole('link')).toHaveCount(5);
+  await expect(plain.getByRole('link', { name: 'Get the app' })).toBeVisible();
   await plain.getByLabel('What do you need done?').fill('Wash my curtains');
   await plain.getByLabel('What do you need done?').press('Enter');
   await expect(plain).toHaveURL(/\/app\/new\?text=Wash/);

@@ -6,7 +6,7 @@ What PointMe is, who it serves and how it works
 
 PointMe helps people in Kigali find a skilled worker nearby. You describe the problem in your own words. Workers close to you answer with a price and an arrival time. You choose one, chat, get the work done and pay them directly. The worker keeps everything.
 
-**Tagline:** Good hands, close by.
+**Tagline:** Find a good worker near you.
 
 ![Welcome, home, offers and chat screens](images/screens-client.png)
 
