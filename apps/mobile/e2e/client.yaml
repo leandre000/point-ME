@@ -51,6 +51,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Asking people nearby", timeout: 60000 }
 - takeScreenshot: 05-asking
 - scrollUntilVisible: { element: "Cancel job" }
+- waitForAnimationToEnd
 - tapOn: "Cancel job"
 - extendedWaitUntil: { visible: "Cancel this job.*", timeout: 10000 }
 - tapOn: { text: "(?i)cancel job", index: 0 }
