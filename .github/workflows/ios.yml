@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 75
     env:
       EXPO_PUBLIC_API_URL: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
+      # The first start of a simulator on a busy free Mac can take minutes.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

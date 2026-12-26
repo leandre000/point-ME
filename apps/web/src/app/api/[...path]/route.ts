@@ -1,4 +1,4 @@
-import { VOICE_TYPES, type Tokens } from '@pointme/shared';
+import { CATALOG_HEADER, CATALOG_VERSION, VOICE_TYPES, type Tokens } from '@pointme/shared';
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
 import { API_URL, clearSession, GOOGLE_COOKIE, post as send, saveSession, visitor as from } from '@/lib/session';
@@ -50,7 +50,7 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
       const res = await post('/auth/refresh', { refreshToken }, req);
       if (res.ok) { const t = (await res.json()) as Tokens; await saveSession(t); access = t.accessToken; } else if (res.status === 401) await clearSession();
     }
-    const res = await fetch(`${API_URL}/v1${path}${req.nextUrl.search}`, { method: req.method, headers: { 'content-type': type, ...visitor(req), ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body?.byteLength ? body : undefined, cache: 'no-store' });
+    const res = await fetch(`${API_URL}/v1${path}${req.nextUrl.search}`, { method: req.method, headers: { 'content-type': type, [CATALOG_HEADER]: String(CATALOG_VERSION), ...visitor(req), ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body?.byteLength ? body : undefined, cache: 'no-store' });
     return new NextResponse(res.status === 204 ? null : await res.arrayBuffer(), { status: res.status, headers: { 'content-type': res.headers.get('content-type') ?? 'application/json', 'cache-control': photo && !write && res.ok ? 'private, max-age=86400' : 'no-store' } });
   } catch { return json(502, 'API_DOWN', 'PointMe is waking up. Try again in a moment.'); }
 }

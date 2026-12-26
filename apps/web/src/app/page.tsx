@@ -32,7 +32,7 @@ export default async function Home() {
       <main>
         <section className="mx-auto max-w-6xl px-5 py-24">
           <h2 className="text-4xl sm:text-5xl">{s.ask}</h2>
-          <ul className="mt-10 grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">{CATEGORIES.filter((c) => c.id !== 'other').map((c) => <li key={c.id}><Link href={`/app/new?kind=${c.id}`} className="group flex min-h-16 items-center gap-3 font-semibold sm:text-lg"><Icon name={c.id} size={32} className="text-moss" /><span className="underline decoration-transparent underline-offset-4 group-hover:decoration-moss">{c.label[l]}</span></Link></li>)}</ul>
+          <ul className="mt-10 grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">{CATEGORIES.filter((c) => c.common).map((c) => <li key={c.id}><Link href={`/app/new?kind=${c.id}`} className="group flex min-h-16 items-center gap-3 font-semibold sm:text-lg"><Icon name={c.id} size={32} className="text-moss" /><span className="underline decoration-transparent underline-offset-4 group-hover:decoration-moss">{c.label[l]}</span></Link></li>)}</ul>
         </section>
         <section id="how" className="scroll-mt-6 bg-mist py-24"><div className="mx-auto max-w-6xl px-5"><h2 className="text-4xl sm:text-5xl">{s.stepsTitle}</h2><div className="mt-12 lg:mt-0"><Steps steps={s.steps} shots={[ask, choose, matched]} alts={s.screens} /></div></div></section>
         <section className="mx-auto max-w-6xl px-5 py-24"><h2 className="text-4xl sm:text-5xl">{s.safeTitle}</h2><ul className="mt-10 grid gap-10 md:grid-cols-3">{s.safe.map(([icon, title, text]) => <li key={title}><Icon name={icon} size={34} className="text-moss" /><h3 className="mt-4 text-xl">{title}</h3><p className="mt-2 text-slate">{text}</p></li>)}</ul></section>

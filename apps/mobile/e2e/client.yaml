@@ -6,9 +6,9 @@ appId: rw.pointme.app
 - takeScreenshot: 01-sign-in
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 } # Only shows when the API has answered.
-- tapOn: { below: "Phone number" }
-- inputText: "0780000002"
-- tapOn: "Phone number"
+- tapOn: { below: "Email address" }
+- inputText: "client@pointme.test"
+- tapOn: "Email address"
 - tapOn: "Send code"
 - extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
 - inputText: ${CODE}
@@ -23,6 +23,11 @@ appId: rw.pointme.app
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Here is what we understood", timeout: 60000 }
 - takeScreenshot: 03-draft
+- scrollUntilVisible: { element: "What would you like to pay.: 500", centerElement: true }
+- tapOn: { below: "RWF" }
+- eraseText: 12
+- inputText: "8000"
+- tapOn: "RWF" # Closes the keyboard.
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
 - tapOn: { below: "Neighbourhood" }
 - inputText: "Kimironko"

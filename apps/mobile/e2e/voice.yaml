@@ -5,9 +5,9 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "English", timeout: 120000 }
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
-- tapOn: { below: "Phone number" }
-- inputText: "0780000002"
-- tapOn: "Phone number"
+- tapOn: { below: "Email address" }
+- inputText: "client@pointme.test"
+- tapOn: "Email address"
 - tapOn: "Send code"
 - extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
 - inputText: ${CODE}
@@ -26,12 +26,22 @@ appId: rw.pointme.app
 - tapOn: "Play voice note, 0:.*"
 - extendedWaitUntil: { visible: "Pause voice note", timeout: 10000 }
 - extendedWaitUntil: { visible: "Play voice note, 0:.*", timeout: 30000 } # It reached the end.
+- scrollUntilVisible: { element: "Search for a service", centerElement: true }
+- tapOn: { below: "Search for a service" }
+- inputText: "robine"
+- extendedWaitUntil: { notVisible: "Cleaning", timeout: 10000 } # Only the match is left.
+- tapOn: "Search for a service" # Closes the keyboard.
 - scrollUntilVisible: { element: "Plumbing", centerElement: true }
 - tapOn: "Plumbing"
 - takeScreenshot: 29-voice-ready
 - scrollUntilVisible: { element: "Continue" }
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Check your request", timeout: 60000 }
+- scrollUntilVisible: { element: "What would you like to pay.: 500", centerElement: true }
+- tapOn: { below: "RWF" }
+- eraseText: 12
+- inputText: "8000"
+- tapOn: "RWF" # Closes the keyboard.
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
 - tapOn: { below: "Neighbourhood" }
 - inputText: "Kimironko"

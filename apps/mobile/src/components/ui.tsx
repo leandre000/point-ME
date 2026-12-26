@@ -1,4 +1,4 @@
-import { colors, formatRwf, radius, space, type IconName, type JobStatus, type JobView, type MessageKey, type PersonView } from '@pointme/shared';
+import { colors, formatRwf, getCategory, radius, space, type IconName, type JobStatus, type JobView, type MessageKey, type PersonView } from '@pointme/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -15,7 +15,7 @@ const type: Record<'title' | 'h2' | 'price' | 'body' | 'strong' | 'small', TextS
   strong: { fontFamily: font.bold, fontSize: 16, lineHeight: 24, color: colors.ink },
   small: { fontFamily: font.body, fontSize: 14, lineHeight: 20, color: colors.slate },
 };
-export const T = ({ v = 'body', style, children, lines }: { v?: keyof typeof type; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number }) => <Text style={[type[v], style]} numberOfLines={lines} accessibilityRole={v === 'title' || v === 'h2' ? 'header' : undefined}>{children}</Text>;
+export const T = ({ v = 'body', style, children, lines, live }: { v?: keyof typeof type; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number; /** Read aloud when it changes. */ live?: boolean }) => <Text accessibilityLiveRegion={live ? 'polite' : undefined} style={[type[v], style]} numberOfLines={lines} accessibilityRole={v === 'title' || v === 'h2' ? 'header' : undefined}>{children}</Text>;
 
 const tones = { main: [colors.hivis, colors.pineDeep], dark: [colors.pine, colors.white], line: [colors.white, colors.ink], danger: [colors.signalSoft, colors.signalInk] } as const;
 export function Button({ title, icon, mark, onPress, tone = 'dark', busy, disabled, style }: { title: string; icon?: IconName; mark?: ReactNode; onPress: () => void; tone?: keyof typeof tones; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -80,7 +80,7 @@ export function JobCard({ job, onPress }: { job: JobView; onPress: () => void })
   const { t } = useSession();
   return (
   <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.card, pressed && { backgroundColor: colors.mist }]}>
-    <View style={[s.row, { justifyContent: 'space-between', alignItems: 'flex-start' }]}><Icon name={job.category} size={28} color={colors.moss} /><T v="h2" style={{ flex: 1 }} lines={2}>{job.title}</T><T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T></View>
+    <View style={[s.row, { justifyContent: 'space-between', alignItems: 'flex-start' }]}><Icon name={getCategory(job.category).id} size={28} color={colors.moss} /><T v="h2" style={{ flex: 1 }} lines={2}>{job.title}</T><T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T></View>
     <T v="small">{job.area}{job.distanceKm === null ? '' : `, ${t('kmAway', { km: job.distanceKm })}`}. {t(job.role === 'viewer' ? URGENCY[job.urgency] : STATUS[job.status])}{job.offerCount && job.role === 'client' && job.status === 'open' ? `. ${t('offerCount', { n: job.offerCount })}` : ''}</T>
   </Pressable>
   );
