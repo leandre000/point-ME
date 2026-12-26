@@ -68,6 +68,8 @@ function NewJob() {
     void enablePush().catch(() => undefined);
     router.replace({ pathname: '/job/[id]', params: { id: j.id } });
   });
+  // A grey button that does not say why leaves people stuck.
+  const missing = draft.title.trim().length < 5 ? 'needTitle' : price < 1000 ? 'needPrice' : area.trim().length < 2 ? 'needArea' : spot ? null : 'setPlace';
   // Its own key, so this step opens at the top and not where the last one was scrolled to.
   return (
     <Form key="check" contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }}>
@@ -88,8 +90,8 @@ function NewJob() {
       <View style={{ gap: 12 }}><T v="strong">{t('photos')} ({t('optional')})</T>
         {photos.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{photos.map((p, i) => <View key={p.uri} style={{ gap: space.xs }}><Image source={{ uri: p.uri }} accessibilityLabel={`${t('photos')} ${i + 1}`} style={{ width: 140, height: 105, borderRadius: radius.md }} /><Button title={t('remove')} tone="line" onPress={() => setPhotos(photos.filter((x) => x !== p))} /></View>)}</View> : null}
         {photos.length < MAX_PHOTOS ? <Button title={t('addPhoto')} icon="camera" tone="line" busy={busy} onPress={() => void run(async () => { const p = await pickPhoto(); if (p) setPhotos((all) => [...all, p]); })} /> : null}<T v="small">{t('photoHint')}</T></View>
-      <ErrorNote code={error} />{spot ? null : <T v="small">{t('setPlace')}</T>}
-      <Button title={t('post')} tone="main" busy={busy} disabled={!spot || area.trim().length < 2 || draft.title.trim().length < 5 || price < 1000} onPress={() => void post()} />
+      <ErrorNote code={error} />{missing ? <T v="small" live>{t(missing)}</T> : null}
+      <Button title={t('post')} tone="main" busy={busy} disabled={Boolean(missing)} onPress={() => void post()} />
     </Form>
   );
 }
