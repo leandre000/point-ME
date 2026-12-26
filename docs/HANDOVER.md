@@ -20,7 +20,7 @@ People can go from posting a job to reviewing it, on the web and through the liv
 | How to install it, with a QR code | https://pointme-web-pi.vercel.app/get |
 | Code | https://github.com/leandre000/point-ME |
 
-This is the only API that is deployed. It runs with production settings, but SMS and payments are pretend, so its name says staging.
+This is the only API that is deployed. It is the build that real users would get, but it runs in test mode (`APP_ENV=staging`), because SMS and payments are pretend.
 
 **Install the app:** open the download link on the phone, open the file, and allow installs from your browser when Android asks. iPhone users can add the website to their home screen.
 
