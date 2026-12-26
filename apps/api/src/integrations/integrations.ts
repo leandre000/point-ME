@@ -7,19 +7,22 @@ import { config } from '../config.js';
 /** Every outside service sits behind one of these classes, so a provider can be swapped without touching business code. */
 const timeout = (ms: number) => ({ signal: AbortSignal.timeout(ms) });
 
+const smsAnswer = z.object({ SMSMessageData: z.object({ Message: z.string().optional(), Recipients: z.array(z.object({ statusCode: z.number(), status: z.string() })).default([]) }) });
 @Injectable()
 export class SmsService {
   private readonly log = new Logger('SMS');
-  /** Staging has no SMS account. Listed test numbers use the code from the host settings, and nothing is sent. */
+  private shared(to: string): boolean { return config().SANDBOX_PHONES!.split(',').map((p) => p.trim()).includes(to); }
+  /** On staging, listed test numbers share the code from the host settings and nothing is sent. Numbers in SANDBOX_SMS_PHONES get a real SMS. */
   code(to: string, random: string): string {
     const c = config();
     if (c.SMS_PROVIDER !== 'sandbox') return random;
-    if (!c.SANDBOX_PHONES!.split(',').map((p) => p.trim()).includes(to)) throw new AppError(403, 'TEST_NUMBERS_ONLY', 'This is a test site. Only the listed test numbers can sign in.');
-    return c.SANDBOX_CODE!;
+    if (this.shared(to)) return c.SANDBOX_CODE!;
+    if (!c.SANDBOX_SMS_PHONES.includes(to)) throw new AppError(403, 'TEST_NUMBERS_ONLY', 'This is a test site. Only the listed test numbers can sign in.');
+    return random;
   }
   async send(to: string, text: string): Promise<void> {
     const c = config();
-    if (c.SMS_PROVIDER === 'sandbox') return;
+    if (c.SMS_PROVIDER === 'sandbox' && this.shared(to)) return;
     if (c.SMS_PROVIDER === 'console') { this.log.warn(`[dev only] ${to}: ${text}`); return; }
     // Their test host answers only to the username "sandbox".
     const host = c.AT_USERNAME === 'sandbox' ? 'api.sandbox.africastalking.com' : 'api.africastalking.com';
@@ -30,6 +33,10 @@ export class SmsService {
       body: new URLSearchParams({ username: c.AT_USERNAME ?? '', to, message: text, ...(c.AT_SENDER_ID ? { from: c.AT_SENDER_ID } : {}) }),
     }).catch((e: unknown) => { throw failed(`provider unreachable: ${e instanceof Error ? e.name : 'error'}`); });
     if (!res.ok) throw failed(`provider returned ${res.status}`);
+    // They answer 201 even when they refuse the message, for example without credit. Only 100, 101 and 102 mean it was accepted.
+    const sent = smsAnswer.safeParse(await res.json().catch(() => null)).data?.SMSMessageData;
+    const first = sent?.Recipients[0];
+    if (!first || first.statusCode < 100 || first.statusCode > 102) throw failed(`provider refused the message: ${(first ? `${first.statusCode} ${first.status}` : sent?.Message ?? 'unreadable answer').replace(/\d{6,}/g, '[number]').slice(0, 80)}`);
   }
 }
 

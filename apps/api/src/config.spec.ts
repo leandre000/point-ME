@@ -22,6 +22,14 @@ describe('configuration', () => {
     expect(() => parseConfig({ ...staging, SMS_PROVIDER: 'console' })).toThrow(/console/);
     expect(() => parseConfig({ ...staging, SMS_PROVIDER: 'sandbox' })).toThrow(/SANDBOX_PHONES/);
   });
+  it('sends real codes on staging only to listed numbers, with the keys to do it', () => {
+    const staging = { ...base, NODE_ENV: 'production', APP_ENV: 'staging', ...sandbox };
+    expect(parseConfig(staging).SANDBOX_SMS_PHONES).toEqual([]);
+    expect(parseConfig({ ...staging, SANDBOX_SMS_PHONES: '' }).SANDBOX_SMS_PHONES).toEqual([]);
+    expect(parseConfig({ ...staging, AT_USERNAME: 'u', AT_API_KEY: 'k', SANDBOX_SMS_PHONES: '0788 000 111, +250738000222' }).SANDBOX_SMS_PHONES).toEqual(['+250788000111', '+250738000222']);
+    expect(() => parseConfig({ ...staging, SANDBOX_SMS_PHONES: '0788000111' })).toThrow(/AT_API_KEY/);
+    expect(() => parseConfig({ ...staging, AT_USERNAME: 'u', AT_API_KEY: 'k', SANDBOX_SMS_PHONES: '12345' })).toThrow(/Rwandan mobile/);
+  });
   it('refuses missing keys and a weak signing secret', () => {
     expect(() => parseConfig({ ...base, NODE_ENV: 'production', SMS_PROVIDER: 'africastalking', ...momo })).toThrow(/AT_USERNAME/);
     expect(() => parseConfig({ ...base, JWT_SECRET: 'short' })).toThrow(/32/);

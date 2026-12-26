@@ -1,3 +1,4 @@
+import { phoneSchema } from '@pointme/shared';
 import { z } from 'zod';
 
 const optional = z.string().optional().transform((v) => (v ? v : undefined));
@@ -16,6 +17,12 @@ const schema = z.object({
   SMS_PROVIDER: z.enum(['console', 'sandbox', 'africastalking']).default('console'),
   /** Staging only: the numbers that may sign in, separated by commas, and the one code they all use. */
   SANDBOX_PHONES: optional, SANDBOX_CODE: optional,
+  /** Staging only: real numbers, such as the owner's, that get their own code by SMS. Everyone else is still kept out. */
+  SANDBOX_SMS_PHONES: z.string().optional().transform((v, ctx) => (v ?? '').split(',').filter((p) => p.trim()).map((p) => {
+    const phone = phoneSchema.safeParse(p);
+    if (!phone.success) ctx.addIssue({ code: 'custom', message: 'needs Rwandan mobile numbers, separated by commas.' });
+    return phone.data ?? '';
+  })),
   AT_USERNAME: optional, AT_API_KEY: optional, AT_SENDER_ID: optional,
   PAYMENT_PROVIDER: z.enum(['mock', 'momo']).default('mock'),
   MOMO_BASE_URL: optional, MOMO_SUBSCRIPTION_KEY: optional, MOMO_API_USER: optional, MOMO_API_KEY: optional, MOMO_TARGET_ENV: optional,
@@ -25,6 +32,7 @@ const schema = z.object({
 }).superRefine((c, ctx) => {
   const fail = (message: string) => ctx.addIssue({ code: 'custom', message });
   if (c.SMS_PROVIDER === 'sandbox' && (!c.SANDBOX_PHONES || !/^\d{6}$/.test(c.SANDBOX_CODE ?? ''))) fail('SMS_PROVIDER=sandbox needs SANDBOX_PHONES and a 6-digit SANDBOX_CODE.');
+  if (c.SMS_PROVIDER === 'sandbox' && c.SANDBOX_SMS_PHONES.length && (!c.AT_USERNAME || !c.AT_API_KEY)) fail('SANDBOX_SMS_PHONES needs AT_USERNAME and AT_API_KEY.');
   if (c.SMS_PROVIDER === 'africastalking' && c.NODE_ENV === 'production' && (!c.AT_USERNAME || !c.AT_API_KEY)) fail('SMS_PROVIDER=africastalking needs AT_USERNAME and AT_API_KEY.');
   if (c.PAYMENT_PROVIDER === 'momo' && c.NODE_ENV === 'production' && !(c.MOMO_BASE_URL && c.MOMO_SUBSCRIPTION_KEY && c.MOMO_API_USER && c.MOMO_API_KEY && c.MOMO_TARGET_ENV)) fail('PAYMENT_PROVIDER=momo needs every MOMO_ setting.');
   if (c.NODE_ENV !== 'production') return;

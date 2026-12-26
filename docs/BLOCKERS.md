@@ -4,7 +4,7 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 
 | # | Needs | What works meanwhile | Exact steps |
 |---|---|---|---|
-| B1 | SMS provider account (paid) | Listed test numbers sign in on the live site | 1. Create an Africa's Talking account and buy credit. 2. In Render, set `SMS_PROVIDER=africastalking`, `AT_USERNAME`, `AT_API_KEY`, and `AT_SENDER_ID` if you have one. 3. Sign in with your own number on MTN and Airtel. |
+| B1 | SMS provider account (paid) | Listed test numbers sign in on the live site | See [SMS, step by step](#sms-step-by-step) below. |
 | B2 | MTN MoMo merchant account | Sandbox payment adapter, labelled on screen | See [MTN MoMo, step by step](#mtn-momo-step-by-step) below. |
 | B3 | Cloudflare R2 bucket | Photos are kept in the database | 1. Create a bucket and an API token limited to it. 2. Set the `S3_*` settings in Render. |
 | B4 | Expo account token and Firebase project for push alerts | Alerts are stored and shown inside the apps | 1. Run `npx eas-cli init` in `apps/mobile`. 2. Add `EXPO_TOKEN` to GitHub secrets. 3. Upload an FCM V1 key with `npx eas-cli credentials`. |
@@ -16,6 +16,30 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 | B10 | A private place for nightly backups (NF-04) | Backup and restore scripts, tested on every pull request. Neon keeps 6 hours of history. | 1. Create an R2 bucket for backups. 2. Add the secrets named in `.github/workflows/backup.yml`. 3. Set the GitHub variable `BACKUPS_ENABLED` to `true`. |
 | B11 | Google Play account (one-time fee) | The APK can be downloaded from the website | See [google-play.md](store/google-play.md). A new personal account needs 12 testers for 14 days first. |
 | B12 | Apple Developer account (yearly fee) | iPhone users can add the website to their home screen | See [app-store.md](store/app-store.md). |
+
+## SMS, step by step
+
+### Part 1. Real codes on the test site, only for your own numbers
+
+1. Create an account at https://account.africastalking.com and a live app for Rwanda. Do not use the Sandbox app: it sends only to a simulator.
+2. Ask for the Sender ID `PointMe` on MTN and Airtel. Approval can take weeks, so start early.
+3. Buy a little credit. On 26 December 2026 one SMS cost RWF 12 on MTN and RWF 10 on Airtel. A code fits in one SMS.
+4. In the app, open Settings, then API Key, and generate a key. It is shown once. Wait 5 minutes before you use it.
+5. In Render, open `pointme-api-staging`, then **Environment**, and add these in one go. Then choose **Save and deploy**.
+
+   | Key | Value |
+   |---|---|
+   | `AT_USERNAME` | The username of the live app, not your login name |
+   | `AT_API_KEY` | The key from step 4 |
+   | `SANDBOX_SMS_PHONES` | Your own numbers, separated by commas, such as `078…,073…` |
+   | `AT_SENDER_ID` | `PointMe`, only after it is approved |
+
+   Leave `SMS_PROVIDER`, `SANDBOX_PHONES` and `SANDBOX_CODE` as they are. The test numbers keep working, and nobody else can sign in or use your credit.
+6. Sign in with your own number, once on MTN and once on Airtel.
+
+### Part 2. Everyone
+
+On the separate production API, set `SMS_PROVIDER=africastalking` and the `AT_` settings. Do not set the `SANDBOX_` settings there.
 
 ## MTN MoMo, step by step
 
