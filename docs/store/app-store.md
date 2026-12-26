@@ -23,10 +23,10 @@ Use the full description in [google-play.md](google-play.md). Leave out any sent
 | Delete the account inside the app | Done, in Account |
 | Privacy manifest | Done in `app.json` |
 | No link or button to buy a plan outside Apple's payment | Done (FR-46). The app opens only the plain privacy and terms pages. |
-| Report and block, because people can message each other | People can report from the job, and staff can suspend. Only two matched people can chat, and it closes with the job. Apple may still ask for a block button. |
+| Report and block, because people can message each other | People can block someone on their profile and report from the job, and staff can suspend. Only two matched people can chat, and it closes with the job. |
 | Encryption question | Answered in `app.json`: only standard HTTPS |
 
-App privacy answers: phone number, name, email, precise location, photos, voice notes (audio data) and other user content. All are linked to the person, used only to run the app, and never used for tracking. The app asks for the microphone only when someone presses Record a voice note.
+App privacy answers: name, email, phone number if given, precise location, photos, voice notes (audio data), signed-in devices and other user content. All are linked to the person, used only to run the app, and never used for tracking. The app asks for the microphone only when someone presses Record a voice note.
 
 Sign-in: the app offers Google. Guideline 4.8 then asks for another way in that collects only a name and email address, lets people keep the address private, and does no advertising tracking. Email codes may not be enough, because the address is not hidden. Add Sign in with Apple before submitting. It needs the paid account (B12).
 

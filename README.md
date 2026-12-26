@@ -17,7 +17,7 @@ Web: https://pointme-web-pi.vercel.app. API: https://pointme-api-staging.onrende
 
 Android app: [download the APK](https://github.com/leandre000/point-ME/releases/download/android-test/pointme-test.apk). It is a test build.
 
-No real SMS is sent and no real money moves. Only listed test numbers can sign in. [HANDOVER](docs/HANDOVER.md) says how to get the code and the Android app. The first request can take a minute, because the free API sleeps.
+No real money moves. Until an email key is added, only listed test addresses can sign in. [HANDOVER](docs/HANDOVER.md) says how to get the code and the Android app. The first request can take a minute, because the free API sleeps.
 
 ## Start
 
