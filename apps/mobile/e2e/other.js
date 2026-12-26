@@ -24,7 +24,7 @@ var steps = {
     var jobs = call(output.rival, 'GET', '/jobs/nearby?lat=' + place.lat + '&lng=' + place.lng + '&radiusKm=5');
     var job = jobs.filter(function (j) { return j.title === KITCHEN; })[0];
     output.job = job.id;
-    call(output.rival, 'POST', '/jobs/' + job.id + '/offers', { price: 7000, etaMinutes: 30, message: 'I have the parts' });
+    call(output.rival, 'POST', '/jobs/' + job.id + '/offers', { price: 7000, materials: 2000, etaMinutes: 30, message: 'I have the parts' });
   },
   rivalReplies: function () {
     var got = call(output.rival, 'GET', '/jobs/' + output.job + '/messages');
