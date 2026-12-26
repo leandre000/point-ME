@@ -40,6 +40,18 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Plan active until.*|Free jobs left.*", timeout: 30000 }
 - assertNotVisible: "Choose a plan.*"
 - takeScreenshot: 12-worker-account
+- tapOn: "Your profile.*"
+- extendedWaitUntil: { visible: "Choose a photo", timeout: 20000 }
+- takeScreenshot: 15-edit-profile
+- back
+- tapOn: "See profile"
+- extendedWaitUntil: { visible: "Work done through PointMe", timeout: 30000 }
+- takeScreenshot: 16-own-profile
+- back
+- tapOn: "Privacy and data"
+- extendedWaitUntil: { visible: "Who sees what", timeout: 20000 }
+- takeScreenshot: 17-privacy
+- back
 - scrollUntilVisible: { element: "Sign out" }
 - waitForAnimationToEnd
 - tapOn: "Sign out"

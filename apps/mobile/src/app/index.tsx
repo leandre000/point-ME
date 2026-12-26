@@ -7,9 +7,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { OfferBox } from '@/components/offer-box';
 import { MAP_STYLE } from '@/components/place';
-import { Button, Card, Chip, Empty, ErrorNote, font, JobCard, Notice, Person, PhotoStrip, T, URGENCY, Waiting } from '@/components/ui';
+import { Button, Card, Chip, Empty, ErrorNote, Face, font, JobCard, Notice, Person, PhotoStrip, T, URGENCY, Waiting } from '@/components/ui';
 import { JobVoice } from '@/components/voice';
 import { locate } from '@/lib/device';
+import { takeFirst } from '@/lib/first';
 import { useApi, useLive } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { useSandbox } from '@/lib/site';
@@ -22,6 +23,8 @@ export default function Home() {
   const [working, setWorking] = useState(Boolean(w));
   const [here, setHere] = useState<{ lat: number; lng: number }>(KIGALI);
   const [skipped, setSkipped] = useState<string[]>([]);
+  // Someone who just joined said what they came for.
+  useEffect(() => { const to = takeFirst(); if (to) router.push(to); }, [router]);
   // Asking for the position is optional here. Without it the map shows the middle of Kigali.
   useEffect(() => { locate().then(setHere).catch(() => undefined); }, []);
   const from = working && w ? w : here;
@@ -48,7 +51,7 @@ export default function Home() {
       <SafeAreaView style={s.top} edges={['top']}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, flex: 1 }}><Chip label={t('needHelp')} on={!working} onPress={() => setWorking(false)} /><Chip label={t('offerHelp')} on={working} onPress={() => (w ? setWorking(true) : router.push('/worker'))} /></View>
         <Pressable accessibilityRole="button" accessibilityLabel={`${t('alerts')}: ${me?.unreadAlerts ?? 0}`} onPress={() => router.push('/alerts')} style={[s.round, { backgroundColor: colors.white }]}><Icon name={me?.unreadAlerts ? 'bellFill' : 'bell'} size={24} />{me?.unreadAlerts ? <View style={s.count}><Text style={{ fontFamily: font.bold, fontSize: 12, lineHeight: 16, color: colors.white }}>{me.unreadAlerts > 99 ? '99+' : me.unreadAlerts}</Text></View> : null}</Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={() => router.push('/profile')} style={s.round}><Text style={{ fontFamily: font.display, color: colors.hivis, fontSize: 17 }}>{me?.name.slice(0, 1)}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={() => router.push('/profile')} style={s.round}>{me ? <Face id={me.id} name={me.name} photo={me.photo} /> : null}</Pressable>
       </SafeAreaView>
       <ScrollView style={s.sheet} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.md, padding: space.md, paddingBottom: space.xl }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
         {sandbox ? <Notice tone="info">{t('sandbox')}</Notice> : null}

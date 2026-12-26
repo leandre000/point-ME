@@ -1,4 +1,4 @@
-import { errorText, etaText, LOCALES, t as translate, type Locale, type MessageKey, type MeView, type Values } from '@pointme/shared';
+import { dateText, errorText, etaText, LOCALES, momentText, monthText, t as translate, type Locale, type MessageKey, type MeView, type Values } from '@pointme/shared';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, refresh, RequestError, setSignedOutHandler } from './api';
@@ -10,11 +10,6 @@ interface Session {
   locale: Locale; setLocale: (l: Locale) => void; t: (k: MessageKey, v?: Values) => string; problem: (code: string) => string; eta: (minutes: number) => string; date: (iso: string) => string; moment: (iso: string) => string; month: (yearMonth: string) => string;
 }
 const Ctx = createContext<Session | null>(null);
-const MONTHS: Record<Locale, string[]> = {
-  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-  fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
-  rw: ['Mutarama', 'Gashyantare', 'Werurwe', 'Mata', 'Gicurasi', 'Kamena', 'Nyakanga', 'Kanama', 'Nzeri', 'Ukwakira', 'Ugushyingo', 'Ukuboza'],
-};
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeView | null>(null);
@@ -33,10 +28,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Session>(() => ({
     me, start, begin, reload, setMe, locale, setLocale,
     t: (k, v) => translate(locale, k, v), problem: (code) => errorText(locale, code), eta: (m) => etaText(locale, m),
-    // Kigali is UTC+2 all year. Low-cost Android builds often lack date names for Kinyarwanda.
-    date: (iso) => { const d = new Date(new Date(iso).getTime() + 2 * 3_600_000); return `${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`; },
-    moment: (iso) => { const d = new Date(new Date(iso).getTime() + 2 * 3_600_000); return `${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}, ${d.toISOString().slice(11, 16)}`; },
-    month: (ym) => `${MONTHS[locale][Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`,
+    date: (iso) => dateText(locale, iso), moment: (iso) => momentText(locale, iso), month: (ym) => monthText(locale, ym),
   }), [me, start, begin, reload, locale, setLocale]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

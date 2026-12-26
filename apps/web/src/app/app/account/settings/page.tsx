@@ -1,5 +1,5 @@
 'use client';
-import { ALERT_TYPES, type AlertType, type BlockedView, type MessageKey, type MeView, type SessionView } from '@pointme/shared';
+import { ALERT_TYPES, sessionsToShow, type AlertType, type BlockedView, type MessageKey, type MeView, type SessionView } from '@pointme/shared';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { AccountTitle } from '@/components/back';
@@ -53,11 +53,14 @@ function Devices() {
   const { data, error: loadError, reload } = useApi<SessionView[]>('/me/sessions');
   const { busy, error, run } = useAction();
   const end = (id?: string) => run(async () => { await api('DELETE', id ? `/me/sessions/${id}` : '/me/sessions'); await reload(); });
+  const [all, setAll] = useState(false);
   const others = data?.filter((s) => !s.current) ?? [];
+  const shown = sessionsToShow(data ?? [], all);
   return (
     <section className="card grid gap-3"><h2 className="text-2xl">{t('devices')}</h2><p className="text-sm text-slate">{t(data && !others.length ? 'onlyHere' : 'devicesHint')}</p>
       {data ? <ErrorNote code={error ?? loadError} /> : <Waiting error={loadError} retry={reload} />}
-      <ul className="divide-y divide-line">{data?.map((s) => <li key={s.id} className="flex min-h-14 flex-wrap items-center justify-between gap-3 py-3"><span><span className="block font-medium">{s.device || t('unknownDevice')}</span><span className="block text-sm text-slate">{s.current ? t('thisDevice') : t('lastUsed', { when: date(s.lastUsed) })}</span></span>{!s.current && <button className="btn btn-line" disabled={busy} onClick={() => void end(s.id)}>{t('signOut')}<span className="sr-only">: {s.device || t('unknownDevice')}</span></button>}</li>)}</ul>
+      <ul className="divide-y divide-line">{shown.map((s) => <li key={s.id} className="flex min-h-14 flex-wrap items-center justify-between gap-3 py-3"><span><span className="block font-medium">{s.device || t('unknownDevice')}</span><span className="block text-sm text-slate">{s.current ? t('thisDevice') : t('lastUsed', { when: date(s.lastUsed) })}</span></span>{!s.current && <button className="btn btn-line" disabled={busy} onClick={() => void end(s.id)}>{t('signOut')}<span className="sr-only">: {s.device || t('unknownDevice')}</span></button>}</li>)}</ul>
+      {data && shown.length < data.length && <button className="btn btn-line" onClick={() => setAll(true)}>{t('showAll', { n: data.length })}</button>}
       {others.length > 0 && <button className="btn btn-line text-signal-ink" disabled={busy} onClick={() => { if (confirm(t('confirmOthers'))) void end(); }}><Icon name="signOut" />{t('signOutOthers')}</button>}
     </section>
   );
