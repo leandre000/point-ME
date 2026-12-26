@@ -6,7 +6,7 @@ Written 26 December 2026 for the owner. Everything under "What was tested" was r
 
 **READY as a test site. NOT READY for real users.**
 
-People can go from posting a job to reviewing it, on the web and through the live API. Real users have to wait for accounts that only you can open: SMS, MTN MoMo, paid hosting, a Kinyarwanda review and the data protection steps. They are listed in [BLOCKERS](BLOCKERS.md).
+People can go from posting a job to reviewing it, on the web and through the live API. Real users have to wait for accounts that only you can open: SMS, MTN MoMo, paid hosting, the store accounts, a Kinyarwanda review and the data protection steps. They are listed in [BLOCKERS](BLOCKERS.md).
 
 ## 2. Where it is
 
@@ -14,11 +14,15 @@ People can go from posting a job to reviewing it, on the web and through the liv
 |---|---|
 | Web app | https://pointme-web-pi.vercel.app |
 | Staff page | https://pointme-web-pi.vercel.app/admin |
+| API | https://pointme-api-staging.onrender.com |
 | API health | https://pointme-api-staging.onrender.com/health/ready |
-| Android app | https://github.com/leandre000/point-ME/releases/tag/android-test |
+| Android app, direct download | https://github.com/leandre000/point-ME/releases/download/android-test/pointme-test.apk |
+| How to install it, with a QR code | https://pointme-web-pi.vercel.app/get |
 | Code | https://github.com/leandre000/point-ME |
 
-**Install the app:** open the Android link on the phone, download `pointme-test.apk`, open it, and allow installs from your browser when Android asks. There is no iPhone build, because that needs a paid Apple account.
+This is the only API that is deployed. It is the build that real users would get, but it runs in test mode (`APP_ENV=staging`), because SMS and payments are pretend.
+
+**Install the app:** open the download link on the phone, open the file, and allow installs from your browser when Android asks. iPhone users can add the website to their home screen.
 
 The free API sleeps after 15 minutes. The first request then takes about a minute.
 
@@ -40,27 +44,40 @@ There are no passwords. All of these use one sign-in code, which is not in the r
 
 Use a private window for each role, so that you can be a client and a worker at once. The site does not send any SMS. Every other number is refused.
 
-## 4. What was tested
+## 4. What is new in this round
+
+- **Hire again:** save a worker, ask for them by name, and choose a day and time up to a week ahead.
+- **Trust:** tell a friend who is coming, and a price guide from finished jobs once there are ten in a trade.
+- **New website:** the Android app and its download come first. The front page has no example card, and there is a new footer, install page, help page and account deletion page, with calm motion made with Motion (formerly Framer Motion).
+- **One icon set** for web and mobile, from Phosphor and Hugeicons.
+- **Store preparation:** see [Google Play](store/google-play.md) and [App Store](store/app-store.md).
+- **Fixed in the app:** the keyboard no longer covers the box you type in, and a phone whose secure storage will not open now shows sign-in instead of "No internet".
+- **Pipeline:** server image scan, new package review, iPhone build, Play Store bundle and an uptime check. See [how we build](SDLC.md).
+
+What I recommend next, and which paid plans to take when, is in the [roadmap](ROADMAP.md).
+
+## 5. What was tested
 
 | What | How | Result |
 |---|---|---|
-| Rules and settings | 32 unit tests | All passed |
-| API with a real PostgreSQL | 28 tests: every role, wrong role, bad input, double send, expired session, two accepts at once, declined payment, erasure | All passed |
-| Web app in Chromium | 5 journeys at phone and desktop width: client, worker and staff from request to review and report, paywall and declined payment, offline, wrong code, language switch | All passed |
+| Rules and settings | 39 unit tests | All passed |
+| API with a real PostgreSQL | 32 tests: every role, wrong role, bad input, double send, expired session, two accepts at once, declined payment, erasure | All passed |
+| Web app in Chromium | 6 journeys at phone and desktop width: client, worker and staff from request to review and report, hire again, paywall and declined payment, offline, wrong code, language switch | All passed |
 | Accessibility on the web | axe, WCAG 2.2 AA, on every screen those journeys stop on | No violations |
-| Live API, full core flow | `scripts/smoke.mjs`, 28 checks with four accounts | All passed, after the final deploy |
-| Live web app, full core flow | The same checks sent through the website and its cookies, plus 8 pages, 37 in all | All passed. The public pages were also opened in a browser. |
-| Android app | Release build on an Android 14 emulator against the live API. Client: sign in, send a job, cancel one, accept an offer, chat, finish, review. Worker: sign in, offer, match, finish, account, sign out. Offers and messages arrived live. | All passed |
+| Live API, full core flow | `scripts/smoke.mjs`, 32 checks with four accounts | All passed after the last deploy of the API |
+| Live web app, full core flow | The same checks sent through the website and its cookies, plus 13 pages and files, 47 in all | All passed. The public pages were also opened in a browser. |
+| Android app | Release build on an Android 14 emulator against the live API. Client: sign in, send a job, cancel one, accept an offer, chat, finish, review, save the worker, ask them by name for the next day. Worker: sign in, offer, match, finish, account, sign out. Offers and messages arrived live. | All passed |
+| iPhone app | Release build on a simulator with Xcode 26: first start, language, answer from the API, typing | All passed |
 | Speed (NF-01) | 50 people at once on the production container, 512 MB and 1 CPU, on GitHub | 95% of requests under 13 ms. The goal is 500 ms. |
 | Restore (NF-04) | Encrypted backup of 5,004 people and 10,002 jobs, restored to an empty database | Same counts, 2 seconds |
 | Logs (NF-06) | Read the live API logs after a full run | Only method, path, status and time. No phone numbers, codes, tokens or messages. |
-| Security | CodeQL, secret scan of the full history, package audit at high level | Nothing found |
+| Security | CodeQL, secret scan of the full history, package audit and review, server image scan | The new scans found 36 holes in tools inside the image, and one package. All are fixed, and nothing at high level is left. |
 
 On the live website, the signed-in screens were not opened by hand in a browser. The browser tests cover them on an identical copy.
 
 On the emulator, these mobile parts were not used: adding a photo, reporting a problem, editing a worker profile, exporting data and deleting an account. The server side of all five is tested, and so are the matching web screens for reports and worker profiles.
 
-## 5. Not finished
+## 6. Not finished
 
 **Pretend on the test site**
 
@@ -73,12 +90,12 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 
 - Alerts on a locked phone. Alerts show inside the apps only (B4).
 - Nightly backups, so NF-04 is only half met: restore works, but the free plan keeps 6 hours of history (B10).
-- Error tracking (B9) and an uptime monitor (NF-03, B5).
+- Error tracking (B9). The uptime check runs four times a day, which is too few to prove NF-03 (B5).
 
 **Not checked**
 
 - A real phone, and the 3-second opening time in NF-02 (B7).
-- iPhone. The code is shared, but it was never built or run.
+- iPhone: the app builds and opens on an iPhone simulator, reaches the API and accepts typing. Signing in, jobs, maps and photos were never tried there, and it has never run on a real iPhone (B12).
 - Kinyarwanda and French by a native speaker (B6).
 - Speed under load on Render itself. The load check ran in a container with the same memory on GitHub.
 - A review by a lawyer (B8) or an outside security tester.
@@ -88,13 +105,14 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 - Two medium warnings for `minimatch`, a package that other packages bring in. It never handles what users type. Dependabot will offer the update.
 - The Android file is signed with a test key, so the store will not accept it. Store builds use EAS (see [RUNBOOK](RUNBOOK.md)).
 
-## 6. What to do next, in order
+## 7. What to do next, in order
 
 1. Try the core flow yourself with two private windows, then on your own Android phone.
 2. Turn on two-step sign-in for GitHub, Render, Vercel and Neon.
 3. Start the slow applications now: data protection registration and lawyer review (B8), and the MTN MoMo merchant account (B2).
 4. Ask a native speaker to correct the Kinyarwanda text (B6).
 5. Open the SMS account and test on MTN and Airtel (B1).
-6. Set up R2 for photos and nightly backups (B3, B10), then Expo for phone alerts (B4).
-7. Time the app on two low-cost phones (B7).
-8. Before the first real user: move to paid hosting (B5), use a new empty database, new secrets and `APP_ENV=production`, and do one real payment.
+6. Open a Google Play account and start its 14-day test with 12 people (B11). Then Apple, if you want iPhone (B12).
+7. Set up R2 for photos and nightly backups (B3, B10), then Expo for phone alerts (B4).
+8. Time the app on two low-cost phones (B7).
+9. Before the first real user: move to paid hosting (B5), use a new empty database, new secrets and `APP_ENV=production`, and do one real payment.

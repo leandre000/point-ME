@@ -8,6 +8,8 @@
 | Web | Vercel, free plan | `pointme-web`, at https://pointme-web-pi.vercel.app |
 | Database | Neon, Frankfurt, free plan | `pointme-staging` |
 | Android build | GitHub Actions | "Android app" |
+| iPhone build | GitHub Actions | "iPhone app" |
+| Uptime check | GitHub Actions | "Uptime" |
 
 ## Deploy
 

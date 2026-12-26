@@ -29,4 +29,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
+      - run: for i in 1 2 3 4; do docker pull -q zricethezav/gitleaks:latest && break; sleep 15; done
       - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --redact --no-banner

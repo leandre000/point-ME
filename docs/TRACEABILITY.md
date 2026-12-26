@@ -85,7 +85,7 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 |---|---|---|
 | NF-01 | Met in a container the size of the free plan: 95% of requests under 13 ms with 50 people. Not measured on Render. | `scripts/load.mjs` |
 | NF-02 | Not checked on phones (B7). The free API also sleeps (B5). | None |
-| NF-03 | Blocked: needs paid hosting and an uptime monitor (B5) | None |
+| NF-03 | Blocked: needs paid hosting and a closer monitor (B5) | `uptime.yml`, four times a day |
 | NF-04 | Restore takes seconds. Nightly copies need a storage account (B10). | Restore drill in `.github/workflows/drill.yml` |
 | NF-05 | Checked on the web. Mobile was reviewed in code and emulator pictures. | Browser: axe WCAG 2.2 AA on every screen |
 | NF-06 | Done | Log review on the live API |

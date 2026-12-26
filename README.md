@@ -15,6 +15,8 @@ Owner and developer: **Izere Shema Leandre** ([leandre000](https://github.com/le
 
 Web: https://pointme-web-pi.vercel.app. API: https://pointme-api-staging.onrender.com/health.
 
+Android app: [download the APK](https://github.com/leandre000/point-ME/releases/download/android-test/pointme-test.apk). It is a test build.
+
 No real SMS is sent and no real money moves. Only listed test numbers can sign in. [HANDOVER](docs/HANDOVER.md) says how to get the code and the Android app. The first request can take a minute, because the free API sleeps.
 
 ## Start
@@ -47,7 +49,7 @@ CI also runs the browser journeys in `apps/web/e2e`, a restore drill and a load 
 
 ## Learn more
 
-[Architecture](docs/ARCHITECTURE.md), [runbook](docs/RUNBOOK.md), [traceability](docs/TRACEABILITY.md), [decisions](docs/DECISIONS.md), [blockers](docs/BLOCKERS.md), [tasks](docs/TASKS.md)
+[Architecture](docs/ARCHITECTURE.md), [runbook](docs/RUNBOOK.md), [traceability](docs/TRACEABILITY.md), [decisions](docs/DECISIONS.md), [blockers](docs/BLOCKERS.md), [tasks](docs/TASKS.md), [life cycle and pipeline](docs/SDLC.md), [roadmap](docs/ROADMAP.md)
 
 [Requirements](docs/06-software-requirements-specification.md), [system design](docs/07-system-design.md), [technical specification](docs/08-technical-specification.md), [handbook](docs/11-engineering-and-operations-handbook.md), [contributing](CONTRIBUTING.md), [rules](AGENTS.md)
 
