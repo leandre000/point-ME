@@ -143,7 +143,7 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 |---|---|---|---|
 | NF-01 | 95% of requests finish in under 500 ms with 50 people active | Load check on staging | Met in a container of the same size: 13 ms. Not measured on Render. |
 | NF-02 | The app opens to a usable screen within 3 seconds on a low-cost phone, once the server is awake | Timed on two phones | Not checked. Needs two phones (B7). |
-| NF-03 | Service is available 99.5% of each month after launch | Uptime monitor | Not started. Needs paid hosting and a monitor (B5). |
+| NF-03 | Service is available 99.5% of each month after launch | Uptime monitor | A check runs four times a day. Proving 99.5% needs paid hosting and a closer monitor (B5). |
 | NF-04 | A lost database can be restored in 1 hour, losing at most 24 hours of data | Restore drill each quarter | Restore tested on every pull request. Nightly copies need an account (B10). |
 | NF-05 | Text contrast meets WCAG 2.2 AA, and touch targets are at least 44 px | Accessibility scan and review | Web scan passed. Mobile was reviewed by eye, not scanned. |
 | NF-06 | No code, token, phone number or message body in production logs | Log review before launch | Checked on the live test API logs, 25 December 2026 |

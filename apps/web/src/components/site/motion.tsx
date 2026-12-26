@@ -40,7 +40,7 @@ export function Streets() {
   );
 }
 
-const Phone = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => <div className={`relative aspect-[1080/2340] w-full overflow-hidden rounded-[2.4rem] border-[9px] border-pine-deep bg-mist ${className}`}>{children}</div>;
+const Phone = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => <div className={`relative aspect-[1080/2340] w-full overflow-hidden rounded-[2.4rem] border-[9px] border-pine-deep bg-mist ${className}`}><div className="absolute inset-x-0 top-3 bottom-0">{children}</div></div>;
 export function PhoneShot({ src, alt, className, priority = false }: { src: StaticImageData; alt: string; className?: string; priority?: boolean }) {
   return <Phone className={className}><Image src={src} alt={alt} fill sizes="300px" className="object-cover object-top" priority={priority} /></Phone>;
 }
