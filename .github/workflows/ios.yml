@@ -52,6 +52,14 @@ jobs:
             xcrun simctl shutdown "$id"; xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
           done
           find "$HOME/.maestro" -name iphone-start.png -exec cp {} . \;
+      - name: Keep what the simulator showed
+        if: failure()
+        working-directory: apps/mobile/ios
+        run: |
+          mkdir -p shots; cd shots
+          xcrun simctl io booted screenshot last.png || true
+          xcrun simctl spawn booted log show --last 5m --style compact --predicate 'process == "PointMe"' > app.log || true
+          cp "$HOME"/Library/Logs/DiagnosticReports/PointMe* . 2>/dev/null || echo "No crash report"
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: iphone-screens, path: apps/mobile/ios/shots, retention-days: 7 }
