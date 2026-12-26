@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Keyboard } from 'react-native';
 import { io } from 'socket.io-client';
 import { api, API_URL, getAccess, refresh, RequestError } from './api';
 
@@ -40,4 +40,15 @@ export function useLive(onChange: () => void, jobId?: string) {
     const front = AppState.addEventListener('change', (s) => { if (s === 'active') cb.current(); });
     return () => { gone = true; clearTimeout(retry); front.remove(); socket.off('disconnect'); socket.close(); };
   }, [jobId]);
+}
+
+/** True while the on-screen keyboard is open. */
+export function useKeyboard(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const on = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+    const off = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    return () => { on.remove(); off.remove(); };
+  }, []);
+  return open;
 }

@@ -9,7 +9,7 @@ import { Button, Chip, ErrorNote, Form, Field, Notice, PriceStepper, T } from '@
 import { sendVoice, VoicePlayer, VoiceRecorder, type Voice } from '@/components/voice';
 import { api } from '@/lib/api';
 import { enablePush } from '@/lib/device';
-import { useAction, useApi } from '@/lib/hooks';
+import { useAction, useApi, useKeyboard } from '@/lib/hooks';
 import { newKey } from '@/lib/key';
 import { pickPhoto, type Photo } from '@/lib/photo';
 import { useSession } from '@/lib/session';
@@ -33,6 +33,7 @@ function NewJob() {
   /** Chosen by the person when they speak instead of writing, because we do not listen to the recording. */
   const [spoken, setSpoken] = useState<CategoryId | null>(null);
   const words = text.trim();
+  const typing = useKeyboard();
   const onlyVoice = Boolean(voice) && !words;
   const voiceTitle = (c: CategoryId) => `${getCategory(c).label[locale]}: ${t('voiceNote').toLowerCase()}`;
   const [draft, setDraft] = useState<JobDraft | null>(null);
@@ -46,7 +47,8 @@ function NewJob() {
   if (!draft) return (
     <Form key="ask" contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
       <T v="title">{t('describe')}</T>{asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}<Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder={t('describeHint')} autoFocus />
-      <View style={{ gap: space.sm }}><T v="strong">{t('orSayIt')}</T><VoiceRecorder value={voice} onChange={setVoice} /></View>
+      {/* While someone types, this would push Continue under the keyboard. It returns when the keyboard closes. */}
+      {typing && words && !voice ? null : <View style={{ gap: space.sm }}><T v="strong">{t('orSayIt')}</T><VoiceRecorder value={voice} onChange={setVoice} /></View>}
       {onlyVoice ? <View style={{ gap: space.sm }}><T v="strong">{t('chooseKind')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label[locale]} icon={c.id} on={spoken === c.id} onPress={() => setSpoken(c.id)} />)}</View></View> : null}
       <ErrorNote code={error} /><Button title={t('continue')} tone="main" busy={busy} disabled={onlyVoice ? !spoken : words.length < 5} onPress={() => void read()} />
     </Form>
