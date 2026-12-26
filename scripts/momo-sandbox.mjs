@@ -7,14 +7,29 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
 const key = process.env.MOMO_SUBSCRIPTION_KEY;
-if (!key) throw new Error('Set MOMO_SUBSCRIPTION_KEY first: the primary key of your Collections subscription.');
+if (!key) { console.error('Set MOMO_SUBSCRIPTION_KEY first: the primary key of your Collections subscription.'); process.exit(1); }
 const base = process.env.MOMO_BASE_URL ?? 'https://sandbox.momodeveloper.mtn.com';
 const host = 'pointme-api-staging.onrender.com';
+const stop = (message) => { console.error(message); process.exit(1); };
+const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+/** Tries again when the connection drops. The same ID goes out each time, so MTN never makes two: 409 then means the first try had arrived. */
 async function call(step, method, path, headers = {}, body) {
-  const r = await fetch(base + path, { method, headers: { 'ocp-apim-subscription-key': key, 'content-type': 'application/json', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20_000) });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`${step} was refused: ${r.status} ${text.slice(0, 300)}${r.status === 401 ? '\nCheck that this is the primary key of the Collections product.' : ''}`);
-  return text ? JSON.parse(text) : {};
+  for (let attempt = 1; ; attempt++) {
+    let r; let text;
+    try {
+      r = await fetch(base + path, { method, headers: { 'ocp-apim-subscription-key': key, 'content-type': 'application/json', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20_000) });
+      text = await r.text();
+    } catch (e) {
+      const why = e.cause?.code ?? e.name;
+      if (attempt === 6) stop(`${step}: no connection to MTN after 6 tries (${why}). Your key is fine so far. Try another network, such as your phone's hotspot, and turn off any VPN.`);
+      console.log(`${step}: the connection dropped (${why}). Trying again, ${attempt} of 5.`);
+      await pause(attempt * 1500);
+      continue;
+    }
+    if (r.status === 409 && attempt > 1) return {};
+    if (!r.ok) stop(`${step} was refused: ${r.status} ${text.slice(0, 300)}${r.status === 401 ? '\nCheck that this is the primary key of the Collections product.' : ''}`);
+    return text ? JSON.parse(text) : {};
+  }
 }
 const user = randomUUID();
 await call('Creating the API user', 'POST', '/v1_0/apiuser', { 'x-reference-id': user }, { providerCallbackHost: host });
@@ -24,7 +39,7 @@ const auth = { authorization: `Bearer ${token}`, 'x-target-environment': 'sandbo
 const pay = randomUUID();
 await call('Asking for a payment', 'POST', '/collection/v1_0/requesttopay', { ...auth, 'x-reference-id': pay }, { amount: '1000', currency: 'EUR', externalId: pay, payer: { partyIdType: 'MSISDN', partyId: '250780000003' }, payerMessage: 'PointMe test', payeeNote: 'PointMe test' });
 let status = 'PENDING';
-for (let i = 0; i < 10 && status === 'PENDING'; i++) { await new Promise((r) => { setTimeout(r, 2000); }); ({ status } = await call('Reading the payment', 'GET', `/collection/v1_0/requesttopay/${pay}`, auth)); }
+for (let i = 0; i < 10 && status === 'PENDING'; i++) { await pause(2000); ({ status } = await call('Reading the payment', 'GET', `/collection/v1_0/requesttopay/${pay}`, auth)); }
 const settings = { PAYMENT_PROVIDER: 'momo', MOMO_BASE_URL: base, MOMO_SUBSCRIPTION_KEY: key, MOMO_API_USER: user, MOMO_API_KEY: apiKey, MOMO_TARGET_ENV: 'sandbox' };
 const [copy, ...args] = { win32: ['clip'], darwin: ['pbcopy'] }[process.platform] ?? ['xclip', '-selection', 'clipboard'];
 execFileSync(copy, args, { input: Object.entries(settings).map(([name, value]) => `${name}=${value}`).join('\n') });

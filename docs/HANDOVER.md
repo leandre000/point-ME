@@ -82,7 +82,7 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 **Pretend on the test site**
 
 - SMS: only the listed numbers can sign in (B1).
-- Payments: a stand-in approves them, and declines numbers ending in 9. The MTN MoMo code has never talked to MTN (B2).
+- Payments: a stand-in approves them, and declines numbers ending in 9. On 26 December 2026 the owner ran `scripts/momo-sandbox.mjs` and MTN's sandbox approved a test payment. The API itself has not made a payment through MTN yet (B2).
 - Photos are kept in the database, not in Cloudflare R2 (B3).
 - Job drafts use built-in rules. No AI model is connected.
 
@@ -102,7 +102,7 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 
 **Known and accepted**
 
-- Two medium warnings for `minimatch`, a package that other packages bring in. It never handles what users type. Dependabot will offer the update.
+- Five medium warnings: two for `minimatch` and three for `css-what`. Both come with the mobile app's packages. Neither handles what users type. Dependabot will offer the update.
 - The Android file is signed with a test key, so the store will not accept it. Store builds use EAS (see [RUNBOOK](RUNBOOK.md)).
 
 ## 7. What to do next, in order
