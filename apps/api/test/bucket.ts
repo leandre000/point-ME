@@ -15,7 +15,7 @@ export async function bucket() {
       const name = path!.split('/')[1];
       const key = decodeURIComponent(path!.split('/').slice(2).join('/')); const body = Buffer.concat(parts);
       const answer = (status: number, out: Buffer | string = '') => { res.writeHead(status, { 'content-type': typeof out === 'string' ? 'application/xml' : 'application/octet-stream' }); res.end(out); };
-      if (!/^AWS4-HMAC-SHA256 Credential=pointme\//.test(req.headers.authorization ?? '')) return answer(403, '<Error><Code>AccessDenied</Code></Error>');
+      if (!req.headers.authorization?.startsWith('AWS4-HMAC-SHA256 Credential=pointme/')) return answer(403, '<Error><Code>AccessDenied</Code></Error>');
       if (name !== 'pointme-files') return answer(404, '<Error><Code>NoSuchBucket</Code></Error>');
       if (req.method === 'PUT') { if (key) files.set(key, body); return answer(200); }
       if (req.method === 'GET') { const f = files.get(key); return f ? answer(200, f) : answer(404, '<Error><Code>NoSuchKey</Code></Error>'); }
