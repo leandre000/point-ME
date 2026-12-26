@@ -28,7 +28,7 @@ jobs:
         working-directory: apps/mobile
       - run: |
           set -o pipefail
-          xcodebuild -workspace PointMe.xcworkspace -scheme PointMe -configuration Release -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet 2>&1 | grep -vE "warning:|note:" | tail -60
+          xcodebuild -workspace PointMe.xcworkspace -scheme PointMe -configuration Release -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO -quiet 2>&1 | grep -vE "warning:|note:" | tail -60
         working-directory: apps/mobile/ios
       - name: Open it on a simulator
         working-directory: apps/mobile/ios
@@ -39,9 +39,8 @@ jobs:
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
           xcrun simctl install "$id" $app
-          xcrun simctl launch "$id" rw.pointme.app
-          sleep 40; mkdir -p shots; xcrun simctl io "$id" screenshot shots/iphone-start.png
-          xcrun simctl spawn "$id" launchctl list | grep rw.pointme.app # Gone if it crashed.
+          curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
+          mkdir -p shots; cd shots; "$HOME/.maestro/bin/maestro" test "$GITHUB_WORKSPACE/apps/mobile/e2e/iphone.yaml"
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: iphone-screens, path: apps/mobile/ios/shots, retention-days: 7 }

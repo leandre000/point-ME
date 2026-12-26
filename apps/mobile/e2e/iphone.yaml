@@ -1,0 +1,10 @@
+# iPhone simulator, first start: the sign-in screen opens, the API answers and the keyboard types.
+appId: rw.pointme.app
+---
+- launchApp
+- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- tapOn: "English"
+- extendedWaitUntil: { visible: "Test site.*", timeout: 120000 } # Only shows when the API has answered.
+- tapOn: { below: "Phone number" }
+- inputText: "0780000002"
+- takeScreenshot: iphone-start
