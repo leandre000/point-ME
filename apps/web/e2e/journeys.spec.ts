@@ -360,7 +360,7 @@ test('any service: search, an honest answer when nobody is near, and an alert wh
   await expect(client.getByText('We will tell you when someone near you offers this.')).toBeVisible();
   await look(client, 'nobody-near');
 
-  const worker = await person(browser, '0780000008', 'Diane Nails');
+  const worker = await person(browser, '0780000005', 'Diane Nails');
   await worker.goto('/app/work/profile');
   await worker.getByLabel('What do you do best?').fill('Nails and make-up');
   await worker.getByLabel('Search for a service').fill('inzara');
@@ -370,7 +370,7 @@ test('any service: search, an honest answer when nobody is near, and an alert wh
   await worker.getByRole('button', { name: 'Use my location' }).click();
   await worker.getByRole('button', { name: 'Save' }).click();
   await expect(worker.getByText(/Some kinds of work need an ID check.*Nails and make-up/)).toBeVisible();
-  sql(`UPDATE worker_profiles SET "idVerifiedAt" = now() WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('0780000008')}')`);
+  sql(`UPDATE worker_profiles SET "idVerifiedAt" = now() WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('0780000005')}')`);
   await worker.goto('/app/work/profile');
   await worker.getByRole('button', { name: 'Save' }).click();
   await expect(worker).toHaveURL(/\/app\/work$/);
