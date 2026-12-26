@@ -1,4 +1,4 @@
-import { CATEGORIES, FREE_WORKER_JOBS, type CategoryId } from './catalog.js';
+import { CATEGORIES, FREE_WORKER_JOBS, getCategory, type CategoryId } from './catalog.js';
 import { t } from './i18n.js';
 
 export const JOB_STATUSES = ['open', 'matched', 'completed', 'cancelled', 'expired', 'disputed'] as const;
@@ -22,6 +22,14 @@ export function needsPlan(jobsCompletedAsWorker: number, planEndsAt: Date | null
   if (jobsCompletedAsWorker < FREE_WORKER_JOBS) return false;
   return !planEndsAt || planEndsAt <= now;
 }
+
+/** What still has to be checked before this worker can send an offer for a service, or null. A job already matched is never affected. */
+export function checkNeeded(id: CategoryId, w: { idVerified: boolean; licences: readonly CategoryId[] }): 'id' | 'licence' | null {
+  const { needs } = getCategory(id);
+  if (needs !== 'open' && !w.idVerified) return 'id';
+  return needs === 'licence' && !w.licences.includes(id) ? 'licence' : null;
+}
+export const mayOffer = (id: CategoryId, w: { idVerified: boolean; licences: readonly CategoryId[] }): boolean => checkNeeded(id, w) === null;
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = (d: number) => (d * Math.PI) / 180;
@@ -64,7 +72,7 @@ export function nextLevel(current: TrustLevel): (typeof LEVELS)[number] | null {
 export const JOB_LIFETIME_HOURS = { now: 2, today: 12, flexible: 72 } as const;
 /** How far ahead a client can choose a day. */
 export const MAX_DAYS_AHEAD = 7;
-/** Finished jobs in one trade before real prices replace the starting guide. Fewer would say too much about one household. */
+/** Finished jobs in one trade before we show what people paid. Fewer would say too much about one household. */
 export const MIN_PRICES = 10;
 export const MAX_OPEN_JOBS = 5;
 export const MAX_PHOTOS = 3;
@@ -73,9 +81,12 @@ export const MAX_PHOTO_BYTES = 600_000;
 export const KEEP_PLACE_DAYS = 90;
 export const KEEP_MESSAGE_DAYS = 365;
 
-export interface JobDraft { category: CategoryId; title: string; urgency: 'now' | 'today' | 'flexible'; priceMin: number; priceMax: number; safetyNote: string | null; source: 'rules' | 'ai'; priceSource: 'guide' | 'finished_jobs' }
+/** `restricted` is work PointMe does not offer yet. `priceMin` and `priceMax` are 0 until enough jobs are finished: we never make up a price. */
+export interface JobDraft { category: CategoryId; restricted: boolean; title: string; urgency: 'now' | 'today' | 'flexible'; priceMin: number; priceMax: number; safetyNote: string | null; source: 'rules' | 'ai'; priceSource: 'none' | 'finished_jobs' }
 
 const DANGER = ['spark', 'shock', 'smoke', 'smoking', 'burning', 'fire', 'gas', 'flood', 'fumée', 'feu', 'gaz', 'étincelle', 'inondation', 'umwotsi', 'inkongi', 'gaze', 'ibishashi', 'umwuzure'];
+/** Words that are hard to mistake for something else. A note is shown, and nothing is refused, because a word is not proof. */
+const RESTRICTED = ['babysit', 'childcare', 'nanny', 'nounou', 'garde d’enfant', "garde d'enfant", 'kurera umwana', 'kurera abana', 'injection', 'medical care', 'infirmi', 'umuforomo', 'gutera urushinge', 'taxi', 'drive me', 'taximan', 'moto ride', 'security guard', 'bodyguard', 'night guard', 'agent de sécurité', 'umuzamu'];
 const NOW = ['now', 'urgent', 'emergency', 'immediately', 'ubu', 'vuba', 'maintenant'];
 const TODAY = ['today', 'tonight', 'uyu munsi', 'aujourd'];
 
@@ -97,13 +108,14 @@ export function draftJob(text: string, chosen?: CategoryId): JobDraft {
   const title = !clean ? best.label.en : clean.length <= 60 ? clean : `${clean.slice(0, 57).replace(/\s\S*$/, '')}...`;
   return {
     category: best.id,
+    restricted: RESTRICTED.some((w) => hasWord(clean, w)),
     title: title.charAt(0).toUpperCase() + title.slice(1),
     urgency,
-    priceMin: best.guide.min,
-    priceMax: best.guide.max,
+    priceMin: 0,
+    priceMax: 0,
     safetyNote: danger ? t('en', 'safetyWarning') : null,
     source: 'rules',
-    priceSource: 'guide',
+    priceSource: 'none',
   };
 }
 

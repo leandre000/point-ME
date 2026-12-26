@@ -2,7 +2,7 @@ import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post } fro
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, canTransition, createJobSchema, createOfferSchema, distanceKm, draftSchema, getCategory, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, type CategoryId, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
+import { approximate, canTransition, checkNeeded, createJobSchema, createOfferSchema, distanceKm, draftSchema, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, type CategoryId, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
 import { DataSource, EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
@@ -117,7 +117,9 @@ export class JobsService {
       if (job.clientId === user.id) throw new AppError(409, 'OWN_JOB', 'You cannot send an offer on your own job.');
       if (job.status !== 'open' || job.expiresAt <= new Date()) throw new AppError(409, 'JOB_CLOSED', 'This job is no longer open.');
       if (!user.worker!.skills.includes(job.category)) throw new AppError(409, 'SKILL_MISMATCH', 'Add this skill to your profile before sending an offer.');
-      if (getCategory(job.category).requiresVerifiedWorker && !user.worker!.idVerifiedAt) throw new AppError(403, 'ID_REQUIRED', 'This kind of job needs a verified ID. Visit a PointMe onboarding point to get verified.');
+      const missing = checkNeeded(job.category, { idVerified: Boolean(user.worker!.idVerifiedAt), licences: user.worker!.licences });
+      if (missing === 'licence') throw new AppError(403, 'LICENCE_REQUIRED', 'This kind of job needs a licence that our staff have seen. Bring it to a PointMe onboarding point.');
+      if (missing === 'id') throw new AppError(403, 'ID_REQUIRED', 'This kind of job needs a verified ID. Visit a PointMe onboarding point to get verified.');
       // A plan limits new offers only. Changing one that was already sent is always allowed.
       if (!mayOffer && !(await tx.existsBy(Offer, { jobId, workerId: user.id }))) throw this.billing.planRequired();
       await tx.upsert(Offer, { jobId, workerId: user.id, ...input, status: 'pending' }, ['jobId', 'workerId']);

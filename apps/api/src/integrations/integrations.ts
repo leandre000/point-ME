@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { CATEGORY_IDS, draftJob, getCategory, type CategoryId, type JobDraft, type Locale } from '@pointme/shared';
+import { CATEGORY_IDS, draftJob, type CategoryId, type JobDraft, type Locale } from '@pointme/shared';
 import { z } from 'zod';
 import { AppError } from '../common/http.js';
 import { apiUrl, canEmail, config } from '../config.js';
@@ -192,8 +192,7 @@ export class AiService {
       const raw = ((await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }).candidates?.[0]?.content?.parts?.[0]?.text ?? '';
       const out = aiOutput.parse(JSON.parse(raw));
       if (chosen) out.category = chosen;
-      const { guide } = getCategory(out.category);
-      return { ...rules, ...out, urgency: rules.safetyNote ? 'now' : out.urgency, priceMin: guide.min, priceMax: guide.max, source: 'ai' };
+      return { ...rules, ...out, urgency: rules.safetyNote ? 'now' : out.urgency, source: 'ai' };
     } catch (e) { this.log.warn(`falling back to rules: ${String(e)}`); return rules; }
   }
 }

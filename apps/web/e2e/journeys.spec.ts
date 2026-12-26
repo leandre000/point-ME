@@ -46,10 +46,17 @@ async function becomeWorker(page: Page) {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(/\/app\/work$/);
 }
+/** No price is suggested until enough jobs are finished, so the person always writes one. */
+async function pay(page: Page, rwf: number) {
+  const price = page.getByRole('textbox', { name: 'What would you like to pay?' });
+  await expect(price).toHaveValue('');
+  await price.fill(String(rwf));
+}
 async function postJob(page: Page, words: string): Promise<string> {
   await page.goto('/app/new');
   await page.getByLabel('Describe it in your own words').fill(words);
   await page.getByRole('button', { name: 'Continue' }).click();
+  await pay(page, 8000);
   await expect(page.locator('[data-map=ready]'), 'map tiles are drawn').toBeVisible({ timeout: 30_000 });
   await page.getByLabel('Neighbourhood').fill('Kimironko');
   await page.getByRole('button', { name: 'Use my location' }).click();
@@ -179,11 +186,16 @@ test('voice note: a client speaks instead of writing, and only the chosen worker
   await client.getByRole('button', { name: 'Record a voice note' }).click();
   await expect(client.getByText('Recording. 0:02 of 1:00')).toBeVisible();
   await client.getByRole('button', { name: 'Stop' }).click();
-  await client.getByLabel('Choose the kind of work').selectOption('plumbing');
+  // The recording is not listened to, so the kind of work is asked for.
+  await client.getByRole('button', { name: 'Continue' }).click();
+  await expect(client.getByText('Choose the kind of work first.')).toBeVisible();
+  await client.getByLabel('Search for a service').fill('robine');
+  await client.getByRole('button', { name: 'Plumbing' }).click();
   await look(client, 'voice-ready');
   await client.getByRole('button', { name: 'Continue' }).click();
   await expect(client.getByRole('heading', { name: 'Check your request' })).toBeVisible();
   await expect(client.getByLabel('Title')).toHaveValue('Plumbing: voice note');
+  await pay(client, 7000);
   await client.getByLabel('Neighbourhood').fill('Kimironko');
   await client.getByRole('button', { name: 'Use my location' }).click();
   await client.getByRole('button', { name: 'Send to nearby workers' }).click();
@@ -327,4 +339,41 @@ test('Google: the button leads to Google, and an answer this browser did not ask
   await page.goto(`/login/google/done?code=${'x'.repeat(43)}`);
   await expect(page.getByText('Google sign-in did not finish. Please try again.')).toBeVisible();
   await look(page, 'login-google-failed');
+});
+
+test('any service: search, an honest answer when nobody is near, and an alert when someone joins', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const client = await person(browser, '0780000009', 'Grace Client');
+  await client.goto('/app/new');
+  await client.getByLabel('Describe it in your own words').fill('Gusuka umusatsi ku wa gatandatu');
+  await client.getByRole('button', { name: 'Continue' }).click();
+  await expect(client.getByRole('group', { name: 'Kind of work' })).toContainText('Hair at home');
+  await expect(client.getByText('We do not have enough finished jobs to suggest a price yet.')).toBeVisible();
+  await client.getByRole('button', { name: 'Change' }).click();
+  await look(client, 'services');
+  await client.getByLabel('Search for a service').fill('zzzz');
+  await expect(client.getByText('We have no service with that name.')).toBeVisible();
+  await client.getByLabel('Search for a service').fill('maquillage');
+  await client.getByRole('button', { name: 'Nails and make-up' }).click();
+  await expect(client.getByText('Nobody near you offers this yet.')).toBeVisible();
+  await client.getByRole('button', { name: 'Tell me when someone joins' }).click();
+  await expect(client.getByText('We will tell you when someone near you offers this.')).toBeVisible();
+  await look(client, 'nobody-near');
+
+  const worker = await person(browser, '0780000008', 'Diane Nails');
+  await worker.goto('/app/work/profile');
+  await worker.getByLabel('What do you do best?').fill('Nails and make-up');
+  await worker.getByLabel('Search for a service').fill('inzara');
+  await worker.getByRole('button', { name: 'Nails and make-up' }).click();
+  await worker.getByLabel('Search for a service').fill('');
+  await look(worker, 'worker-services');
+  await worker.getByRole('button', { name: 'Use my location' }).click();
+  await worker.getByRole('button', { name: 'Save' }).click();
+  await expect(worker.getByText(/Some kinds of work need an ID check.*Nails and make-up/)).toBeVisible();
+  sql(`UPDATE worker_profiles SET "idVerifiedAt" = now() WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('0780000008')}')`);
+  await worker.goto('/app/work/profile');
+  await worker.getByRole('button', { name: 'Save' }).click();
+  await expect(worker).toHaveURL(/\/app\/work$/);
+  await client.goto('/app/alerts');
+  await expect(client.getByText('Someone near you now offers this: Nails and make-up')).toBeVisible();
 });

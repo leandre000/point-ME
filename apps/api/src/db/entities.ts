@@ -30,6 +30,8 @@ export class WorkerProfile {
   @OneToOne(() => User, (u) => u.worker, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId' }) user: User;
   @Column({ type: 'varchar', length: 80 }) headline: string;
   @Column({ type: 'varchar', length: 20, array: true }) skills: CategoryId[];
+  /** Services whose licence staff have seen. */
+  @Column({ type: 'varchar', length: 20, array: true, default: () => "'{}'" }) licences: CategoryId[];
   @Column({ type: 'double precision' }) lat: number;
   @Column({ type: 'double precision' }) lng: number;
   @Column({ type: 'int', default: 5 }) radiusKm: number;
@@ -272,6 +274,19 @@ export class SavedWorker {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
+/** Someone who looked for a service nobody near them offers: see waits.ts. The place is the neighbourhood, not the house. */
+@Entity('service_waits')
+@Index('IDX_service_waits_category', ['category'])
+export class ServiceWait {
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_service_waits' }) userId: string;
+  @PrimaryColumn({ type: 'varchar', length: 20, primaryKeyConstraintName: 'PK_service_waits' }) category: CategoryId;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_service_waits_user' }) user: User;
+  @Column({ type: 'double precision' }) lat: number;
+  @Column({ type: 'double precision' }) lng: number;
+  @Column({ type: 'int' }) radiusKm: number;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
 /** Files in the bucket that still have to be deleted: see storage.ts. */
 @Entity('file_removals')
 export class FileRemoval {
@@ -279,4 +294,4 @@ export class FileRemoval {
   @Column({ type: TZ, default: () => 'now()' }) after: Date;
 }
 
-export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker];
+export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];

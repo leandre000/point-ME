@@ -25,16 +25,16 @@ export interface JobView {
 }
 export interface MessageView { id: string; jobId: string; senderId: string; body: string; createdAt: string }
 /** `phone` was proven by SMS in an earlier version. `contactPhone` is what the person typed for others to call. */
-export interface MeView { id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; worker: (PersonView & { skills: CategoryId[]; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
+export interface MeView { id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; worker: (PersonView & { skills: CategoryId[]; licences: CategoryId[]; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
 export interface AlertView { id: string; key: MessageKey; values: Record<string, string>; jobId: string | null; createdAt: string; read: boolean }
 export interface WorkerNearView extends PersonView { skills: CategoryId[]; lat: number; lng: number }
 export interface ReviewView { id: string; stars: number; comment: string; createdAt: string }
 /** `saved` is about the person looking, not the profile. `memberSince` is a month, such as 2026-12. */
-export interface ProfileView extends PersonView { skills: CategoryId[]; reviews: ReviewView[]; saved: boolean; isWorker: boolean; memberSince: string }
+export interface ProfileView extends PersonView { skills: CategoryId[]; reviews: ReviewView[]; saved: boolean; isWorker: boolean; memberSince: string; licences: CategoryId[] }
 /** Which ways to sign in are switched on, so the apps never show a button that cannot work. */
 export interface SiteView { sandbox: boolean; email?: boolean; google?: boolean }
 export interface AdminReportView { id: string; reason: string; details: string; createdAt: string; jobId: string; jobTitle: string; jobStatus: JobStatus; reporter: { id: string; name: string; phone: string | null }; subject: { id: string; name: string; phone: string | null } }
-export interface AdminWorkerView { id: string; name: string; phone: string | null; headline: string; skills: CategoryId[] }
+export interface AdminWorkerView { id: string; name: string; phone: string | null; headline: string; skills: CategoryId[]; idVerified: boolean; /** Services on the profile whose licence staff have not seen. */ licencesToCheck: CategoryId[] }
 /** Someone whose contact number also belongs to a suspended account. */
 export interface AdminMatchView { id: string; name: string; phone: string; suspended: string }
 export interface AuditView { id: string; action: string; actorName: string; targetId: string; note: string; createdAt: string }
