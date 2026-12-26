@@ -2,9 +2,9 @@ import { CATEGORIES, formatRwf, fromKigali, MAX_PHOTOS, radius, space, toKigali,
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
+import { Alert, Image, Linking, View } from 'react-native';
 import { PlacePicker, type Spot } from '@/components/place';
-import { Button, Chip, ErrorNote, Field, Notice, PriceStepper, T } from '@/components/ui';
+import { Button, Chip, ErrorNote, Form, Field, Notice, PriceStepper, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { enablePush } from '@/lib/device';
 import { useAction, useApi } from '@/lib/hooks';
@@ -34,10 +34,10 @@ export default function NewJob() {
   const requestKey = useRef('');
   const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', { text: text.trim() }); setDraft(d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
   if (!draft) return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+    <Form contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
       <T v="title">{t('describe')}</T>{asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}<Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder={t('describeHint')} autoFocus />
       <ErrorNote code={error} /><Button title={t('continue')} tone="main" busy={busy} disabled={text.trim().length < 5} onPress={() => void read()} />
-    </ScrollView>
+    </Form>
   );
   const post = () => run(async () => {
     const j = await api<JobView>('POST', '/jobs', { category: draft.category, title: draft.title, description: text, suggestedPrice: price, urgency: day ? 'flexible' : draft.urgency, ...(day ? { startsAt: fromKigali(`${day}T${hour}:00`) } : {}), ...(asked ? { askedWorkerId: asked.id } : {}), area, requestKey: requestKey.current, ...spot });
@@ -49,7 +49,7 @@ export default function NewJob() {
     router.replace({ pathname: '/job/[id]', params: { id: j.id } });
   });
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+    <Form contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }}>
       <View style={{ gap: space.sm }}><T v="title">{t('understood')}</T><T>{t('canChange')}</T></View>
       {asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}
       {draft.safetyNote ? <View style={{ gap: space.sm }}><Notice>{t('safetyWarning')}</Notice><Button title={t('call112')} tone="danger" onPress={() => void Linking.openURL('tel:112')} /></View> : null}
@@ -66,6 +66,6 @@ export default function NewJob() {
         {photos.length < MAX_PHOTOS ? <Button title={t('addPhoto')} icon="camera" tone="line" busy={busy} onPress={() => void run(async () => { const p = await pickPhoto(); if (p) setPhotos((all) => [...all, p]); })} /> : null}<T v="small">{t('photoHint')}</T></View>
       <ErrorNote code={error} />{spot ? null : <T v="small">{t('setPlace')}</T>}
       <Button title={t('post')} tone="main" busy={busy} disabled={!spot || area.trim().length < 2 || draft.title.trim().length < 5 || price < 1000} onPress={() => void post()} />
-    </ScrollView></KeyboardAvoidingView>
+    </Form>
   );
 }

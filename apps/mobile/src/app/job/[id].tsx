@@ -2,10 +2,10 @@ import { colors, formatRwf, MAX_PHOTOS, radius, REPORT_REASONS, space, type JobV
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, RefreshControl, ScrollView, Share, View } from 'react-native';
+import { Alert, Linking, Platform, RefreshControl, Share, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { OfferBox } from '@/components/offer-box';
-import { Arrive, Button, Card, Chip, ErrorNote, Field, Notice, Person, PhotoStrip, Pim, STATUS, T, Waiting } from '@/components/ui';
+import { Arrive, Button, Card, Chip, ErrorNote, Form, Field, Notice, Person, PhotoStrip, Pim, STATUS, T, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAction, useApi, useLive } from '@/lib/hooks';
 import { pickPhoto } from '@/lib/photo';
@@ -65,7 +65,7 @@ export default function Job() {
   // Who is coming and what for, never the address or a phone number: the message leaves PointMe.
   const tell = () => { if (job.worker) void Share.share({ message: `${t('tellText', { name: job.worker.name, title: job.title, area: job.area, id: job.worker.idVerified ? `${t('idChecked')}.` : '' })}${job.startsAt ? ` ${t('startsOn', { when: moment(job.startsAt) })}` : ''}`.trim() }).catch(() => undefined); };
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void chat.reload(); }} />}>
+    <Form contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void chat.reload(); }} />}>
       <ErrorNote code={loadError} />
       <View style={{ gap: space.sm }}><T v="small">{job.area}. {t(STATUS[job.status])}</T><T v="title">{job.title}</T>{job.description && job.description !== job.title ? <T>{job.description}</T> : null}{job.startsAt ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Icon name="calendar" color={colors.moss} /><T v="strong">{t('startsOn', { when: moment(job.startsAt) })}</T></View> : null}<T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T></View>
       <PhotoStrip jobId={id} photos={job.photos} />
@@ -92,6 +92,6 @@ export default function Job() {
       {client && (job.status === 'cancelled' || job.status === 'expired') ? <Button title={t('postAgain')} tone="main" onPress={() => router.replace('/new')} /> : null}
       {(client && job.status === 'open') || (party && job.status === 'matched') ? <Button title={t('cancelJob')} tone="line" busy={busy} onPress={() => ask(t('confirmCancel'), t('cancelJob'), () => void act('/cancel'))} /> : null}
       {job.worker && party && job.status !== 'disputed' ? <Safety jobId={id} onSent={reload} /> : null}
-    </ScrollView></KeyboardAvoidingView>
+    </Form>
   );
 }

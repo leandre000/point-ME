@@ -1,6 +1,6 @@
 import { colors, formatRwf, radius, space, type IconName, type JobStatus, type JobView, type MessageKey, type PersonView } from '@pointme/shared';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { photoSource } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -31,6 +31,24 @@ export function Button({ title, icon, onPress, tone = 'dark', busy, disabled, st
   );
 }
 export const Field = ({ label, style, ...p }: TextInputProps & { label: string }) => <View style={{ gap: space.sm }}><T v="strong">{label}</T><TextInput accessibilityLabel={label} placeholderTextColor={colors.slate} style={[s.field, style]} {...p} /></View>;
+/** A scrolling form. When the keyboard opens, the box being typed in moves above it: Android does not do that by itself. */
+export function Form({ children, ...p }: ScrollViewProps) {
+  const scroll = useRef<ScrollViewInstance>(null);
+  const top = useRef(0);
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const shown = Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
+      clearTimeout(wait);
+      // Waits until the page has shrunk to make room for the keyboard.
+      wait = setTimeout(() => TextInput.State.currentlyFocusedInput()?.measureInWindow((_x, y, _w, height) => {
+        const hidden = y + height + space.md - endCoordinates.screenY;
+        if (hidden > 0) scroll.current?.scrollTo({ y: top.current + hidden, animated: true });
+      }), 120);
+    });
+    return () => { clearTimeout(wait); shown.remove(); };
+  }, []);
+  return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView ref={scroll} scrollEventThrottle={32} onScroll={(e) => { top.current = e.nativeEvent.contentOffset.y; }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" {...p}>{children}</ScrollView></KeyboardAvoidingView>;
+}
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.card, style]}>{children}</View>;
 /** For things that arrive while you watch, such as an offer or a message. Follows the phone's reduced motion setting. */
 export const Arrive = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <Animated.View entering={FadeInDown.duration(240)} style={style}>{children}</Animated.View>;
@@ -67,12 +85,13 @@ export function JobCard({ job, onPress }: { job: JobView; onPress: () => void })
   </Pressable>
   );
 }
+/** The number is "multiline" on purpose: with one centred line, Android keeps the swipe and the page will not scroll. */
 export function PriceStepper({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
   const step = (by: number) => onChange(Math.min(2_000_000, Math.max(1000, Math.round((value + by) / 500) * 500)));
   const round = (sign: IconName, by: number) => <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${by}`} onPress={() => step(by)} style={({ pressed }) => [s.round, pressed && { backgroundColor: colors.mist }]}><Icon name={sign} /></Pressable>;
   return (
     <View style={s.stepper}>{round('minus', -500)}
-      <View style={{ flex: 1, alignItems: 'center' }}><T v="small">RWF</T><TextInput accessibilityLabel={label} keyboardType="number-pad" value={value ? String(value) : ''} onChangeText={(v) => onChange(Math.min(2_000_000, Number(v.replace(/\D/g, ''))))} style={{ fontFamily: font.display, fontSize: 38, color: colors.ink, textAlign: 'center', padding: 0, minWidth: 140 }} /></View>
+      <View style={{ flex: 1, alignItems: 'center' }}><T v="small">RWF</T><TextInput accessibilityLabel={label} multiline numberOfLines={1} submitBehavior="blurAndSubmit" keyboardType="number-pad" value={value ? String(value) : ''} onChangeText={(v) => onChange(Math.min(2_000_000, Number(v.replace(/\D/g, ''))))} style={{ fontFamily: font.display, fontSize: 38, color: colors.ink, textAlign: 'center', padding: 0, minWidth: 140 }} /></View>
       {round('plus', 500)}</View>
   );
 }

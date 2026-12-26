@@ -30,11 +30,11 @@ async function login(phone, name) {
   if (status !== 200) throw new Error(`Sign in for ${name}: ${body.code}`);
   const as = (method, path, b) => call(WEB_URL ? cookies.map((c) => c.split(';')[0]).join('; ') : body.accessToken, method, path, b);
   const me = await as('GET', '/me');
-  if (!me.body.name) await as('PATCH', '/me', { name, locale: 'en' });
+  if (!me.body.name || (me.body.name.startsWith('Test ') && me.body.name !== name)) await as('PATCH', '/me', { name, locale: 'en' });
   return { as, id: me.body.id, isAdmin: me.body.isAdmin, tokens: body, cookies };
 }
 const place = { lat: -1.93781, lng: 30.12624 };
-const [staff, client, worker, rival] = await Promise.all([login('0780000001', 'Test Staff'), login('0780000002', 'Test Client'), login('0780000003', 'Test Plumber'), login('0780000004', 'Test Rival')]);
+const [staff, client, worker, rival] = await Promise.all([login('0780000001', 'Diane (test)'), login('0780000002', 'Aline (test)'), login('0780000003', 'Jean (test)'), login('0780000004', 'Eric (test)')]);
 check('four accounts sign in', true);
 // A run that was cut off leaves its job behind. Only this script's own jobs are cancelled.
 for (const j of (await client.as('GET', '/jobs/mine')).body) if (j.title.startsWith('Smoke test') && ['open', 'matched'].includes(j.status) && j.role === 'client') { await client.as('POST', `/jobs/${j.id}/cancel`, {}); console.log(`      cleared a job left by an earlier run`); }
