@@ -18,6 +18,7 @@ var place = { lat: -1.9366, lng: 30.1301 };
 var KITCHEN = 'My kitchen pipe is leaking';
 var TAP = 'Bathroom tap is broken';
 var AGAIN = 'Fit a new kitchen tap';
+var VOICE = 'Plumbing: voice note';
 var steps = {
   prepare: function () { pay(signIn('0780000003')); output.rival = signIn('0780000004'); pay(output.rival); },
   rivalOffers: function () {
@@ -41,9 +42,17 @@ var steps = {
     output.client = signIn('0780000002');
     // A run that was cut off leaves its job behind.
     call(output.client, 'GET', '/jobs/mine').forEach(function (j) {
-      if (j.role === 'client' && [KITCHEN, TAP, AGAIN].indexOf(j.title) >= 0 && (j.status === 'open' || j.status === 'matched')) call(output.client, 'POST', '/jobs/' + j.id + '/cancel', {});
+      if (j.role === 'client' && [KITCHEN, TAP, AGAIN, VOICE].indexOf(j.title) >= 0 && (j.status === 'open' || j.status === 'matched')) call(output.client, 'POST', '/jobs/' + j.id + '/cancel', {});
     });
     output.job = call(output.client, 'POST', '/jobs', { category: 'plumbing', title: TAP, suggestedPrice: 6000, urgency: 'today', area: 'Kimironko', requestKey: 'e0000000-0000-4000-8000-' + String(Date.now()).slice(-12), lat: place.lat, lng: place.lng }).id;
+  },
+  // The recording made on the phone reached the server, and a worker nearby can load it.
+  rivalHears: function () {
+    var token = signIn('0780000004');
+    var job = call(token, 'GET', '/jobs/nearby?lat=' + place.lat + '&lng=' + place.lng + '&radiusKm=5').filter(function (j) { return j.title === VOICE; })[0];
+    if (!job || !job.voice || job.voice.type !== 'm4a' || job.voice.seconds < 1) throw new Error('No voice note on the job');
+    var r = http.request(API_URL + '/v1/jobs/' + job.id + '/voice', { method: 'GET', headers: { authorization: 'Bearer ' + token } });
+    if (!r.ok || r.body.length < 500) throw new Error('The voice note did not load: ' + r.status);
   },
   clientAccepts: function () { call(output.client, 'POST', '/jobs/' + output.job + '/offers/' + call(output.client, 'GET', '/jobs/' + output.job).offers[0].id + '/accept', {}); },
   clientDone: function () { call(output.client, 'POST', '/jobs/' + output.job + '/done', {}); }

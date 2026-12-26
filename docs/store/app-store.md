@@ -26,7 +26,7 @@ Use the full description in [google-play.md](google-play.md). Leave out any sent
 | Report and block, because people can message each other | People can report from the job, and staff can suspend. Only two matched people can chat, and it closes with the job. Apple may still ask for a block button. |
 | Encryption question | Answered in `app.json`: only standard HTTPS |
 
-App privacy answers: phone number, name, email, precise location, photos, voice notes (audio data) and other user content. All are linked to the person, used only to run the app, and never used for tracking.
+App privacy answers: phone number, name, email, precise location, photos, voice notes (audio data) and other user content. All are linked to the person, used only to run the app, and never used for tracking. The app asks for the microphone only when someone presses Record a voice note.
 
 ## Steps
 

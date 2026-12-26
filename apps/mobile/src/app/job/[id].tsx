@@ -6,6 +6,7 @@ import { Alert, Linking, Platform, RefreshControl, Share, View } from 'react-nat
 import { Icon } from '@/components/icon';
 import { OfferBox } from '@/components/offer-box';
 import { Arrive, Button, Card, Chip, ErrorNote, Form, Field, Notice, Person, PhotoStrip, Pim, STATUS, T, Waiting } from '@/components/ui';
+import { JobVoice, sendVoice, VoiceRecorder, type Voice } from '@/components/voice';
 import { api } from '@/lib/api';
 import { useAction, useApi, useLive } from '@/lib/hooks';
 import { pickPhoto } from '@/lib/photo';
@@ -27,6 +28,16 @@ function Safety({ jobId, onSent }: { jobId: string; onSent: () => Promise<void> 
       <Button title={t('sendReport')} busy={busy} onPress={() => void run(async () => { await api('POST', '/reports', { jobId, reason, details }); setOpen(false); await onSent(); })} /><Button title={t('goBack')} tone="line" onPress={() => setOpen(false)} />
     </Card>
   );
+}
+
+/** The client can add a voice note later, or take back what they said. */
+function VoiceEdit({ job, onChange }: { job: JobView; onChange: (j: JobView) => void }) {
+  const { t } = useSession();
+  const { busy, error, run } = useAction();
+  const [voice, setVoice] = useState<Voice | null>(null);
+  const remove = () => Alert.alert(t('confirmRemoveVoice'), undefined, [{ text: t('goBack'), style: 'cancel' }, { text: t('remove'), style: 'destructive', onPress: () => void run(async () => onChange(await api<JobView>('DELETE', `/jobs/${job.id}/voice`))) }]);
+  if (job.voice) return <View style={{ gap: space.sm }}><Button title={t('removeVoice')} icon="trash" tone="line" busy={busy} onPress={remove} /><ErrorNote code={error} /></View>;
+  return <View style={{ gap: space.sm }}><VoiceRecorder value={voice} onChange={setVoice} />{voice ? <Button title={t('sendVoice')} icon="send" tone="main" busy={busy} onPress={() => void run(async () => { onChange(await sendVoice(job.id, voice)); setVoice(null); })} /> : null}<ErrorNote code={error} /></View>;
 }
 
 function Review({ job, onSent }: { job: JobView; onSent: () => Promise<void> }) {
@@ -69,7 +80,9 @@ export default function Job() {
     <Form contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void chat.reload(); }} />}>
       <ErrorNote code={loadError} />
       <View style={{ gap: space.sm }}><T v="small">{job.area}. {t(STATUS[job.status])}</T><T v="title">{job.title}</T>{job.description && job.description !== job.title ? <T>{job.description}</T> : null}{job.startsAt ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Icon name="calendar" color={colors.moss} /><T v="strong">{t('startsOn', { when: moment(job.startsAt) })}</T></View> : null}<T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T>{agreed ? <T v="small">{t('priceParts', agreed)}</T> : null}</View>
+      <JobVoice job={job} />
       <PhotoStrip jobId={id} photos={job.photos} />
+      {client && (job.status === 'open' || job.status === 'matched') ? <VoiceEdit job={job} onChange={setData} /> : null}
       {client && (job.status === 'open' || job.status === 'matched') && job.photos.length < MAX_PHOTOS ? <Button title={t('addPhoto')} icon="camera" tone="line" busy={busy} onPress={() => void run(async () => { const p = await pickPhoto(); if (p) setData(await api<JobView>('POST', `/jobs/${id}/photos`, p.blob)); })} /> : null}
       <ErrorNote code={error} />
       {job.status === 'open' && client ? <>

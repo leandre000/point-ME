@@ -40,7 +40,7 @@ jobs:
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump badging app-release.apk > badging.txt
           grep -E "^(package|minSdk|targetSdk|sdkVersion|uses-permission)" badging.txt
           grep -qE "^targetSdkVersion:.(3[6-9]|[4-9][0-9])" badging.txt
-          ! grep -E "RECORD_AUDIO|permission.CAMERA|SYSTEM_ALERT_WINDOW|READ_MEDIA|READ_CONTACTS|BACKGROUND_LOCATION" badging.txt
+          ! grep -E "FOREGROUND_SERVICE_M|permission.CAMERA|SYSTEM_ALERT_WINDOW|READ_MEDIA|READ_CONTACTS|BACKGROUND_LOCATION" badging.txt
       # Google Play takes bundles. This one has the test key: the store version is signed by EAS (docs/store/google-play.md).
       - if: github.ref == 'refs/heads/main'
         run: ./gradlew bundleRelease --no-daemon --build-cache -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"

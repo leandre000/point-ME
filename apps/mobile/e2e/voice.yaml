@@ -1,0 +1,56 @@
+# The client says what is wrong instead of writing it: record, listen, send, and a worker can load it.
+appId: rw.pointme.app
+---
+- launchApp: { clearState: true, permissions: { all: allow } }
+- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- tapOn: "English"
+- extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
+- tapOn: { below: "Phone number" }
+- inputText: "0780000002"
+- tapOn: "Phone number"
+- tapOn: "Send code"
+- extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
+- inputText: ${CODE}
+- tapOn: "Enter your code"
+- tapOn: "Sign in"
+- extendedWaitUntil: { visible: "I need help", timeout: 60000 }
+- tapOn: "Get help"
+- extendedWaitUntil: { visible: "Describe it in your own words", timeout: 20000 }
+- tapOn: "Describe it in your own words" # Closes the keyboard.
+- scrollUntilVisible: { element: "Record a voice note" }
+- tapOn: "Record a voice note"
+- extendedWaitUntil: { visible: "Recording. 0:0[3-9] of 1:00", timeout: 30000 }
+- takeScreenshot: 28-recording
+- tapOn: "Stop"
+- extendedWaitUntil: { visible: "Play voice note, 0:.*", timeout: 20000 }
+- tapOn: "Play voice note, 0:.*"
+- extendedWaitUntil: { visible: "Pause voice note", timeout: 10000 }
+- extendedWaitUntil: { visible: "Play voice note, 0:.*", timeout: 30000 } # It reached the end.
+- scrollUntilVisible: { element: "Plumbing", centerElement: true }
+- tapOn: "Plumbing"
+- takeScreenshot: 29-voice-ready
+- scrollUntilVisible: { element: "Continue" }
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Check your request", timeout: 60000 }
+- scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
+- tapOn: { below: "Neighbourhood" }
+- inputText: "Kimironko"
+- extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 }
+- tapOn: "Neighbourhood"
+- scrollUntilVisible: { element: "Use my location", centerElement: true }
+- waitForAnimationToEnd
+- tapOn: "Use my location"
+- scrollUntilVisible: { element: "Send to nearby workers" }
+- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
+- tapOn: "Send to nearby workers"
+- extendedWaitUntil: { visible: "Plumbing: voice note", timeout: 60000 }
+- extendedWaitUntil: { visible: "Remove voice note", timeout: 30000 }
+- runScript: { file: other.js, env: { STEP: rivalHears } }
+- tapOn: "Play voice note, 0:.*"
+- extendedWaitUntil: { visible: "Pause voice note", timeout: 30000 } # Loaded back from the server.
+- takeScreenshot: 20-voice-sent
+- scrollUntilVisible: { element: "Cancel job" }
+- tapOn: "Cancel job"
+- extendedWaitUntil: { visible: "Cancel this job.*", timeout: 10000 }
+- tapOn: { text: "(?i)cancel job", index: 0 }
+- extendedWaitUntil: { visible: ".*(?i)cancelled.*", timeout: 60000 }
