@@ -428,6 +428,7 @@ i18n:text.devicesHint,phone app: settings | website: app/account/settings,"Lost 
 i18n:text.unknownDevice,phone app: settings | website: app/account/settings,A phone or browser,Telefone cyangwa mushakisha,,
 i18n:text.thisDevice,phone app: settings | website: app/account/settings,This one,Iyi ukoresha,,
 i18n:text.lastUsed,phone app: settings | website: app/account/settings,Last used {when},Iheruka gukoreshwa {when},,
+i18n:text.showAll,phone app: settings | website: app/account/settings,Show all ({n}),Erekana byose ({n}),,
 i18n:text.signOutOthers,phone app: settings | website: app/account/settings,Sign out everywhere else,Sohoka ahandi hose,,
 i18n:text.confirmOthers,phone app: settings | website: app/account/settings,Sign out on every other phone and browser?,Usohoke ku zindi telefone na mushakisha zose?,,
 i18n:text.onlyHere,phone app: settings | website: app/account/settings,You are signed in only here.,Winjiriye hano honyine.,,
