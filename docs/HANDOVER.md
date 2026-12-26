@@ -60,11 +60,11 @@ What I recommend next, and which paid plans to take when, is in the [roadmap](RO
 
 | What | How | Result |
 |---|---|---|
-| Rules and settings | 64 unit tests | All passed |
+| Rules and settings | 71 unit tests | All passed |
 | API with a real PostgreSQL | 35 tests: every role, who can hear a voice note, wrong role, bad input, double send, expired session, two accepts at once, declined payment, erasure | All passed |
 | Web app in Chromium | 7 journeys at phone and desktop width: voice note from a simulated microphone, client, worker and staff from request to review and report, hire again, paywall and declined payment, offline, wrong code, language switch | All passed |
 | Accessibility on the web | axe, WCAG 2.2 AA, on every screen those journeys stop on | No violations |
-| Live API, full core flow | `scripts/smoke.mjs`, 36 checks with four accounts | All passed after the last deploy of the API |
+| Live API, full core flow | `scripts/smoke.mjs`, 39 checks with four accounts | All passed after the last deploy of the API |
 | Live web app, full core flow | The same checks sent through the website and its cookies, plus 13 pages and files, 51 in all | All passed. The public pages were also opened in a browser. |
 | Android app | Release build on an Android 14 emulator against the live API. Client: sign in, send a job, cancel one, accept an offer, chat, finish, review, save the worker, ask them by name for the next day. Worker: sign in, offer, match, finish, account, sign out. Offers and messages arrived live. | All passed |
 | iPhone app | Release build on a simulator with Xcode 26: first start, language, answer from the API, typing | All passed |
