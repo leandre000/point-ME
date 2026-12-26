@@ -12,6 +12,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Email address", timeout: 20000 }
 # Help works before anyone signs in, and danger comes first.
 - scrollUntilVisible: { element: "Ask a question" }
+- waitForAnimationToEnd
 - tapOn: "Ask a question"
 - extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
 - tapOn: "Ask a question"
