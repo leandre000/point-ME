@@ -9,8 +9,8 @@ export async function GET(req: NextRequest) {
   const [verifier = '', mode, next = '/app'] = (jar.get(GOOGLE_COOKIE)?.value ?? '').split('|');
   const go = (path: string) => NextResponse.redirect(new URL(path, req.nextUrl.origin), { headers: { 'cache-control': 'no-store' } });
   const code = req.nextUrl.searchParams.get('code');
-  // The account page finishes this one, because it can renew the session safely.
-  if (mode === 'add') return go(code ? `/app/account?${new URLSearchParams({ google: code })}` : '/app/account?error=GOOGLE_FAILED');
+  // The settings page finishes this one, because it can renew the session safely.
+  if (mode === 'add') return go(code ? `/app/account/settings?${new URLSearchParams({ google: code })}` : '/app/account/settings?error=GOOGLE_FAILED');
   jar.delete(GOOGLE_COOKIE);
   if (!code || !verifier) return go('/login?error=GOOGLE_FAILED');
   try {

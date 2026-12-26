@@ -1,11 +1,10 @@
 'use client';
-import { LOCALE_NAMES, LOCALES, t, type Locale, type MessageKey, type Values } from '@pointme/shared';
+import { dateText, LOCALE_NAMES, LOCALES, t, type Locale, type MessageKey, type Values } from '@pointme/shared';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
 interface Language { locale: Locale; t: (key: MessageKey, values?: Values) => string; date: (iso: string) => string; setLocale: (l: Locale) => void }
 const Context = createContext<Language | null>(null);
-const DATES: Record<Locale, string> = { en: 'en-GB', fr: 'fr-FR', rw: 'rw-RW' };
 
 export const hasChosenLanguage = () => /(^|; )pm_lang=/.test(document.cookie);
 
@@ -14,7 +13,7 @@ export function LanguageProvider({ initial, children }: { initial: Locale; child
   const value = useMemo<Language>(() => ({
     locale,
     t: (key, values) => t(locale, key, values),
-    date: (iso) => new Date(iso).toLocaleDateString(DATES[locale], { day: 'numeric', month: 'long', timeZone: 'Africa/Kigali' }),
+    date: (iso) => dateText(locale, iso),
     setLocale: (l) => { document.cookie = `pm_lang=${l}; path=/; max-age=31536000; samesite=lax`; document.documentElement.lang = l; set(l); },
   }), [locale]);
   return <Context value={value}>{children}</Context>;
@@ -32,7 +31,7 @@ export function LanguagePicker({ light = false, refresh = false }: { light?: boo
   };
   return (
     <select aria-label={say('language')} value={locale} onChange={(e) => choose(e.target.value as Locale)}
-      className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium max-sm:w-30 max-sm:px-2 ${light ? 'border-white/40 bg-pine text-white' : 'border-slate/50 bg-white'}`}>
+      className={`min-h-11 max-w-full cursor-pointer rounded-full border px-3 text-sm font-medium max-sm:w-30 max-sm:px-2 ${light ? 'border-white/40 bg-pine text-white' : 'border-slate/50 bg-white'}`}>
       {LOCALES.map((l) => <option key={l} value={l} lang={l}>{LOCALE_NAMES[l]}</option>)}
     </select>
   );

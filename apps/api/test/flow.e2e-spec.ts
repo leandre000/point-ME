@@ -849,7 +849,7 @@ describe('profile, devices and blocked people', () => {
     await w.post(`/jobs/${open.id}/offers`, { price: 9000, etaMinutes: 30 }).expect(201);
     await c.put(`/me/saved/${w.id}`, {}).expect(204);
     await c.put(`/me/blocked/${w.id}`, {}).expect(204); await c.put(`/me/blocked/${w.id}`, {}).expect(204);
-    expect((await c.get('/me/blocked')).body).toEqual([{ id: w.id, name: 'Blocked Worker' }]); expect((await w.get('/me/blocked')).body).toEqual([]);
+    expect((await c.get('/me/blocked')).body).toEqual([{ id: w.id, name: 'Blocked Worker' }]); expect((await w.get('/me/blocked')).body).toEqual([]); expect((await c.get('/me/export')).body.blocked).toEqual(['Blocked Worker']);
     expect((await c.get('/me/saved')).body).toEqual([]); await c.put(`/me/saved/${w.id}`, {}).expect(404);
     expect((await c.get(`/jobs/${open.id}`)).body.offers.map((o: { status: string }) => o.status)).toEqual(['declined']);
     await w.post(`/jobs/${open.id}/offers`, { price: 8000, etaMinutes: 30 }).expect(409);

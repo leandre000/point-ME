@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approximate, canTransition, CATALOG_VERSION, CATEGORIES, CATEGORY_IDS, checkNeeded, GROUPS, knownTo, searchServices, createJobSchema, createOfferSchema, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, ICONS, inServiceArea, JOB_STATUSES, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, needsPlan, priceParts, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
+import { approximate, canTransition, CATALOG_VERSION, CATEGORIES, CATEGORY_IDS, checkNeeded, GROUPS, knownTo, searchServices, createJobSchema, createOfferSchema, dateText, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, hoursText, ICONS, inServiceArea, JOB_STATUSES, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, monthText, needsPlan, priceParts, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
 
 describe('paywall rule', () => {
   const now = new Date('2027-04-01');
@@ -51,7 +51,8 @@ describe('labour and materials', () => {
   it.each([9000, 9001, -1, 10.5])('refuses materials of %s in a price of 9000', (materials) => expect(createOfferSchema.safeParse({ ...offer, materials }).success).toBe(false));
 });
 describe('choosing a day', () => {
-  it('always means Kigali time', () => { expect(fromKigali('2027-03-02T09:30')).toBe('2027-03-02T07:30:00.000Z'); expect(toKigali(new Date('2027-03-02T07:30:00Z'))).toBe('2027-03-02T09:30'); expect(momentText('en', '2027-03-02T07:30:00Z')).toContain('09:30'); });
+  it('always means Kigali time', () => { expect(fromKigali('2027-03-02T09:30')).toBe('2027-03-02T07:30:00.000Z'); expect(toKigali(new Date('2027-03-02T07:30:00Z'))).toBe('2027-03-02T09:30'); expect(momentText('en', '2027-03-02T07:30:00Z')).toBe('Tuesday 2 March, 09:30'); });
+  it('has its own Kinyarwanda dates, also across midnight and on a Sunday', () => { expect(momentText('rw', '2027-03-06T22:30:00Z')).toBe('ku cyumweru 7 Werurwe, 00:30'); expect(dateText('fr', '2026-12-31T23:00:00Z')).toBe('1 janvier'); expect(monthText('rw', '2026-12')).toBe('Ukuboza 2026'); });
   it('turns the start into an arrival time an offer accepts', () => { const now = Date.parse('2027-03-01T00:00:00Z'); expect(minutesUntil('2027-03-01T02:00:00Z', now)).toBe(120); expect(minutesUntil('2027-02-01T00:00:00Z', now)).toBe(5); expect(minutesUntil('2027-04-01T00:00:00Z', now)).toBe(10_080); });
   it('needs a flexible job', () => { const base = { category: 'plumbing', title: 'Leaking tap', suggestedPrice: 5000, area: 'Remera', lat: -1.95, lng: 30.1, startsAt: new Date(Date.now() + 86_400_000).toISOString() }; expect(createJobSchema.safeParse({ ...base, urgency: 'flexible' }).success).toBe(true); expect(createJobSchema.safeParse({ ...base, urgency: 'now' }).success).toBe(false); });
 });
@@ -82,3 +83,12 @@ describe('services', () => {
 });
 
 describe('icons', () => { it.each(CATEGORIES.map((c) => c.id))('has one for %s', (id) => expect(ICONS[id]).toBeDefined()); });
+
+describe('hoursText', () => {
+  it('joins three days or more into a range and lists the rest', () => {
+    const at = { opensAt: '08:00', closesAt: '17:30' };
+    expect(hoursText('en', { ...at, days: [1, 2, 3, 4, 5, 7] })).toBe('Monday to Friday, Sunday. 08:00 to 17:30');
+    expect(hoursText('fr', { ...at, days: [1, 2] })).toBe('Lundi, mardi. 08:00 à 17:30');
+    expect(hoursText('rw', { ...at, days: [6] })).toBe('Ku wa gatandatu. 08:00 kugeza 17:30');
+  });
+});

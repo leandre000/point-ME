@@ -117,3 +117,9 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-76 | Should | Done | `api/src/users/waits.ts` | API: once, near only, only who may answer, forgotten after 90 days. Browser |
 | FR-77 | Must | Done | `api/src/common/catalog.ts` | API: older app sees and saves |
 | FR-78 | Should | Done | `web/src/components/site/service-search.tsx`, `web/src/proxy.ts` | Browser: website |
+| FR-79 | Should | Done | `api/src/users/face.ts`, `users.profile`, `shared/src/i18n.ts` `hoursText` | API: details, one clean photo, older app keeps the hours. Browser: account |
+| FR-80 | Must | Done | `api/src/auth` `sessions`, `signOutOthers`, `api/src/common/auth.ts` | API: works at once, not for strangers, survives a renewal. Browser: account |
+| FR-81 | Must | Done | `api/src/users/blocks.ts`, `api/src/jobs` | API: both directions, agreed job goes on. Browser: account |
+| FR-82 | Should | Done | `api/src/alerts` | API: silenced, still listed, agreed job never silenced. Browser: account |
+| FR-83 | Should | Done | `api/src/maintenance` `remind` | API: once, not for jobs agreed late, hidden from older apps |
+| FR-84 | Must | Done | `web/src/app/app/account/privacy`, `mobile/src/app/privacy.tsx` | API: export and erase. Browser: account |

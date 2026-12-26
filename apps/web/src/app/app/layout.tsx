@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
-import { ErrorNote, Logo, OfflineBar, SandboxBar, useAction, useApi, Waiting } from '@/components/ui';
+import { ErrorNote, Logo, OfflineBar, Pim, SandboxBar, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 import { hasChosenLanguage, LanguagePicker, useT } from '@/lib/i18n';
 import { MeContext } from '@/lib/me';
@@ -14,6 +14,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { busy, error, run } = useAction();
   const { t, locale, setLocale } = useT();
   const [name, setName] = useState('');
+  const [joined, setJoined] = useState(false);
   const path = usePathname();
 
   const saved = me?.name ? me.locale : null;
@@ -29,22 +30,34 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="min-h-dvh bg-mist">
         <OfflineBar /><SandboxBar />
         <header className="border-b border-line bg-white">
-          <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-3"><Link href="/app" aria-label={t('home')}><Logo /></Link><LanguagePicker /></div>
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-5 py-3"><Link href="/app" aria-label={t('home')}><Logo /></Link><LanguagePicker /></div>
           {me?.name && <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-3" aria-label="PointMe">
-            {links.map(([href, label, icon, active]) => { const here = path === href; return <Link key={href} href={href} aria-current={here ? 'page' : undefined} className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-b-4 px-1 py-1 text-center text-xs font-semibold sm:min-h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${here ? 'border-pine text-pine' : 'border-transparent text-slate hover:text-ink'}`}><Icon name={here ? active : icon} />{label}{href === '/app/alerts' && me.unreadAlerts > 0 && <span className="rounded-full bg-signal-ink px-1.5 text-xs text-white max-sm:absolute max-sm:top-0.5 max-sm:left-[calc(50%+4px)]">{me.unreadAlerts}</span>}</Link>; })}
+            {links.map(([href, label, icon, active]) => { const here = href === '/app/account' ? path.startsWith(href) : path === href; return <Link key={href} href={href} aria-current={here ? 'page' : undefined} className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-b-4 px-1 py-1 text-center text-xs font-semibold sm:min-h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${here ? 'border-pine text-pine' : 'border-transparent text-slate hover:text-ink'}`}><Icon name={here ? active : icon} />{label}{href === '/app/alerts' && me.unreadAlerts > 0 && <span className="rounded-full bg-signal-ink px-1.5 text-xs text-white max-sm:absolute max-sm:top-0.5 max-sm:left-[calc(50%+4px)]">{me.unreadAlerts}</span>}</Link>; })}
             {me.isAdmin && <Link href="/admin" className="flex min-h-12 shrink-0 items-center px-3 text-sm font-semibold text-slate">Admin</Link>}
           </nav>}
         </header>
         <main className="mx-auto max-w-4xl px-5 py-8">
           {!me ? <Waiting error={loadError} retry={reload} /> : !me.name
-            ? <form className="card mx-auto grid max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => setData(await api<MeView>('PATCH', '/me', { name, locale }))); }}>
+            ? <form className="card mx-auto grid max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { setData(await api<MeView>('PATCH', '/me', { name, locale })); setJoined(path === '/app'); }); }}>
               <h1 className="text-3xl">{t('askName')}</h1>
               <label className="grid gap-2 font-medium">{t('yourName')}<input className="field" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={60} autoComplete="name" required /></label>
               <ErrorNote code={error} /><button className="btn btn-main" disabled={busy}>{t('continue')}</button>
             </form>
-            : children}
+            : joined ? <Welcome onChoose={() => setJoined(false)} /> : children}
         </main>
       </div>
     </MeContext>
+  );
+}
+
+/** Once, right after a new person gives their name. Someone who came from a link, such as a job, goes straight there. */
+function Welcome({ onChoose }: { onChoose: () => void }) {
+  const { t } = useT();
+  return (
+    <section className="card mx-auto grid max-w-sm gap-4 text-center"><Pim mood="happy" />
+      <h1 className="text-3xl">{t('whatBrings')}</h1><p className="text-slate">{t('bothWays')}</p>
+      <Link href="/app/new" className="btn btn-main" onClick={onChoose}>{t('needHelp')}</Link><Link href="/app/work/profile" className="btn btn-line" onClick={onChoose}>{t('wantWork')}</Link>
+      <button className="min-h-11 text-sm font-medium text-moss" onClick={onChoose}>{t('lookAround')}</button>
+    </section>
   );
 }
