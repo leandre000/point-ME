@@ -75,14 +75,15 @@ function hostVisitor(req: Request): string {
   return process.env['RENDER'] === 'true' && typeof real === 'string' && real ? real : (req.ip ?? 'unknown');
 }
 
-/** All web traffic arrives from the web server's IP. When it proves itself, we rate limit by the visitor behind it. */
+/** All web traffic arrives from the web server's IP. When it proves itself, we count the visitor behind it. */
+export function visitor(req: Request): string {
+  const secret = config().WEB_PROXY_SECRET;
+  const forwarded = req.headers['x-pm-client-ip'];
+  return secret && req.headers['x-pm-proxy'] === secret && typeof forwarded === 'string' && forwarded ? forwarded : hostVisitor(req);
+}
 @Injectable()
 export class ClientThrottler extends ThrottlerGuard {
   /** Socket messages have no HTTP request to count. They only join rooms, and every write goes through REST. */
   protected override async shouldSkip(ctx: ExecutionContext): Promise<boolean> { return ctx.getType() !== 'http'; }
-  protected override async getTracker(req: Request): Promise<string> {
-    const secret = config().WEB_PROXY_SECRET;
-    const forwarded = req.headers['x-pm-client-ip'];
-    return secret && req.headers['x-pm-proxy'] === secret && typeof forwarded === 'string' && forwarded ? forwarded : hostVisitor(req);
-  }
+  protected override async getTracker(req: Request): Promise<string> { return visitor(req); }
 }

@@ -1,16 +1,27 @@
 import { apiUrl, canEmail, isSandbox, parseConfig, webUrl } from './config.js';
 
 const base = { DATABASE_URL: 'postgres://x', JWT_SECRET: 'x'.repeat(40), OTP_PEPPER: 'y'.repeat(20) };
-const sms = { SMS_PROVIDER: 'africastalking', AT_USERNAME: 'u', AT_API_KEY: 'k' };
+const mail = { BREVO_API_KEY: 'k', EMAIL_FROM: 'PointMe <hello@pointme.rw>' };
+const sms = { ...mail, SMS_PROVIDER: 'africastalking', AT_USERNAME: 'u', AT_API_KEY: 'k' };
 const momo = { PAYMENT_PROVIDER: 'momo', MOMO_BASE_URL: 'https://x', MOMO_SUBSCRIPTION_KEY: 'k', MOMO_API_USER: 'u', MOMO_API_KEY: 'k', MOMO_TARGET_ENV: 'mtnrwanda' };
 const sandbox = { SMS_PROVIDER: 'sandbox', SANDBOX_PHONES: '+250780000002', SANDBOX_CODE: '123456' };
 
 describe('configuration', () => {
-  it('works with development defaults', () => expect(parseConfig(base)).toMatchObject({ SMS_PROVIDER: 'console', PAYMENT_PROVIDER: 'mock' }));
+  it('works with development defaults', () => expect(parseConfig(base)).toMatchObject({ SMS_PROVIDER: 'off', PAYMENT_PROVIDER: 'mock' }));
   it('starts production with real providers', () => { const c = parseConfig({ ...base, NODE_ENV: 'production', ...sms, ...momo }); expect(isSandbox(c)).toBe(false); });
+  it('starts production without any SMS, and that is not a test site', () => { const c = parseConfig({ ...base, NODE_ENV: 'production', ...mail, ...momo }); expect([c.SMS_PROVIDER, isSandbox(c)]).toEqual(['off', false]); });
+  it('refuses to start production when nobody could sign in', () => {
+    expect(() => parseConfig({ ...base, NODE_ENV: 'production', ...momo })).toThrow(/Nobody could sign in/);
+    expect(() => parseConfig({ ...base, NODE_ENV: 'production', ...momo, BREVO_API_KEY: 'k' })).toThrow(/confirmed as a sender/);
+  });
+  it('lets listed test addresses in on staging without any SMS', () => {
+    const c = parseConfig({ ...base, NODE_ENV: 'production', APP_ENV: 'staging', ...momo, SANDBOX_EMAILS: 'Client@PointMe.test', SANDBOX_CODE: '123456' });
+    expect([c.SANDBOX_EMAILS, isSandbox(c), canEmail(c)]).toEqual([['client@pointme.test'], true, false]);
+    expect(() => parseConfig({ ...base, SANDBOX_EMAILS: 'a@pointme.test' })).toThrow(/SANDBOX_CODE/);
+  });
   it('refuses to start production with test providers', () => {
     const start = (env: object) => () => parseConfig({ ...base, NODE_ENV: 'production', ...env });
-    expect(start({})).toThrow(/console[\s\S]*mock/);
+    expect(start({ ...mail, SMS_PROVIDER: 'console' })).toThrow(/console[\s\S]*mock/);
     expect(start({ ...sandbox, ...momo })).toThrow(/staging only/);
     expect(start({ ...sandbox, ...momo, APP_ENV: 'production' })).toThrow(/staging only/);
     expect(start({ ...sms, PAYMENT_PROVIDER: 'mock', APP_ENV: 'production' })).toThrow(/mock/);
@@ -40,10 +51,10 @@ describe('email and Google sign-in settings', () => {
   const live = { NODE_ENV: 'production', APP_ENV: 'staging', DATABASE_URL: 'postgres://x', JWT_SECRET: 'x'.repeat(32), OTP_PEPPER: 'x'.repeat(16), SMS_PROVIDER: 'sandbox', SANDBOX_PHONES: '+250780000001', SANDBOX_CODE: '123456' };
   it('shows email only when something can send it', () => {
     expect(canEmail(parseConfig({ ...live, SANDBOX_EMAILS: 'a@pointme.test' }))).toBe(false);
-    expect(canEmail(parseConfig({ ...live, BREVO_API_KEY: 'k' }))).toBe(true);
+    expect(canEmail(parseConfig({ ...live, ...mail }))).toBe(true);
   });
   it('wants both Google settings, or neither', () => { expect(() => parseConfig({ ...live, GOOGLE_CLIENT_ID: 'only' })).toThrow(/both/); });
-  it('never lets shared test addresses near real sign-in', () => { expect(() => parseConfig({ ...live, APP_ENV: 'production', PAYMENT_PROVIDER: 'mock', SMS_PROVIDER: 'africastalking', AT_USERNAME: 'a', AT_API_KEY: 'b', SANDBOX_EMAILS: 'a@pointme.test' })).toThrow(/SANDBOX_EMAILS/); });
+  it('never lets shared test addresses near real sign-in', () => { expect(() => parseConfig({ ...live, APP_ENV: 'production', ...momo, ...mail, SMS_PROVIDER: 'off', SANDBOX_EMAILS: 'a@pointme.test' })).toThrow(/SANDBOX_EMAILS/); });
   it('knows its own address and the website it serves', () => {
     const c = parseConfig({ ...live, RENDER_EXTERNAL_URL: 'https://api.example/', CORS_ORIGINS: 'https://web.example, https://other.example' });
     expect([apiUrl(c), webUrl(c)]).toEqual(['https://api.example', 'https://web.example']);

@@ -14,9 +14,12 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
   /** Shared with the web server so it can pass on the real visitor's IP for rate limiting. */
   WEB_PROXY_SECRET: optional,
-  SMS_PROVIDER: z.enum(['console', 'sandbox', 'africastalking']).default('console'),
-  /** Staging only: the numbers that may sign in, separated by commas, and the one code they all use. */
-  SANDBOX_PHONES: optional, SANDBOX_CODE: optional,
+  /** Off: nobody signs in by phone. The adapter stays, so it can be switched on again without new code. */
+  SMS_PROVIDER: z.enum(['off', 'console', 'sandbox', 'africastalking']).default('off'),
+  /** Staging only: the one code that every listed test account uses. */
+  SANDBOX_CODE: optional,
+  /** Staging only, with SMS_PROVIDER=sandbox: the numbers that may sign in, separated by commas. */
+  SANDBOX_PHONES: optional,
   /** Staging only: real numbers, such as the owner's, that get their own code by SMS. Everyone else is still kept out. */
   SANDBOX_SMS_PHONES: z.string().optional().transform((v, ctx) => (v ?? '').split(',').filter((p) => p.trim()).map((p) => {
     const phone = phoneSchema.safeParse(p);
@@ -33,6 +36,8 @@ const schema = z.object({
   PAYMENT_PROVIDER: z.enum(['mock', 'momo']).default('mock'),
   MOMO_BASE_URL: optional, MOMO_SUBSCRIPTION_KEY: optional, MOMO_API_USER: optional, MOMO_API_KEY: optional, MOMO_TARGET_ENV: optional,
   RESEND_API_KEY: optional, BREVO_API_KEY: optional, EMAIL_FROM: z.string().default('PointMe <onboarding@resend.dev>'),
+  /** What the email plan allows in a day. Brevo's free plan: 300. */
+  EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).default(300),
   S3_ENDPOINT: optional, S3_REGION: z.string().default('auto'), S3_BUCKET: optional, S3_ACCESS_KEY_ID: optional, S3_SECRET_ACCESS_KEY: optional,
   AI_PROVIDER: z.enum(['rules', 'gemini']).default('rules'), AI_API_KEY: optional, AI_MODEL: optional,
 }).superRefine((c, ctx) => {
@@ -41,11 +46,14 @@ const schema = z.object({
   if (c.SMS_PROVIDER === 'sandbox' && c.SANDBOX_SMS_PHONES.length && (!c.AT_USERNAME || !c.AT_API_KEY)) fail('SANDBOX_SMS_PHONES needs AT_USERNAME and AT_API_KEY.');
   if (c.SMS_PROVIDER === 'africastalking' && c.NODE_ENV === 'production' && (!c.AT_USERNAME || !c.AT_API_KEY)) fail('SMS_PROVIDER=africastalking needs AT_USERNAME and AT_API_KEY.');
   if (Boolean(c.GOOGLE_CLIENT_ID) !== Boolean(c.GOOGLE_CLIENT_SECRET)) fail('Google sign-in needs both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.');
-  if (c.SANDBOX_EMAILS.length && c.SMS_PROVIDER !== 'sandbox') fail('SANDBOX_EMAILS lets listed addresses in with a shared code. It needs SMS_PROVIDER=sandbox.');
+  if (c.SANDBOX_EMAILS.length && !/^\d{6}$/.test(c.SANDBOX_CODE ?? '')) fail('SANDBOX_EMAILS needs a 6-digit SANDBOX_CODE.');
+  if (c.BREVO_API_KEY && c.EMAIL_FROM.includes('resend.dev')) fail('BREVO_API_KEY needs EMAIL_FROM: an address that is confirmed as a sender in Brevo.');
   if (c.PAYMENT_PROVIDER === 'momo' && c.NODE_ENV === 'production' && !(c.MOMO_BASE_URL && c.MOMO_SUBSCRIPTION_KEY && c.MOMO_API_USER && c.MOMO_API_KEY && c.MOMO_TARGET_ENV)) fail('PAYMENT_PROVIDER=momo needs every MOMO_ setting.');
   if (c.NODE_ENV !== 'production') return;
   if (c.SMS_PROVIDER === 'console') fail('SMS_PROVIDER=console would print login codes to the logs. Set a real provider in production.');
   if (c.APP_ENV === 'staging') return;
+  if (!c.RESEND_API_KEY && !c.BREVO_API_KEY) fail('Nobody could sign in: set BREVO_API_KEY or RESEND_API_KEY, and EMAIL_FROM.');
+  if (c.SANDBOX_EMAILS.length) fail('SANDBOX_EMAILS lets listed addresses in with a shared code. It is for APP_ENV=staging only.');
   if (c.SMS_PROVIDER === 'sandbox') fail('SMS_PROVIDER=sandbox lets listed numbers in with a shared code. It is for APP_ENV=staging only.');
   if (c.PAYMENT_PROVIDER === 'momo' && c.MOMO_TARGET_ENV === 'sandbox') fail('MOMO_TARGET_ENV=sandbox is for APP_ENV=staging only.');
   if (c.PAYMENT_PROVIDER === 'mock') ctx.addIssue({ code: 'custom', message: 'PAYMENT_PROVIDER=mock gives plans away for free. Set a real provider in production.' });
@@ -59,8 +67,8 @@ export function parseConfig(env: NodeJS.ProcessEnv): Config {
   return parsed.data;
 }
 export function config(): Config { return (cached ??= parseConfig(process.env)); }
-/** True when money or SMS are pretend. The apps show a banner. */
-export const isSandbox = (c = config()): boolean => c.SMS_PROVIDER !== 'africastalking' || c.PAYMENT_PROVIDER === 'mock' || c.MOMO_TARGET_ENV === 'sandbox';
+/** True when money or test accounts are pretend. The apps show a banner. No SMS at all is not a test. */
+export const isSandbox = (c = config()): boolean => c.SMS_PROVIDER === 'console' || c.SMS_PROVIDER === 'sandbox' || c.SANDBOX_EMAILS.length > 0 || c.PAYMENT_PROVIDER === 'mock' || c.MOMO_TARGET_ENV === 'sandbox';
 /** Email codes need a provider. On a computer in development they are printed instead. */
 export const canEmail = (c = config()): boolean => Boolean(c.RESEND_API_KEY || c.BREVO_API_KEY) || c.NODE_ENV !== 'production';
 /** The website this API belongs to: the first allowed origin. */

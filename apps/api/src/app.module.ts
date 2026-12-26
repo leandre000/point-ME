@@ -13,6 +13,7 @@ import { ClientThrottler, ErrorFilter } from './common/http.js';
 import { canEmail, config, isSandbox } from './config.js';
 import { dataSourceOptions } from './db/data-source.js';
 import { ENTITIES } from './db/entities.js';
+import { EmailBudget } from './integrations/email-budget.js';
 import { AiService, EmailService, GoogleService, PaymentGateway, PushService, SmsService, StorageService } from './integrations/integrations.js';
 import { JobsController, JobsService } from './jobs/jobs.js';
 import { PhotosController, PhotosService } from './jobs/photos.js';
@@ -29,9 +30,9 @@ class HealthController {
   @Get('ready') async ready() { await this.db.query('SELECT 1'); return { ok: true }; }
 }
 
-/** Lets both apps say plainly when money and SMS are pretend. */
+/** Lets both apps say plainly when money and test accounts are pretend. */
 @Public() @Controller('site')
-class SiteController { @Get() site() { return { sandbox: isSandbox(), email: canEmail(), google: Boolean(config().GOOGLE_CLIENT_ID) }; } }
+class SiteController { @Get() site() { return { sandbox: isSandbox(), email: canEmail() || config().SANDBOX_EMAILS.length > 0, google: Boolean(config().GOOGLE_CLIENT_ID) }; } }
 
 @Module({
   imports: [
@@ -42,7 +43,7 @@ class SiteController { @Get() site() { return { sandbox: isSandbox(), email: can
   ],
   controllers: [HealthController, SiteController, AuthController, SignInController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController],
   providers: [
-    AuthGuard, AuthService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, GoogleService, PushService, PaymentGateway, AiService, StorageService,
+    AuthGuard, AuthService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService,
     { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter },
   ],
 })

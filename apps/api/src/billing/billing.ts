@@ -5,14 +5,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { checkoutSchema, formatRwf, needsPlan, PLANS, type PlanId } from '@pointme/shared';
 import { randomUUID } from 'node:crypto';
 import { Between, DataSource, MoreThan, Repository } from 'typeorm';
-import { CurrentUser, needsPhone } from '../common/auth.js';
+import { callable, CurrentUser, needsContact } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
 import { Payment, Subscription, User } from '../db/entities.js';
+import { EmailBudget } from '../integrations/email-budget.js';
 import { EmailService, PaymentGateway } from '../integrations/integrations.js';
 
 @Injectable()
 export class BillingService {
-  constructor(private readonly db: DataSource, private readonly gateway: PaymentGateway, private readonly email: EmailService, @InjectRepository(Subscription) private readonly subs: Repository<Subscription>, @InjectRepository(Payment) private readonly payments: Repository<Payment>) {}
+  constructor(private readonly db: DataSource, private readonly gateway: PaymentGateway, private readonly email: EmailService, private readonly budget: EmailBudget, @InjectRepository(Subscription) private readonly subs: Repository<Subscription>, @InjectRepository(Payment) private readonly payments: Repository<Payment>) {}
 
   active(userId: string): Promise<Subscription | null> {
     return this.subs.findOne({ where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } });
@@ -27,8 +28,7 @@ export class BillingService {
 
   async checkout(user: User, plan: PlanId): Promise<Payment> {
     if (!user.worker) throw new AppError(409, 'NOT_A_WORKER', 'Only people who offer services need a plan. Asking for help is always free.');
-    needsPhone(user);
-    const { phone } = user;
+    const phone = needsContact(user);
     const { payment, repeated } = await this.db.transaction(async (tx) => {
       await tx.findOneOrFail(User, { where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
       // A second tap while the first prompt is still on the phone continues that payment instead of asking twice.
@@ -42,11 +42,11 @@ export class BillingService {
   }
 
   /** Idempotent. The row lock means two polls can never grant two plans for one payment. */
-  async confirm({ id: userId, email, phone }: Pick<User, 'id' | 'email' | 'phone'>, id: string): Promise<{ status: string; endsAt: Date | null }> {
+  async confirm({ id: userId, email, ...person }: Pick<User, 'id' | 'email' | 'phone' | 'contactPhone'>, id: string): Promise<{ status: string; endsAt: Date | null }> {
     const known = await this.payments.findOneBy({ id, userId });
     if (!known) throw new AppError(404, 'NOT_FOUND', 'Payment not found.');
     if (known.status !== 'pending') return { status: known.status, endsAt: (await this.active(userId))?.endsAt ?? null };
-    const state = await this.gateway.status(id, phone ?? '');
+    const state = await this.gateway.status(id, callable(person) ?? '');
     const result = await this.db.transaction(async (tx) => {
       // Lock the person, not just the payment, so two different payments still stack instead of overlapping.
       await tx.findOneOrFail(User, { where: { id: userId }, lock: { mode: 'pessimistic_write' } });
@@ -60,7 +60,7 @@ export class BillingService {
       await tx.insert(Subscription, { userId, plan: payment.plan, paymentId: id, startsAt, endsAt });
       return { status: 'paid', endsAt, granted: true };
     });
-    if ('granted' in result && email) void this.email.send(email, 'Your PointMe receipt', `We received ${formatRwf(known.amount)} for your ${PLANS[known.plan].name} plan. It is active until ${result.endsAt?.toDateString()}. Reference: ${id}`);
+    if ('granted' in result && email) void this.budget.count().then(() => this.email.send(email, 'Your PointMe receipt', `We received ${formatRwf(known.amount)} for your ${PLANS[known.plan].name} plan. It is active until ${result.endsAt?.toDateString()}. Reference: ${id}`)).catch(() => undefined);
     return { status: result.status, endsAt: result.endsAt };
   }
 

@@ -56,7 +56,7 @@ Every bug gets a test that fails first. Every new rule tests the refusal as well
 | Branch | Yours | main | production |
 | Database | Docker | Neon project 1 | Neon project 2 |
 | Payments | Stand-in | MTN sandbox | MTN live |
-| SMS | Printed in the log | Real, few numbers | Real |
+| Email codes | Printed in the log | Brevo, and test addresses | Brevo |
 | Data | Invented | Invented | Real, never copied elsewhere |
 
 ## Setting up hosting for the first time
@@ -68,9 +68,9 @@ Every bug gets a test that fails first. Every new rule tests the refusal as well
 5. **Cloudflare R2.** Two buckets: photos and backups. A separate key for each.
 6. **Expo.** Run eas init in apps/mobile. Add an EXPO_TOKEN secret in GitHub.
 7. **Backups.** Add the secrets named in backup.yml and set the variable BACKUPS_ENABLED to true.
-8. **First staff account.** Sign in once, then run in the Neon editor: UPDATE users SET "isAdmin" = true WHERE phone = '+2507...';
+8. **First staff account.** Sign in once, then run in the Neon editor: UPDATE users SET "isAdmin" = true WHERE "loginEmail" = 'you@example.com';
 
-The test site uses `APP_ENV=staging`, which allows stand-in SMS for listed numbers and stand-in payments. `APP_ENV=production` refuses both.
+The test site uses `APP_ENV=staging`, which allows a shared code for listed test addresses and stand-in payments. `APP_ENV=production` refuses both.
 
 ## Releasing
 
@@ -143,7 +143,7 @@ No error tracking account is connected yet (B9). Until then, read the Render log
 
 ## Adding something new later
 
-Every outside service sits behind one class in apps/api/src/integrations. To add Airtel Money, another SMS provider or a new AI model:
+Every outside service sits behind one class in apps/api/src/integrations. To add Airtel Money, another email provider or a new AI model:
 
 1. Add its settings to config.ts and refuse to start without them.
 2. Write the class with a time limit on every call.

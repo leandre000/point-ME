@@ -34,7 +34,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Sign in at http://localhost:3000 with `0780000002` (client), `0780000003` (plumber) or `0780000001` (staff). The code is printed in the API log.
+Sign in at http://localhost:3000 with `client@pointme.test`, `worker@pointme.test` (plumber) or `staff@pointme.test`. The code is printed in the API log.
 
 The mobile app needs Android Studio: `pnpm --filter @pointme/mobile android`. It uses native maps, so it does not run in Expo Go.
 

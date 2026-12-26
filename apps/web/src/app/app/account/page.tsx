@@ -15,6 +15,7 @@ export default function Account() {
   const { busy, error, run } = useAction();
   const [name, setName] = useState(me.name);
   const [email, setEmail] = useState(me.email ?? '');
+  const [number, setNumber] = useState(me.contactPhone ?? '');
   const [saved, setSaved] = useState(false);
   // Back from Google's page: finish connecting it, then clean the address bar.
   const [wayError, setWayError] = useState<string | null>(null);
@@ -33,8 +34,9 @@ export default function Account() {
   const remove = () => { if (confirm(t('confirmDelete'))) void run(async () => { await api('DELETE', '/me'); await api('POST', '/auth/logout').catch(() => undefined); location.assign('/'); }); };
   return (
     <div className="mx-auto grid max-w-xl gap-6"><h1 className="text-4xl">{t('account')}</h1>
-      <form className="card grid gap-4" onSubmit={(e) => { e.preventDefault(); setSaved(false); void run(async () => { setMe(await api<MeView>('PATCH', '/me', { name, ...(email ? { email } : {}) })); setSaved(true); }); }}>
+      <form className="card grid gap-4" onSubmit={(e) => { e.preventDefault(); setSaved(false); void run(async () => { setMe(await api<MeView>('PATCH', '/me', { name, ...(email ? { email } : {}), ...(number ? { contactPhone: number } : {}) })); setSaved(true); }); }}>
         <label className="grid gap-2 font-medium">{t('yourName')}<input className="field" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={60} autoComplete="name" required /></label>
+        <label className="grid gap-2 font-medium">{t('contactNumber')}<input className="field" type="tel" value={number} onChange={(e) => setNumber(e.target.value)} autoComplete="tel" placeholder="078 000 0000" required={Boolean(me.contactPhone)} aria-describedby="contact-hint" /><span id="contact-hint" className="text-sm font-normal text-slate">{t('askContactHint')}</span></label>
         <label className="grid gap-2 font-medium"><span>{t('email')} <span className="font-normal text-slate">({t('optional')})</span></span><input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
         <ErrorNote code={error} />{saved && <Notice tone="info">{t('saved')}</Notice>}<button className="btn btn-main" disabled={busy}>{t('save')}</button>
       </form>

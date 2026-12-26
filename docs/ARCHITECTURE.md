@@ -23,7 +23,7 @@ The mobile app calls the API directly. The browser calls the web app's `/api` ga
 | `realtime` | Socket.IO events. They only say "reload" and never carry a decision. |
 | `admin` | ID checks, reports, suspension, staff record |
 | `maintenance` | Expiry, late payments and data retention, every ten minutes |
-| `integrations` | SMS, payment, email, push, storage and drafting, each behind one class |
+| `integrations` | Email, payment, SMS (off), push, storage and drafting, each behind one class |
 
 ## Data
 

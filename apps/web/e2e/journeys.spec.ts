@@ -15,6 +15,8 @@ async function look(page: Page, name: string) {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), name).toEqual([]);
   await page.screenshot({ path: `screens/${name}.png`, fullPage: true });
 }
+/** Test accounts are told apart by the last digit of their number, which is also what other people see. */
+const mail = (phone: string) => `person${phone.slice(-1)}@pointme.test`;
 async function person(browser: Browser, phone: string, name: string, viewport = PHONE): Promise<Page> {
   // Each person has their own address, as real visitors do, so the sign-in limit counts them separately.
   // Only our own site gets the header: the map server's browser rules refuse unknown ones.
@@ -23,7 +25,7 @@ async function person(browser: Browser, phone: string, name: string, viewport = 
   const page = await context.newPage();
   page.on('dialog', (d) => void d.accept());
   await page.goto('/login');
-  await page.getByLabel('Phone number').fill(phone);
+  await page.getByLabel('Email address').fill(mail(phone));
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('6-digit code').fill(CODE);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -31,6 +33,8 @@ async function person(browser: Browser, phone: string, name: string, viewport = 
   const ask = page.getByLabel('Your name');
   await expect(ask.or(page.getByRole('navigation'))).toBeVisible();
   if (await ask.isVisible()) { await ask.fill(name); await page.getByRole('button', { name: 'Continue' }).click(); await expect(page.getByRole('navigation')).toBeVisible(); }
+  expect(await page.evaluate(async (contactPhone) => (await fetch('/api/me', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contactPhone }) })).status, phone)).toBe(200);
+  await page.reload();
   return page;
 }
 async function becomeWorker(page: Page) {
@@ -64,13 +68,13 @@ test('public pages at phone and desktop widths, in three languages', async ({ pa
   for (const [lang, words] of [['rw', 'Injira'], ['fr', 'Se connecter'], ['en', 'Sign in']] as const) { await page.getByRole('combobox').selectOption(lang); await expect(page.getByRole('link', { name: words })).toBeVisible(); }
 });
 
-test('refusals: signed out, unknown number, wrong code, not staff', async ({ page, browser }) => {
+test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/);
-  await page.getByLabel('Phone number').fill('0788123456');
+  await page.getByLabel('Email address').fill('stranger@example.com');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.locator('p[role=alert]')).toBeVisible();
-  await page.getByLabel('Phone number').fill('0780000007');
+  await page.getByLabel('Email address').fill(mail('0780000007'));
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('6-digit code').fill('000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -106,7 +110,7 @@ test('client, worker and staff: from request to review, then a report', async ({
   // Plumbing needs a checked ID (FR-23), so the first try is refused until staff confirm it.
   await expect(worker.locator('form p[role=alert]')).toBeVisible();
   const staff = await person(browser, '0780000001', 'Staff Member', DESK);
-  sql(`UPDATE users SET "isAdmin" = true WHERE phone = '+250780000001'`);
+  sql(`UPDATE users SET "isAdmin" = true WHERE "loginEmail" = '${mail('1')}'`);
   await staff.goto('/admin');
   await staff.getByRole('button', { name: 'ID checked' }).first().click();
   await expect(staff.getByText('Nobody waiting.')).toBeVisible();
@@ -120,7 +124,7 @@ test('client, worker and staff: from request to review, then a report', async ({
   await expect(client.getByRole('heading', { name: 'Is the work finished and paid?' })).toBeVisible();
   await expect(client.getByText(/materials RWF 500$/)).toBeVisible();
   await worker.goto(url);
-  await expect(worker.getByRole('link', { name: /\+250780000002/ })).toBeVisible();
+  await expect(worker.getByRole('link', { name: /\+250780000002 \(not confirmed\)/ })).toBeVisible();
   await worker.getByLabel('Write a message').fill('On my way');
   await worker.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(client.getByText('On my way')).toBeVisible();
@@ -206,7 +210,7 @@ test('voice note: a client speaks instead of writing, and only the chosen worker
 test('paywall: free jobs used, a declined payment gives nothing, a paid plan opens offers', async ({ browser }) => {
   const worker = await person(browser, '0780000009', 'Jean Declined', DESK); // sandbox payments decline numbers ending in 9
   await becomeWorker(worker);
-  sql(`UPDATE worker_profiles SET "jobsCompleted" = 2 WHERE "userId" = (SELECT id FROM users WHERE phone = '+250780000009')`);
+  sql(`UPDATE worker_profiles SET "jobsCompleted" = 2 WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('9')}')`);
   await worker.reload();
   await expect(worker.getByRole('link', { name: 'Choose a plan to send more offers' })).toBeVisible();
   await look(worker, 'worker-plan-needed-desktop');
@@ -217,7 +221,7 @@ test('paywall: free jobs used, a declined payment gives nothing, a paid plan ope
 
   const paid = await person(browser, '0780000004', 'Marie Paid');
   await becomeWorker(paid);
-  sql(`UPDATE worker_profiles SET "jobsCompleted" = 2 WHERE "userId" = (SELECT id FROM users WHERE phone = '+250780000004')`);
+  sql(`UPDATE worker_profiles SET "jobsCompleted" = 2 WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('4')}')`);
   await paid.goto('/plan');
   await paid.getByRole('button').filter({ hasText: 'Pay (test, no real money)' }).first().click();
   await expect(paid.getByText(/^Plan active until/).first()).toBeVisible();
@@ -281,36 +285,35 @@ test('hire again: save a worker, ask them by name for a chosen day', async ({ br
   await look(client, 'client-matched-tell');
 });
 
-test('sign in by email, confirm a phone before posting, then sign in either way', async ({ page, browser }) => {
-  sql(`UPDATE users SET phone = NULL WHERE phone = '+250780000006'`); // Free for this test, also when it runs again.
+test('join by email: correct the address, ask for a new code, paste it, then add a number people can call', async ({ page }) => {
   sql(`DELETE FROM users WHERE "loginEmail" = 'email@pointme.test'`);
   await page.setViewportSize(PHONE);
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Email' }).click();
+  await page.goto('/login?next=/app/new');
   await look(page, 'login-email');
+  await page.getByLabel('Email address').fill('person8@pointme.test');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(page.getByText(/^You can ask for a new code in \d+ s$/)).toBeVisible();
+  await look(page, 'login-code');
+  await page.getByRole('button', { name: 'Use another email' }).click();
   await page.getByLabel('Email address').fill('Email@PointMe.test');
   await page.getByRole('button', { name: 'Send code' }).click();
-  await page.getByLabel('6-digit code').fill(CODE);
+  await page.getByLabel('6-digit code').fill(` ${CODE.slice(0, 3)} ${CODE.slice(3)} `); // As a mail app copies it.
+  await expect(page.getByLabel('6-digit code')).toHaveValue(CODE);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Your name').fill('Diane Email');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('navigation')).toBeVisible();
-  await page.goto('/app/new');
-  await expect(page.getByLabel('Describe it in your own words')).toHaveCount(0);
-  await look(page, 'needs-phone');
-  await page.getByLabel('Phone number').fill('0780000006');
-  await page.getByRole('button', { name: 'Send code' }).click();
-  await page.getByLabel('6-digit code').fill(CODE);
-  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByRole('heading', { name: 'What number can people call?' })).toBeVisible();
+  await look(page, 'needs-contact');
+  await page.getByLabel('Phone number').fill('12');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('p[role=alert]')).toBeVisible();
+  await page.getByLabel('Phone number').fill('0788 000 006');
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByLabel('Describe it in your own words')).toBeVisible();
   await page.goto('/app/account');
-  await expect(page.getByText('+250780000006')).toBeVisible();
+  await expect(page.getByLabel('Phone number')).toHaveValue('+250788000006');
   await expect(page.getByText('email@pointme.test').first()).toBeVisible();
   await look(page, 'account-ways-in');
-  // The same account, by phone, in another browser.
-  const again = await person(browser, '0780000006', 'Never asked');
-  await again.goto('/app/account');
-  await expect(again.getByLabel('Your name')).toHaveValue('Diane Email');
 });
 
 test('Google: the button leads to Google, and an answer this browser did not ask for is refused', async ({ page }) => {

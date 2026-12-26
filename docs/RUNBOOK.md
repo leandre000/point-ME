@@ -61,8 +61,9 @@ UPDATE users SET "isAdmin" = true WHERE phone = '+2507XXXXXXXX';
 |---|---|---|
 | First request takes about a minute | The free API was asleep | Wait. A paid plan removes this. |
 | API will not start, log says "Invalid environment" | A setting is missing or not allowed in this environment | Fix the setting named in the log |
-| "Only the listed test numbers can sign in" | The test site has no SMS provider | Use a number from `SANDBOX_PHONES`, or add yours to `SANDBOX_SMS_PHONES` |
-| "We could not send the code" | Africa's Talking refused the message or did not answer | Search the log for `SMS`. `InsufficientBalance` means buy credit. `InvalidSenderId` means remove `AT_SENDER_ID` until it is approved. `401` means the username or key is wrong. |
+| "Only the listed test addresses can sign in" | The test site has no email key yet | Use an address from `SANDBOX_EMAILS`, or add `BREVO_API_KEY` and `EMAIL_FROM` |
+| "We could not send the email" | Brevo refused the message or did not answer | Search the log for `Email`. 401 means the key is wrong or our address is not allowed under Authorized IPs. 400 often means `EMAIL_FROM` is not a confirmed sender. |
+| "We cannot email more codes today" | The daily allowance is used up | People can use Google. It opens again at midnight UTC. A bigger plan needs a new `EMAIL_DAILY_LIMIT`. |
 | Everyone is signed out | `JWT_SECRET` or `OTP_PEPPER` changed | Expected. People sign in again. |
 | A payment stays pending | The provider has not answered | The server checks again every ten minutes for a day |
 | "Too many attempts" for all web visitors | `WEB_PROXY_SECRET` differs between Vercel and Render | Set the same value in both |

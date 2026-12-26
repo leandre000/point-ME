@@ -39,7 +39,11 @@ export class AuthGuard implements CanActivate {
   }
 }
 
-/** The two matched people must be able to call each other, so posting and working need a confirmed number. */
-export function needsPhone(user: User): asserts user is User & { phone: string } {
-  if (!user.phone) throw new AppError(409, 'PHONE_REQUIRED', 'Confirm your phone number first, so the other person can call you.');
+/** The number other people may call: the one the person typed, or the one proven by SMS in an earlier version. */
+export const callable = (user: Pick<User, 'phone' | 'contactPhone'>): string | null => user.contactPhone ?? user.phone;
+/** The two matched people must be able to call each other, so posting and working need a number. Nobody checks that it is theirs. */
+export function needsContact(user: User): string {
+  const number = callable(user);
+  if (!number) throw new AppError(409, 'CONTACT_REQUIRED', 'Add a phone number first, so the other person can call you.');
+  return number;
 }

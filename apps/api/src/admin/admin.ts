@@ -1,22 +1,23 @@
 import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { canTransition, resolveReportSchema, type AdminReportView, type AdminWorkerView, type AuditView } from '@pointme/shared';
+import { canTransition, resolveReportSchema, type AdminMatchView, type AdminReportView, type AdminWorkerView, type AuditView } from '@pointme/shared';
 import { DataSource, In, IsNull } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
-import { AdminOnly, CurrentUser } from '../common/auth.js';
+import { AdminOnly, callable, CurrentUser } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
 import { AuditLog, Job, RefreshToken, Report, User, WorkerProfile } from '../db/entities.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
+import { UsersService } from '../users/users.js';
 
 /** Staff tools. Every change writes an audit row in the same transaction. */
 @ApiTags('admin') @ApiBearerAuth() @AdminOnly() @Controller('admin')
 export class AdminController {
-  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly live: RealtimeGateway) {}
+  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly live: RealtimeGateway, private readonly users: UsersService) {}
 
   @Get('workers/pending')
   async pending(): Promise<AdminWorkerView[]> {
     const rows = await this.db.getRepository(WorkerProfile).find({ where: { idVerifiedAt: IsNull(), user: { suspendedAt: IsNull() } }, relations: { user: true }, take: 100 });
-    return rows.map((w) => ({ id: w.userId, name: w.user.name, phone: w.user.phone, headline: w.headline, skills: w.skills }));
+    return rows.map((w) => ({ id: w.userId, name: w.user.name, phone: callable(w.user), headline: w.headline, skills: w.skills }));
   }
 
   /** Staff check the ID in person. PointMe records that it was checked and by whom, not the ID number. */
@@ -36,9 +37,12 @@ export class AdminController {
   @Get('reports')
   async reports(): Promise<AdminReportView[]> {
     const rows = await this.db.getRepository(Report).find({ where: { resolvedAt: IsNull() }, relations: { job: true }, order: { createdAt: 'ASC' }, take: 100 });
-    const people = new Map((await this.db.getRepository(User).findBy({ id: In(rows.flatMap((r) => [r.reporterId, r.subjectId!])) })).map((u) => [u.id, { id: u.id, name: u.name, phone: u.phone }]));
+    const people = new Map((await this.db.getRepository(User).findBy({ id: In(rows.flatMap((r) => [r.reporterId, r.subjectId!])) })).map((u) => [u.id, { id: u.id, name: u.name, phone: callable(u) }]));
     return rows.map((r) => ({ id: r.id, reason: r.reason, details: r.details, createdAt: r.createdAt.toISOString(), jobId: r.jobId, jobTitle: r.job.title, jobStatus: r.job.status, reporter: people.get(r.reporterId)!, subject: people.get(r.subjectId!)! }));
   }
+
+  /** People whose contact number also belongs to someone who was suspended. */
+  @Get('matches') matches(): Promise<AdminMatchView[]> { return this.users.sharedWithSuspended(); }
 
   @Get('audit')
   async audit(): Promise<AuditView[]> {
