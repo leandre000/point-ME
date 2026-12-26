@@ -22,6 +22,7 @@ appId: rw.pointme.app
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Here is what we understood", timeout: 60000 }
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
+- waitForAnimationToEnd # A tap on a page that still glides only stops it, and the text is lost.
 - tapOn: { below: "Neighbourhood" }
 - inputText: "Kimironko"
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
@@ -31,6 +32,7 @@ appId: rw.pointme.app
 - tapOn: "Use my location"
 - scrollUntilVisible: { element: "Send to nearby workers" }
 - extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 } # Sits just above that button until the place is set.
+- assertNotVisible: "Write .* first." # Says what is missing.
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Asking people nearby", timeout: 60000 }
 - runScript: { file: other.js, env: { STEP: rivalOffers } }
@@ -82,6 +84,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Tomorrow", timeout: 10000 }
 - takeScreenshot: 26-choose-day
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
+- waitForAnimationToEnd # A tap on a page that still glides only stops it, and the text is lost.
 - tapOn: { below: "Neighbourhood" }
 - inputText: "Kimironko"
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
@@ -91,6 +94,7 @@ appId: rw.pointme.app
 - tapOn: "Use my location"
 - scrollUntilVisible: { element: "Send to nearby workers" }
 - extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 } # Sits just above that button until the place is set.
+- assertNotVisible: "Write .* first." # Says what is missing.
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Starts .*10:00", timeout: 60000 }
 - takeScreenshot: 27-asked

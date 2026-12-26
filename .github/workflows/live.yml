@@ -5,7 +5,7 @@ on:
   pull_request:
     paths: ["scripts/smoke.mjs", ".github/workflows/live.yml"]
 permissions: { contents: read }
-concurrency: { group: live-test-accounts, cancel-in-progress: false } # The emulator test signs in as the same people.
+concurrency: { group: live-test-accounts, cancel-in-progress: false, queue: max } # The emulator test signs in as the same people.
 jobs:
   live:
     runs-on: ubuntu-latest
