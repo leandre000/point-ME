@@ -104,6 +104,7 @@ const text = {
   wouldPay: ['What would you like to pay?', 'Wifuza kwishyura angahe?', 'Combien souhaitez-vous payer ?'],
   guideHint: ['Workers can accept your price or answer with their own.', 'Abakozi bashobora kwemera igiciro cyawe cyangwa bagatanga icyabo.', 'Les artisans peuvent accepter votre prix ou proposer le leur.'],
   area: ['Neighbourhood', 'Agace', 'Quartier'],
+  areaHint: ['For example, Kimironko', 'Urugero: Kimironko', 'Par exemple, Kimironko'],
   exactPlace: ['Exact place', 'Ahantu nyakuri', 'Lieu exact'],
   placeHint: ['Tap the map to set the place. Only the worker you choose sees it.', 'Kanda ku ikarita ushyireho ahantu. Umukozi wahisemo ni we wenyine uhabona.', 'Touchez la carte pour indiquer le lieu. Seul l’artisan choisi le verra.'],
   useMyLocation: ['Use my location', 'Koresha aho ndi', 'Utiliser ma position'],
