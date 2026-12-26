@@ -24,7 +24,7 @@ export default function WorkerSetup() {
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"><View style={{ gap: space.sm }}><T v="title">{t(w ? 'editWorker' : 'offerSkills')}</T>{w ? null : <T>{t('offerSkillsHint')}</T>}</View>
       <Field label={t('headline')} value={headline} onChangeText={setHeadline} placeholder={t('headlineHint')} maxLength={80} />
-      <View style={{ gap: space.sm }}><T v="strong">{t('skills')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label[locale]} on={skills.includes(c.id)} onPress={() => toggle(c.id)} />)}</View></View>
+      <View style={{ gap: space.sm }}><T v="strong">{t('skills')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label[locale]} icon={c.id} on={skills.includes(c.id)} onPress={() => toggle(c.id)} />)}</View></View>
       <PlacePicker label={t('base')} hint={t('baseHint')} value={spot} onChange={setSpot} />
       <View style={{ gap: space.sm }}><T v="strong">{t('travel')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{[2, 5, 10, 20].map((n) => <Chip key={n} label={`${n} km`} on={radiusKm === n} onPress={() => setRadius(n)} />)}</View></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}><Chip label={t('available')} on={available} onPress={() => setAvailable(true)} /><Chip label={t('unavailable')} on={!available} onPress={() => setAvailable(false)} /></View>

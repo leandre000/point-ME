@@ -23,7 +23,7 @@ export function PlacePicker({ value, onChange, label, hint }: { value: Spot | nu
           {value ? <Marker id="place" lngLat={[value.lng, value.lat]}><View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.signal, borderWidth: 4, borderColor: colors.white }} /></Marker> : null}
         </Map>
       </View>
-      <Button title={t('useMyLocation')} tone="line" busy={busy} onPress={() => void mine()} />
+      <Button title={t('useMyLocation')} icon="crosshair" tone="line" busy={busy} onPress={() => void mine()} />
       {failed ? <Notice>{t('noLocation')}</Notice> : null}<T v="small">{hint}</T>
     </View>
   );

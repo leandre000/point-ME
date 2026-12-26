@@ -14,4 +14,8 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 8 | Browser tests with accessibility checks | CI job `browser` passes | NF-05 | Done |
 | 9 | Load check and restore drill | CI job `drill` passes | NF-01, NF-04 | Done |
 | 10 | Installable Android app | CI job `apk` gives an APK | All mobile FRs | Done |
+| 12 | Hire again, choose a day, price guide, share with a friend | API, browser and emulator tests pass | FR-60 to FR-64 | Done |
+| 13 | New public site, icons and motion | axe passes at phone and desktop width | FR-65 | Done |
+| 14 | Ready for the stores | Bundle, target and permission checks pass, iPhone build opens | - | Done up to what needs paid accounts: B11, B12 |
+| 15 | Pipeline: image scan, package review, uptime check | They run on GitHub | NF-03, NF-09 | Done |
 | 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | Done. What is left needs the owner: see `BLOCKERS.md` |

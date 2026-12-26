@@ -1,5 +1,5 @@
-name: Android app
-# Builds an installable APK without an Expo account. EAS works too once EXPO_TOKEN exists: see docs/RUNBOOK.md.
+name: Mobile apps
+# Builds an installable APK, a Play Store bundle and an iPhone simulator app without an Expo account. EAS works too once EXPO_TOKEN exists: see docs/RUNBOOK.md.
 on:
   workflow_dispatch:
   push:
@@ -33,6 +33,56 @@ jobs:
         env: { ARCHS: "${{ github.event_name == 'pull_request' && 'x86_64' || 'armeabi-v7a,arm64-v8a,x86_64' }}" }
       - uses: actions/upload-artifact@v5
         with: { name: pointme-android, path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk, retention-days: 30 }
+      # What Google Play will read. Fails if a permission we do not use slips in, or the target is too old for new apps.
+      - name: Check the package
+        working-directory: apps/mobile/android/app/build/outputs/apk/release
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump badging app-release.apk > badging.txt
+          grep -E "^(package|minSdk|targetSdk|sdkVersion|uses-permission)" badging.txt
+          grep -qE "^targetSdkVersion:.(3[6-9]|[4-9][0-9])" badging.txt
+          ! grep -E "RECORD_AUDIO|permission.CAMERA|SYSTEM_ALERT_WINDOW|READ_MEDIA|READ_CONTACTS|BACKGROUND_LOCATION" badging.txt
+      # Google Play takes bundles. This one has the test key: the store version is signed by EAS (docs/store/google-play.md).
+      - if: github.ref == 'refs/heads/main'
+        run: ./gradlew bundleRelease --no-daemon --build-cache -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+        working-directory: apps/mobile/android
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v5
+        with: { name: pointme-play-bundle, path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab, retention-days: 30 }
+  # Proves the iPhone app builds and opens. A real iPhone needs a paid Apple account (docs/store/app-store.md).
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pointme/shared build
+      - run: ls -d /Applications/Xcode_26*.app | sort -V | tail -1 | xargs -I{} sudo xcode-select -s {} && xcodebuild -version
+      - run: pnpm exec expo prebuild --platform ios --no-install && cd ios && pod install
+        working-directory: apps/mobile
+      - run: |
+          set -o pipefail
+          xcodebuild -workspace PointMe.xcworkspace -scheme PointMe -configuration Release -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet 2>&1 | grep -vE "warning:|note:" | tail -60
+        working-directory: apps/mobile/ios
+      - name: Open it on a simulator
+        working-directory: apps/mobile/ios
+        run: |
+          app=build/Build/Products/Release-iphonesimulator/PointMe.app
+          plutil -p $app/PrivacyInfo.xcprivacy | head -5
+          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw $app/Info.plist)" = false
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
+          xcrun simctl install "$id" $app
+          xcrun simctl launch "$id" rw.pointme.app
+          sleep 40; mkdir -p shots; xcrun simctl io "$id" screenshot shots/iphone-start.png
+          xcrun simctl spawn "$id" launchctl list | grep rw.pointme.app # Gone if it crashed.
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: iphone-screens, path: apps/mobile/ios/shots, retention-days: 7 }
   # Only a build that passed the emulator is offered for download.
   download:
     needs: [apk, emulator]

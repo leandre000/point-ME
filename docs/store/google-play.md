@@ -9,6 +9,7 @@ Prepared, not submitted. Check every line against the final app before you send 
 | Category | House and home |
 | Contact email | iamshemaleandre@gmail.com |
 | Privacy policy | https://pointme-web-pi.vercel.app/privacy (a draft until a lawyer reviews it) |
+| Account deletion page | https://pointme-web-pi.vercel.app/delete-account |
 | Package | `rw.pointme.app` |
 
 ## Full description
@@ -31,11 +32,14 @@ Prepared, not submitted. Check every line against the final app before you send 
 | Shared with other companies | No |
 | Used for ads or tracking | No |
 | Encrypted in transit | Yes |
-| Can people ask for deletion | Yes, in Account |
+| Can people ask for deletion | Yes, in Account inside the app, and on the deletion page |
 
 ## Still needed
 
 - A Google Play developer account, which costs a one-time fee.
-- A release build signed through EAS. The GitHub build uses a test key.
-- Phone screenshots from the release build.
-- A test number and code for the reviewer.
+- A release build signed through EAS: `npx eas-cli build --platform android --profile production`. The bundle from GitHub shows that it builds, but has a test key.
+- A test number and code for the reviewer, under App content, App access.
+- For a new personal account: a closed test with at least 12 people who stay in it for 14 days in a row, before you can ask for public release. Start this early.
+- A 512 px icon (`apps/web/public/app/icon-512.png`) and a 1024 x 500 banner (`docs/store/play-banner.png`). Screenshots come with every Android run on GitHub, as `android-screens`.
+
+The app targets Android 16 (API 36), which new apps must do since 31 August 2026. GitHub checks this on every build, and checks that the app does not ask for the camera, microphone, contacts or background location.

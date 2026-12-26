@@ -1,0 +1,38 @@
+# How PointMe is built, tested and kept safe
+
+The seven phases of the software life cycle, and where each one lives in this repository. Every row points at something that runs or can be read.
+
+| Phase | What we do | Where |
+|---|---|---|
+| 1. Plan | Goals, users, risks and what only the owner can do | [Product blueprint](02-product-blueprint.md), [Roadmap](ROADMAP.md), [Blockers](BLOCKERS.md) |
+| 2. Requirements | Numbered requirements with priority and status | [SRS](06-software-requirements-specification.md), [Traceability](TRACEABILITY.md) |
+| 3. Design | System, data and screens | [System design](07-system-design.md), [Architecture](ARCHITECTURE.md), [Brand guide](10-brand-and-ux-guide.md), [Decisions](DECISIONS.md) |
+| 4. Build | Small branches, one pull request each, strict TypeScript, one shared set of rules for API, web and mobile | `apps`, `packages/shared`, `AGENTS.md` |
+| 5. Test | Unit, API on real PostgreSQL, browser with accessibility checks, phone emulator, load, restore, live check | `.github/workflows`, `scripts/smoke.mjs` |
+| 6. Deploy | A merge to `main` deploys the API and the website. The app is offered only after the emulator test passes. | [Runbook](RUNBOOK.md) |
+| 7. Maintain | Uptime check four times a day, weekly security scan, weekly package updates, rollback and restore steps | `uptime.yml`, `security.yml`, `dependabot.yml`, [Runbook](RUNBOOK.md) |
+
+## The pipeline
+
+| When | What runs | Stops the change if |
+|---|---|---|
+| Every pull request | Lint, types, unit tests, API tests, builds | Anything fails |
+| Every pull request | Browser journeys at phone and desktop width with axe (WCAG 2.2 AA) | A journey or an accessibility rule fails |
+| Every pull request | Load check with 50 people, backup and restore drill | Too slow, or a row is missing |
+| Every pull request | CodeQL, secret scan of the whole history, new package review | A hole or a secret is found |
+| Every pull request | Server image build and Trivy scan | A serious hole with a known fix is found |
+| Changes to the app | Android build, permission and target check, two-person run on an emulator, iPhone simulator build | Any step fails |
+| Merge to `main` | API and website deploy, Play Store bundle, test app published | The new API version does not start: the old one keeps serving |
+| Four times a day | Live site check | It opens a GitHub issue |
+| Every week | Security scan and package updates | - |
+
+## Security at each step
+
+| Step | Control |
+|---|---|
+| Code | One shared validation schema for every input. Address and phone number only for the two matched people, tested for refusal too. |
+| Secrets | Only in host settings and GitHub secrets. The history is scanned on every pull request. |
+| Packages | Locked versions, weekly updates, new packages reviewed |
+| Image | Runs without root rights, scanned for known holes |
+| Live | HTTPS only, strict browser rules, rate limits, session cookies that scripts cannot read, permanent staff log |
+| Data | Exact places and photos go after 90 days, messages after a year, accounts on request |

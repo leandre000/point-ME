@@ -126,6 +126,17 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | FR-54 | Staff confirm an ID check without storing the ID number | Must | Tested |
 | FR-55 | Every staff action is written to a permanent record | Must | Tested |
 
+### 3.7 Hire again and trust
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-60 | A client can save a worker, see the list and remove them. Only the client sees it. | Should | Tested |
+| FR-61 | A client can ask first for a worker they saved or worked with. That worker gets their own alert, even outside their usual area. Others can still answer and do not see who was asked. | Should | Tested |
+| FR-62 | A client can choose a day and time from 1 hour to 7 days ahead. The job takes offers until then. | Should | Tested |
+| FR-63 | The price guide shows the middle half of real prices once a trade has 10 finished jobs in 180 days, and says so | Should | Tested |
+| FR-64 | A client can send someone the worker's name, the job, the area and the time. Never a phone number or exact place. | Should | Tested in the browser |
+| FR-65 | Public pages explain how to install the app, get help and delete an account, in three languages | Must | Tested in the browser |
+
 ## 4. Quality requirements
 
 | ID | Requirement | How it is checked | Status |

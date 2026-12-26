@@ -18,7 +18,7 @@ appId: rw.pointme.app
 - takeScreenshot: 02-home
 - tapOn: "Get help"
 - extendedWaitUntil: { visible: "Describe it in your own words", timeout: 20000 }
-- inputText: "Emulator test: kitchen pipe is leaking"
+- inputText: "My kitchen pipe is leaking"
 - tapOn: "Describe it in your own words"
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Here is what we understood", timeout: 60000 }
