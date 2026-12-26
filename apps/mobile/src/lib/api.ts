@@ -1,5 +1,6 @@
 import { CATALOG_HEADER, CATALOG_VERSION, type ApiError, type Tokens } from '@pointme/shared';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:4000';
 export class RequestError extends Error { constructor(public code: string, public status: number) { super(code); } }
@@ -18,7 +19,7 @@ export async function clearTokens() { access = null; await SecureStore.deleteIte
 
 async function raw(method: string, path: string, body?: unknown, type = 'image/jpeg'): Promise<Response> {
   const file = body instanceof Blob;
-  try { return await fetch(`${API_URL}/v1${path}`, { method, headers: { 'content-type': file ? type : 'application/json', [CATALOG_HEADER]: String(CATALOG_VERSION), ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body === undefined ? undefined : file ? body : JSON.stringify(body), signal: AbortSignal.timeout(65_000) }); } // Render's free tier can take a minute to wake.
+  try { return await fetch(`${API_URL}/v1${path}`, { method, headers: { 'content-type': file ? type : 'application/json', [CATALOG_HEADER]: String(CATALOG_VERSION), 'x-pm-app': Platform.OS, ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body === undefined ? undefined : file ? body : JSON.stringify(body), signal: AbortSignal.timeout(65_000) }); } // Render's free tier can take a minute to wake.
   catch { throw new RequestError('NETWORK', 0); }
 }
 
@@ -46,6 +47,7 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 let pushToken: string | null = null;
 export async function savePushToken(token: string) { await api('POST', '/me/push-tokens', { token }); pushToken = token; }
 export const photoSource = (jobId: string, id: string) => ({ uri: `${API_URL}/v1/jobs/${jobId}/photos/${id}`, headers: { authorization: `Bearer ${access ?? ''}` } });
+export const faceSource = (id: string, photo: string) => ({ uri: `${API_URL}/v1/people/${id}/photo/${photo}`, headers: { authorization: `Bearer ${access ?? ''}` } });
 export const voiceSource = (jobId: string) => ({ url: `${API_URL}/v1/jobs/${jobId}/voice`, headers: { authorization: `Bearer ${access ?? ''}` } });
 export async function signOut() {
   // Otherwise the next person on this phone would get these alerts.

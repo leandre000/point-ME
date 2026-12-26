@@ -22,7 +22,14 @@ appId: rw.pointme.app
 - tapOn: "Sign in"
 - extendedWaitUntil: { visible: "I need help", timeout: 60000 }
 - tapOn: "Your account"
+- tapOn: "Settings.*"
 - extendedWaitUntil: { visible: "Language", timeout: 20000 }
 - scrollUntilVisible: { element: "How you sign in", centerElement: true }
 - assertVisible: "client@pointme.test"
 - takeScreenshot: 31-ways-in
+- scrollUntilVisible: { element: "Where you are signed in", centerElement: true }
+- extendedWaitUntil: { visible: "This one", timeout: 30000 }
+- assertVisible: "PointMe, Android"
+- takeScreenshot: 33-devices
+- scrollUntilVisible: { element: "Version 1.*" }
+- takeScreenshot: 34-about

@@ -12,7 +12,7 @@ export default function Google() {
   const { code } = useLocalSearchParams<{ code?: string }>();
   const { me, reload, t } = useSession();
   const [error, setError] = useState<string | null>(null);
-  const [next, setNext] = useState<'home' | 'profile' | null>(null);
+  const [next, setNext] = useState<'home' | 'settings' | null>(null);
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
@@ -23,12 +23,12 @@ export default function Google() {
       const body = { code, verifier: saved.verifier };
       if (saved.mode === 'add') await api('POST', '/me/google', body); else await saveTokens(await api<Tokens>('POST', '/auth/google', body));
       await reload();
-      setNext(saved.mode === 'add' ? 'profile' : 'home');
+      setNext(saved.mode === 'add' ? 'settings' : 'home');
     })().catch((e: unknown) => setError(e instanceof RequestError ? e.code : 'UNKNOWN'));
   }, [code, reload]);
   const home: Href = me?.name ? '/' : '/login';
   const [leave, setLeave] = useState(false);
   if (leave || next === 'home') return <Redirect href={home} />;
-  if (next === 'profile') return <Redirect href={me?.name ? '/profile' : '/login'} />;
+  if (next === 'settings') return <Redirect href={me?.name ? '/settings' : '/login'} />;
   return <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.md }}>{error ? <><ErrorNote code={error} /><Button title={t('goBack')} onPress={() => setLeave(true)} /></> : <ActivityIndicator size="large" accessibilityLabel={t('loading')} />}</View>;
 }
