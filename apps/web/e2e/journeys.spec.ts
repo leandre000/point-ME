@@ -274,6 +274,7 @@ test('hire again: save a worker, ask them by name for a chosen day', async ({ br
   await client.getByLabel('When').selectOption('day');
   const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   await client.getByLabel('Day and time').fill(`${day}T09:30`);
+  await pay(client, 8000);
   await client.getByLabel('Neighbourhood').fill('Kimironko');
   await client.getByRole('button', { name: 'Use my location' }).click();
   await look(client, 'job-form-day');
