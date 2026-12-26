@@ -136,6 +136,7 @@ Users have a phone that receives SMS. MTN MoMo gives PointMe a merchant account.
 | FR-63 | The price guide shows the middle half of real prices once a trade has 10 finished jobs in 180 days, and says so | Should | Tested |
 | FR-64 | A client can send someone the worker's name, the job, the area and the time. Never a phone number or exact place. | Should | Tested in the browser |
 | FR-65 | Public pages explain how to install the app, get help and delete an account, in three languages | Must | Tested in the browser |
+| FR-66 | A worker can say how much of the price is for materials. The client sees labour and materials apart, before and after accepting. Materials always cost less than the whole price. | Should | Tested |
 
 ## 4. Quality requirements
 

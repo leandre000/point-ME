@@ -26,3 +26,4 @@ Choices made while building without the owner present. Newest last.
 | D20 | The store profile in `eas.json` points at the test API | There is no production API yet. Change it when real SMS and payments are on. |
 | D21 | The site check runs four times a day | The free hosts give limited hours each month. Checking every few minutes would use them up. |
 | D22 | The test site sends real SMS only to numbers in `SANDBOX_SMS_PHONES` | The owner can try real codes without opening the site to everyone, spending credit on strangers, or losing the test numbers. |
+| D23 | The price stays the whole amount, and materials are a part of it | Sorting offers, the price guide and older apps keep working. A worker who does not split the price changes nothing. |

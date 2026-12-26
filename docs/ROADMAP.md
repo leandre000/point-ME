@@ -10,6 +10,7 @@ What would make PointMe stronger, in the order I would do it. The first table is
 | Choose a day and time, up to 7 days ahead | Most work is not an emergency. |
 | Price guide from finished jobs | Fair prices are the first question clients ask. It starts once a trade has 10 finished jobs in 180 days. Before that, the app says it is a starting guide. |
 | Tell someone you trust | A stranger comes to your home. One tap sends a friend the name, the job and the time, never the address. |
+| Labour and materials apart in every price | Fewer arguments about what was included. |
 | Help, download and account deletion pages | Stores ask for them, and people look for them. |
 
 ## Next, before a public launch
@@ -32,7 +33,6 @@ The last one matters most. An app with nobody nearby loses people on the first t
 | Voice note instead of typing | Easier for people who prefer to speak Kinyarwanda. A local rival could copy everything else faster than this. | Medium |
 | Before and after photos on a worker's page, with the client's consent | Shows real work better than words | Medium |
 | 7-day promise: the worker returns free if the same problem comes back | Answers the main fear about informal work. Needs clear rules first. | Medium, plus terms |
-| Written quote with materials and labour apart | Fewer arguments on bigger jobs | Small |
 | Business accounts for landlords, hotels and offices | They have repairs every week | Large |
 | Invite a friend, get a free week of the worker plan | Cheap growth on the worker side | Small |
 | WhatsApp alerts | Most people in Kigali read WhatsApp first. Meta charges for messages. | Medium |

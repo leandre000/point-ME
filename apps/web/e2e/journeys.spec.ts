@@ -95,6 +95,11 @@ test('client, worker and staff: from request to review, then a report', async ({
   await expect(worker.getByRole('heading', { name: /pipe/i })).toBeVisible();
   await look(worker, 'worker-feed');
   await worker.getByRole('button', { name: 'Send offer' }).click();
+  // Materials are part of the price, so they can never be the whole of it.
+  await worker.getByLabel(/^Materials in this price/).fill('900000');
+  await expect(worker.getByText('Materials must cost less than the whole price.')).toBeVisible();
+  await expect(worker.getByRole('button', { name: 'Send offer' })).toBeDisabled();
+  await worker.getByLabel(/^Materials in this price/).fill('500');
   await look(worker, 'worker-offer');
   await worker.getByRole('button', { name: 'Send offer' }).click();
   // Plumbing needs a checked ID (FR-23), so the first try is refused until staff confirm it.
@@ -108,9 +113,11 @@ test('client, worker and staff: from request to review, then a report', async ({
   await expect(worker.getByText('Your offer is with the client.')).toBeVisible();
 
   await expect(client.getByRole('heading', { name: 'Choose who comes' })).toBeVisible();
+  await expect(client.getByText(/^Labour RWF [\d,]+ \+ materials RWF 500$/)).toBeVisible();
   await look(client, 'client-offers');
   await client.getByRole('button', { name: /^Accept RWF/ }).click();
   await expect(client.getByRole('heading', { name: 'Is the work finished and paid?' })).toBeVisible();
+  await expect(client.getByText(/materials RWF 500$/)).toBeVisible();
   await worker.goto(url);
   await expect(worker.getByRole('link', { name: /\+250780000002/ })).toBeVisible();
   await worker.getByLabel('Write a message').fill('On my way');

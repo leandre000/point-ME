@@ -1,5 +1,5 @@
 'use client';
-import { etaText, formatRwf, momentText, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
+import { etaText, formatRwf, momentText, priceParts, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
 import Link from 'next/link';
 import { use, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
@@ -93,13 +93,14 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
   const mineDone = client ? job.clientDone : job.workerDone;
   const other = client ? job.worker : job.client;
   const mine = client ? undefined : job.offers[0];
+  const agreed = party ? priceParts(job.offers.find((o) => o.status === 'accepted')) : null;
   const addPhoto = (file: File | undefined) => { if (file) void run(async () => { const blob = await shrinkPhoto(file); if (!blob) { setError('PHOTO_INVALID'); return; } setData(await api<JobView>('POST', `/jobs/${id}/photos`, blob)); }); };
   return (
     <div className="grid gap-5">
       {loadError && <ErrorNote code={loadError} />}{photoFailed && client && <Notice>{t('photoFailed')}</Notice>}
       <section className="card grid gap-4"><div><p className="text-sm text-slate">{job.area}. {t(STATUS[job.status])}</p><h1 className="mt-1 text-4xl break-words">{job.title}</h1></div>
         {job.description && job.description !== job.title && <p className="break-words text-slate">{job.description}</p>}
-        <p className="font-display text-3xl font-bold">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</p>
+        <div><p className="font-display text-3xl font-bold">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</p>{agreed && <p className="text-slate">{t('priceParts', agreed)}</p>}</div>
         {job.startsAt && <p className="flex items-center gap-2 font-semibold"><Icon name="calendar" className="text-moss" />{t('startsOn', { when: momentText(locale, job.startsAt) })}</p>}
         <PhotoStrip jobId={id} photos={job.photos} />
         {client && (job.status === 'open' || job.status === 'matched') && job.photos.length < 3 && <label className="btn btn-line justify-self-start focus-within:outline-3 focus-within:outline-moss"><Icon name="camera" />{t('addPhoto')}<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { addPhoto(e.target.files?.[0]); e.target.value = ''; }} /></label>}
@@ -109,7 +110,7 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
       <ErrorNote code={error} />
       {job.status === 'open' && client && <section className="grid gap-3">
         {job.offers.length ? <h2 className="text-3xl">{t('chooseWho')}</h2> : <div className="card py-10 text-center" role="status"><Pim /><h2 className="mt-3 text-2xl">{t('asking')}</h2><p className="mt-2 text-slate">{t('askingHint')}</p></div>}
-        {job.offers.map((o, i) => <Arrive key={o.id}><article className="card grid gap-4"><div className="flex flex-wrap items-start justify-between gap-3"><Person p={o.worker} link /><div className="sm:text-right"><p className="font-display text-3xl font-bold">{formatRwf(o.price)}</p><p className="text-sm text-slate">{job.startsAt ? t('startsOn', { when: momentText(locale, job.startsAt) }) : t('hereIn', { eta: etaText(locale, o.etaMinutes) })}</p></div></div>{o.message && <p className="break-words">{o.message}</p>}<button className={`btn ${i === 0 ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => { if (confirm(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }))) void act(`/offers/${o.id}/accept`); }}>{t('accept', { price: formatRwf(o.price) })}</button></article></Arrive>)}
+        {job.offers.map((o, i) => <Arrive key={o.id}><article className="card grid gap-4"><div className="flex flex-wrap items-start justify-between gap-3"><Person p={o.worker} link /><div className="sm:text-right"><p className="font-display text-3xl font-bold">{formatRwf(o.price)}</p>{priceParts(o) && <p className="text-sm">{t('priceParts', priceParts(o)!)}</p>}<p className="text-sm text-slate">{job.startsAt ? t('startsOn', { when: momentText(locale, job.startsAt) }) : t('hereIn', { eta: etaText(locale, o.etaMinutes) })}</p></div></div>{o.message && <p className="break-words">{o.message}</p>}<button className={`btn ${i === 0 ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => { if (confirm(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }))) void act(`/offers/${o.id}/accept`); }}>{t('accept', { price: formatRwf(o.price) })}</button></article></Arrive>)}
       </section>}
       {job.status === 'open' && !client && (me.worker ? <section className="card grid gap-4"><h2 className="text-2xl">{t('yourOffer')}</h2>{mine && <Notice tone="info">{t('offerSent')}</Notice>}{me.needsPlan && !mine ? <Notice tone="info">{t('error.PLAN_REQUIRED')} <Link href="/plan" className="font-bold underline">{t('planNeeded')}</Link></Notice> : <OfferForm key={mine?.id ?? 'new'} job={job} onSent={setData} />}</section> : <Link href="/app/work/profile" className="btn btn-main">{t('offerSkills')}</Link>)}
       {job.role === 'viewer' && job.status !== 'open' && <Notice tone="info">{t(job.status === 'cancelled' ? 'cancelledNote' : job.status === 'expired' ? 'expiredNote' : 'notChosen')}</Notice>}

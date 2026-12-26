@@ -42,7 +42,13 @@ export const createJobSchema = z.object({
   if (j.urgency !== 'flexible' || hours < 1 || hours > MAX_DAYS_AHEAD * 24) ctx.addIssue({ code: 'custom', path: ['startsAt'], message: `Choose a time from one hour to ${MAX_DAYS_AHEAD} days from now.` });
 });
 export const nearbySchema = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180), radiusKm: z.coerce.number().min(1).max(20).default(5), category: z.enum(CATEGORY_IDS).optional() });
-export const createOfferSchema = z.object({ price: z.number().int().min(1000).max(2_000_000), etaMinutes: z.number().int().min(5).max(10080), message: z.string().trim().max(300).default('') });
+export const createOfferSchema = z.object({
+  /** The whole price, materials included. */
+  price: z.number().int().min(1000).max(2_000_000),
+  materials: z.number().int().min(0).default(0),
+  etaMinutes: z.number().int().min(5).max(10080),
+  message: z.string().trim().max(300).default(''),
+}).refine((o) => o.materials < o.price, { path: ['materials'], message: 'Materials must cost less than the whole price.' });
 export const messageSchema = z.object({ body: z.string().trim().min(1).max(1000) });
 export const reviewSchema = z.object({ stars: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default('') });
 export const REPORT_REASONS = ['safety', 'identity', 'no_show', 'price', 'other'] as const;

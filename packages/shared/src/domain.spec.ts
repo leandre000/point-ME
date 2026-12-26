@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approximate, canTransition, CATEGORIES, createJobSchema, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, ICONS, inServiceArea, JOB_STATUSES, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, needsPlan, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
+import { approximate, canTransition, CATEGORIES, createJobSchema, createOfferSchema, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, ICONS, inServiceArea, JOB_STATUSES, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, needsPlan, priceParts, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
 
 describe('paywall rule', () => {
   const now = new Date('2027-04-01');
@@ -43,6 +43,13 @@ describe('text', () => {
   });
 });
 it('formats francs', () => expect(formatRwf(1234567)).toBe('RWF 1,234,567'));
+describe('labour and materials', () => {
+  const offer = { price: 9000, etaMinutes: 30 };
+  it('splits a price into two parts', () => expect(priceParts({ price: 9000, materials: 3500 })).toEqual({ labour: 'RWF 5,500', materials: 'RWF 3,500' }));
+  it('says nothing when the worker did not split it', () => { expect(priceParts({ price: 9000, materials: 0 })).toBeNull(); expect(priceParts(undefined)).toBeNull(); });
+  it('still takes offers from older apps', () => expect(createOfferSchema.parse(offer).materials).toBe(0));
+  it.each([9000, 9001, -1, 10.5])('refuses materials of %s in a price of 9000', (materials) => expect(createOfferSchema.safeParse({ ...offer, materials }).success).toBe(false));
+});
 describe('choosing a day', () => {
   it('always means Kigali time', () => { expect(fromKigali('2027-03-02T09:30')).toBe('2027-03-02T07:30:00.000Z'); expect(toKigali(new Date('2027-03-02T07:30:00Z'))).toBe('2027-03-02T09:30'); expect(momentText('en', '2027-03-02T07:30:00Z')).toContain('09:30'); });
   it('turns the start into an arrival time an offer accepts', () => { const now = Date.parse('2027-03-01T00:00:00Z'); expect(minutesUntil('2027-03-01T02:00:00Z', now)).toBe(120); expect(minutesUntil('2027-02-01T00:00:00Z', now)).toBe(5); expect(minutesUntil('2027-04-01T00:00:00Z', now)).toBe(10_080); });

@@ -108,6 +108,8 @@ export class Offer {
   @Column('uuid') workerId: string;
   @ManyToOne(() => User) @JoinColumn({ name: 'workerId' }) worker: User;
   @Column({ type: 'int' }) price: number;
+  /** The part of the price that is for materials. 0 when the worker did not say. */
+  @Column({ type: 'int', default: 0 }) materials: number;
   @Column({ type: 'int' }) etaMinutes: number;
   @Column({ type: 'varchar', length: 300, default: '' }) message: string;
   @Column({ type: 'varchar', length: 10, default: 'pending' }) status: 'pending' | 'accepted' | 'declined' | 'withdrawn';

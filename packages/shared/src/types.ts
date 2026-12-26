@@ -4,7 +4,7 @@ import type { MessageKey } from './i18n.js';
 
 /** Response shapes shared by the API, web and mobile clients. */
 export interface PersonView { id: string; name: string; ratingAvg: number; ratingCount: number; jobsCompleted: number; idVerified: boolean; trustLevel: TrustLevel; headline: string | null }
-export interface OfferView { id: string; price: number; etaMinutes: number; message: string; status: 'pending' | 'accepted' | 'declined' | 'withdrawn'; createdAt: string; worker: PersonView }
+export interface OfferView { id: string; price: number; /** The part of the price that is for materials. 0 when the worker did not say. */ materials: number; etaMinutes: number; message: string; status: 'pending' | 'accepted' | 'declined' | 'withdrawn'; createdAt: string; worker: PersonView }
 export interface JobView {
   id: string; category: CategoryId; title: string; description: string; suggestedPrice: number; agreedPrice: number | null;
   urgency: 'now' | 'today' | 'flexible'; status: JobStatus; area: string; lat: number; lng: number; exactLocation: boolean;

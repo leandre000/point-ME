@@ -106,6 +106,8 @@ export function draftJob(text: string): JobDraft {
   };
 }
 
+/** The two parts of a price, or null when the worker did not split it. */
+export const priceParts = (o?: { price: number; materials: number }): { labour: string; materials: string } | null => (o?.materials ? { labour: formatRwf(o.price - o.materials), materials: formatRwf(o.materials) } : null);
 export const formatRwf = (n: number) => `RWF ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 
 /** The Android test build. Replace with the Play Store address after launch. */
