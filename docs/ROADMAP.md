@@ -8,7 +8,7 @@ What would make PointMe stronger, in the order I would do it. The first table is
 |---|---|
 | Save a worker and ask for them again | People go back to someone they trust. Without this they would swap phone numbers and leave the app. |
 | Choose a day and time, up to 7 days ahead | Most work is not an emergency. |
-| Price guide from finished jobs | Fair prices are the first question clients ask. It starts once a trade has 10 finished jobs in 180 days. Before that, the app says it is a starting guide. |
+| Price guide from finished jobs | Fair prices are the first question clients ask. It starts once a trade has 10 finished jobs in 180 days. Before that, no price is suggested. |
 | Tell someone you trust | A stranger comes to your home. One tap sends a friend the name, the job and the time, never the address. |
 | Labour and materials apart in every price | Fewer arguments about what was included. |
 | Voice note instead of writing | Easier for people who prefer to speak Kinyarwanda. |

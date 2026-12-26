@@ -144,6 +144,10 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-71 | Posting a job and offering skills need a phone number people can call. The person types it, nobody checks it, and it never signs anyone in. The matched person sees it marked "not confirmed". | Must | Tested |
 | FR-72 | Staff are told when a typed number also belongs to a suspended account | Must | Tested |
 | FR-73 | Codes by email are limited for each address, each visitor and the whole day. Staff are told before the day's allowance ends, and people are offered Google. | Must | Tested |
+| FR-74 | Any everyday service can be found by name or everyday word in Kinyarwanda, English or French, or described as "Something else" | Must | Tested |
+| FR-75 | A service can need nothing, a checked ID, or a checked ID and a licence staff have seen, before a worker can send an offer | Must | Tested |
+| FR-76 | When nobody near offers a service, the app says so and can tell the person once when someone starts | Should | Tested |
+| FR-77 | An older app version keeps working when a service is added | Must | Tested |
 
 ## 4. Quality requirements
 
