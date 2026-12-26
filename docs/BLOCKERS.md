@@ -35,8 +35,8 @@ Things only the owner can do. Each one has a working sandbox behind the same int
    ```
 
    It creates the API user and API key, tries one test payment, and copies six settings to your clipboard. The keys are not shown on the screen.
-5. Open https://dashboard.render.com, then `pointme-api-staging`, then **Environment**. Choose "Add from .env", paste, and save. Render restarts the API.
-6. Sign in on the website as 0780000003, open **Plan**, and pay. In the sandbox, MTN approves by itself: nothing appears on a phone. The plan should become active.
+5. Open https://dashboard.render.com, then `pointme-api-staging`, then **Environment**. Delete the old `PAYMENT_PROVIDER` row and choose **Save only**, because Render refuses a name that already exists. Then reload the page, open the arrow beside **Add variable**, choose **Import from .env**, paste, and choose **Save and deploy**.
+6. Sign in on the website as 0780000003, open **Plan**, and pay. In the sandbox, MTN approves by itself: nothing appears on a phone. The end date of the plan should move. Paying early adds time, so an account that already has a plan says "active" before you pay.
 7. To see a refused payment, sandbox numbers from 46733123450 upwards fail on purpose. Every other number succeeds.
 
 If the API does not start, its log names the missing setting. To go back, set `PAYMENT_PROVIDER=mock`.
