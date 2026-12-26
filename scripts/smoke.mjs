@@ -16,11 +16,17 @@ async function call(token, method, path, body) {
       const r = await fetch(`${base}${path}`, { method, headers: { ...(body ? { 'content-type': photo ? 'image/jpeg' : 'application/json' } : {}), ...(token ? { [WEB_URL ? 'cookie' : 'authorization']: WEB_URL ? token : `Bearer ${token}` } : {}) }, body: photo ? body : body && JSON.stringify(body), signal: AbortSignal.timeout(75_000) });
       return { status: r.status, cookies: r.headers.getSetCookie(), body: r.headers.get('content-type')?.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
     } catch (e) {
-      // A name lookup that failed never reached the server, so any request may be sent again. Other failures only repeat reads.
-      const unsent = ['EAI_AGAIN', 'ENOTFOUND'].includes(e.cause?.code);
+      // A failed name lookup or connection never reached the server, so any request may be sent again. Other failures only repeat reads.
+      const unsent = ['EAI_AGAIN', 'ENOTFOUND', 'UND_ERR_CONNECT_TIMEOUT'].includes(e.cause?.code);
       if (attempt === 6 || (!unsent && method === 'POST')) throw e;
       await new Promise((r) => setTimeout(r, 1500));
     }
+  }
+}
+/** The status of a page. Only a dropped connection is tried again, never a wrong answer. */
+async function opens(page, cookie) {
+  for (let attempt = 1; ; attempt++) {
+    try { return (await fetch(WEB_URL + page, { headers: { cookie } })).status; } catch (e) { if (attempt === 6) throw e; await new Promise((r) => setTimeout(r, 1500)); }
   }
 }
 async function login(phone, name) {
@@ -93,7 +99,7 @@ check('the job is closed', (await client.as('GET', `/jobs/${second}`)).body.stat
 if (WEB_URL) {
   check('the session is kept away from scripts', !client.tokens.accessToken && client.cookies.length === 2 && client.cookies.every((c) => /httponly/i.test(c) && /secure/i.test(c) && /samesite/i.test(c)));
   const cookie = client.cookies.map((c) => c.split(';')[0]).join('; ');
-  for (const page of ['/', '/login', '/app', '/app/new', '/app/work', '/plan', '/privacy', '/terms', '/get', '/help', '/delete-account', '/sitemap.xml', '/manifest.webmanifest', '/app/qr.svg']) check(`page ${page} opens`, (await fetch(WEB_URL + page, { headers: { cookie } })).status === 200);
+  for (const page of ['/', '/login', '/app', '/app/new', '/app/work', '/plan', '/privacy', '/terms', '/get', '/help', '/delete-account', '/sitemap.xml', '/manifest.webmanifest', '/app/qr.svg']) check(`page ${page} opens`, (await opens(page, cookie)) === 200);
   await client.as('POST', '/auth/logout');
   check('signing out ends the session', (await call(cookie.split('; ').find((c) => c.startsWith('pm_refresh')), 'GET', '/me')).status === 401);
 } else {
