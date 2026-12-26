@@ -1,3 +1,4 @@
+apps/mobile/e2e/match.yaml 2
 # The client on the phone, a worker through the API: offer, accept, chat, finish and review. Offers and messages must arrive live.
 appId: rw.pointme.app
 ---
@@ -27,9 +28,10 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
 - tapOn: "Neighbourhood" # Closes the keyboard.
 - scrollUntilVisible: { element: "Use my location", centerElement: true }
+- waitForAnimationToEnd # A tap on a page that still glides only stops it.
 - tapOn: "Use my location"
-- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
 - scrollUntilVisible: { element: "Send to nearby workers" }
+- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 } # Sits just above that button until the place is set.
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Asking people nearby", timeout: 60000 }
 - runScript: { file: other.js, env: { STEP: rivalOffers } }
@@ -85,9 +87,10 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
 - tapOn: "Neighbourhood" # Closes the keyboard.
 - scrollUntilVisible: { element: "Use my location", centerElement: true }
+- waitForAnimationToEnd # A tap on a page that still glides only stops it.
 - tapOn: "Use my location"
-- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
 - scrollUntilVisible: { element: "Send to nearby workers" }
+- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 } # Sits just above that button until the place is set.
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Starts .*10:00", timeout: 60000 }
 - takeScreenshot: 27-asked

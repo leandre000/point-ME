@@ -1,3 +1,4 @@
+apps/mobile/e2e/client.yaml 1
 # The release app against the live test API: sign in, post a job, cancel it, look at the worker side.
 appId: rw.pointme.app
 ---
@@ -29,9 +30,10 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
 - tapOn: "Neighbourhood" # Closes the keyboard.
 - scrollUntilVisible: { element: "Use my location", centerElement: true }
+- waitForAnimationToEnd # A tap on a page that still glides only stops it.
 - tapOn: "Use my location"
-- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
 - scrollUntilVisible: { element: "Send to nearby workers" }
+- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 } # Sits just above that button until the place is set.
 - takeScreenshot: 04-ready
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Asking people nearby", timeout: 60000 }
