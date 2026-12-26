@@ -17,14 +17,15 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "I need help", timeout: 60000 }
 - tapOn: "Get help"
 - extendedWaitUntil: { visible: "Describe it in your own words", timeout: 20000 }
-- inputText: "Emulator test: kitchen pipe is leaking"
+- inputText: "My kitchen pipe is leaking"
 - tapOn: "Describe it in your own words"
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Here is what we understood", timeout: 60000 }
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
 - tapOn: { below: "Neighbourhood" }
 - inputText: "Kimironko"
-# Scrolling closes the keyboard. Before that was built, it covered the send button.
+- extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
+- tapOn: "Neighbourhood" # Closes the keyboard.
 - scrollUntilVisible: { element: "Use my location", centerElement: true }
 - tapOn: "Use my location"
 - extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
@@ -59,3 +60,40 @@ appId: rw.pointme.app
 - takeScreenshot: 24-review
 - tapOn: "Send review"
 - extendedWaitUntil: { visible: "Finished and reviewed.*", timeout: 30000 }
+# Hire the same person again: save them, ask them by name, choose tomorrow at 10:00.
+- scrollUntilVisible: { element: ".*See profile.*", direction: UP }
+- tapOn: ".*See profile.*"
+- extendedWaitUntil: { visible: "Save worker|Saved", timeout: 30000 }
+- runFlow: { when: { visible: "Saved" }, commands: [{ tapOn: "Saved" }, { extendedWaitUntil: { visible: "Save worker", timeout: 20000 } }] } # An earlier run saved them.
+- tapOn: "Save worker"
+- extendedWaitUntil: { visible: "Saved", timeout: 20000 }
+- takeScreenshot: 25-saved-worker
+- tapOn: "Ask .* again"
+- extendedWaitUntil: { visible: "You are asking .* first.*", timeout: 30000 }
+- tapOn: "Describe it in your own words"
+- inputText: "Fit a new kitchen tap"
+- tapOn: { text: "Describe it in your own words", index: 0 }
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Here is what we understood", timeout: 60000 }
+- scrollUntilVisible: { element: "Choose a day", centerElement: true }
+- tapOn: "Choose a day"
+- extendedWaitUntil: { visible: "Tomorrow", timeout: 10000 }
+- takeScreenshot: 26-choose-day
+- scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
+- tapOn: { below: "Neighbourhood" }
+- inputText: "Kimironko"
+- extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
+- tapOn: "Neighbourhood" # Closes the keyboard.
+- scrollUntilVisible: { element: "Use my location", centerElement: true }
+- tapOn: "Use my location"
+- extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
+- scrollUntilVisible: { element: "Send to nearby workers" }
+- tapOn: "Send to nearby workers"
+- extendedWaitUntil: { visible: "Starts .*10:00", timeout: 60000 }
+- takeScreenshot: 27-asked
+- runScript: { file: other.js, env: { STEP: rivalWasAsked } }
+- scrollUntilVisible: { element: "Cancel job" }
+- tapOn: "Cancel job"
+- extendedWaitUntil: { visible: "Cancel this job.*", timeout: 10000 }
+- tapOn: { text: "(?i)cancel job", index: 0 }
+- extendedWaitUntil: { visible: ".*(?i)cancelled.*", timeout: 60000 }

@@ -93,3 +93,14 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | NF-08 | Done | Vercel and Render force HTTPS, and HSTS is sent |
 | NF-09 | CI runs on every pull request | `.github/workflows/ci.yml` |
 | NF-10 | Done | Events only cause a reload |
+
+## Hire again and trust
+
+| ID | Priority | Status | Code | Check |
+|---|---|---|---|---|
+| FR-60 | Should | Done | `api/src/users`, person page, client home | API, Browser, Live, Emulator |
+| FR-61 | Should | Done | `api/src/jobs` `checkAsked` | API: strangers, wrong trade, privacy. Browser, Live, Emulator |
+| FR-62 | Should | Done | `shared` `createJobSchema`, both "new job" screens | API: limits. Unit, Browser, Live, Emulator |
+| FR-63 | Should | Done. Live sites show the starting guide until a trade has 10 finished jobs. | `api/src/jobs` `price` | API |
+| FR-64 | Should | Done | Job screens in web and mobile | Browser: no phone number or place in the text |
+| FR-65 | Must | Done. Kinyarwanda and French need a native review (B6). | `web/src/app/get`, `help`, `delete-account` | Browser, Live |

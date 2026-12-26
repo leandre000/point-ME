@@ -18,3 +18,10 @@ Choices made while building without the owner present. Newest last.
 | D12 | The staff page is in English only | FR-08 covers the app that clients and workers use. |
 | D13 | Limits per internet address are 600 requests a minute, 30 code requests and 60 code checks in ten minutes | Mobile networks put many phones behind one address, so tighter limits would lock out real people. Each phone number still gets one code a minute and five guesses for each code (FR-02, FR-03). |
 | D14 | On Render, the visitor's address comes from Cloudflare's `cf-connecting-ip` | Measured on the live site: Render's own proxies made one visitor count as several, and would have made strangers share a limit. |
+| D15 | The website leads with the mobile app, and still works fully in a browser | The owner asked for the site to show the app and its download first. The web app stays, because iPhone users have no other way in and plans are sold there (FR-46). |
+| D16 | Icons are copied into one shared file | The owner asked for a mix of Phosphor and Hugeicons. Phosphor is used for actions and Hugeicons for trades, so each group looks the same everywhere. One file keeps both apps small. |
+| D17 | The hero has no example card, and no page has invented numbers or reviews | The design advice the owner sent asks for this, and the brief forbids invented statistics. |
+| D18 | A client can ask only for a worker they saved or worked with | Otherwise someone could send alerts to every worker one by one. Other workers do not learn who was asked. |
+| D19 | The price guide uses finished jobs only after 10 in the same trade | With fewer, one odd price would mislead, and could reveal what one person paid. |
+| D20 | The store profile in `eas.json` points at the test API | There is no production API yet. Change it when real SMS and payments are on. |
+| D21 | The site check runs four times a day | The free hosts give limited hours each month. Checking every few minutes would use them up. |

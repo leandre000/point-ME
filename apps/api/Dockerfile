@@ -13,6 +13,8 @@ RUN pnpm --filter @pointme/shared build && pnpm --filter @pointme/api build && p
 FROM node:22-slim
 ENV NODE_ENV=production
 WORKDIR /app
+# The server never installs anything, so the package managers and their known holes stay out.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn*
 COPY --from=build --chown=node:node /out ./
 USER node
 EXPOSE 4000

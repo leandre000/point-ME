@@ -66,6 +66,12 @@ UPDATE users SET "isAdmin" = true WHERE phone = '+2507XXXXXXXX';
 
 Every error response has a `requestId`. Search for it in the Render logs. Logs hold no phone numbers, codes, tokens or messages.
 
+## When the uptime check opens an issue
+
+1. Open the address named in the issue. If it answers now, the free host was only slow to wake. The next good check closes the issue.
+2. If the API does not answer, read its log in Render. Then see "Common failures" above, or roll back.
+3. If only the website fails, look at the last deployment in Vercel.
+
 ## Android app
 
 Every change to the app on `main` builds it, runs it on an emulator, and replaces the file at https://github.com/leandre000/point-ME/releases/tag/android-test. It is signed with a debug key, so it is for testing only.

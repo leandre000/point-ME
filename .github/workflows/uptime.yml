@@ -1,0 +1,34 @@
+name: Uptime
+# Asks the live site whether it works, four times a day. More often would use up the free hosting hours.
+on:
+  schedule: [{ cron: "20 4,9,14,19 * * *" }]
+  workflow_dispatch:
+permissions: { contents: read, issues: write }
+concurrency: { group: uptime }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      API: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
+      WEB: ${{ vars.WEB_URL || 'https://pointme-web-pi.vercel.app' }}
+    steps:
+      # The free API may need a minute to wake up, so it gets several tries. /health/ready also asks the database.
+      - id: ask
+        run: |
+          down=""
+          for url in "$API/health/ready" "$WEB/" "$WEB/api/site" "$WEB/get"; do
+            curl -sS -o /dev/null --fail --max-time 60 --retry 5 --retry-delay 15 --retry-all-errors "$url" && echo "up    $url" || down="$down $url"
+          done
+          echo "down=$down" >> "$GITHUB_OUTPUT"; test -z "$down"
+      - if: failure()
+        run: |
+          open=$(gh issue list --state open --search "in:title \"Live site check failed\"" --json number --jq '.[0].number')
+          text="Did not answer:${{ steps.ask.outputs.down }}. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. What to do: docs/RUNBOOK.md."
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$text"; else gh issue create --title "Live site check failed" --body "$text"; fi
+      - if: success()
+        run: |
+          open=$(gh issue list --state open --search "in:title \"Live site check failed\"" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue close "$open" --comment "Everything answers again."; fi

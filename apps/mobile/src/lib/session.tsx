@@ -7,7 +7,7 @@ import { api, refresh, RequestError, setSignedOutHandler } from './api';
 type Start = 'loading' | 'offline' | 'ready';
 interface Session {
   me: MeView | null; start: Start; begin: () => Promise<void>; reload: () => Promise<void>; setMe: (m: MeView | null) => void;
-  locale: Locale; setLocale: (l: Locale) => void; t: (k: MessageKey, v?: Values) => string; problem: (code: string) => string; eta: (minutes: number) => string; date: (iso: string) => string;
+  locale: Locale; setLocale: (l: Locale) => void; t: (k: MessageKey, v?: Values) => string; problem: (code: string) => string; eta: (minutes: number) => string; date: (iso: string) => string; moment: (iso: string) => string; month: (yearMonth: string) => string;
 }
 const Ctx = createContext<Session | null>(null);
 const MONTHS: Record<Locale, string[]> = {
@@ -35,6 +35,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     t: (k, v) => translate(locale, k, v), problem: (code) => errorText(locale, code), eta: (m) => etaText(locale, m),
     // Kigali is UTC+2 all year. Low-cost Android builds often lack date names for Kinyarwanda.
     date: (iso) => { const d = new Date(new Date(iso).getTime() + 2 * 3_600_000); return `${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`; },
+    moment: (iso) => { const d = new Date(new Date(iso).getTime() + 2 * 3_600_000); return `${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}, ${d.toISOString().slice(11, 16)}`; },
+    month: (ym) => `${MONTHS[locale][Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`,
   }), [me, start, begin, reload, locale, setLocale]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
