@@ -38,11 +38,13 @@ appId: rw.pointme.app
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Check your request", timeout: 60000 }
 - scrollUntilVisible: { element: "What would you like to pay.: 500", centerElement: true }
+- waitForAnimationToEnd
 - tapOn: { below: "RWF" }
 - eraseText: 12
 - inputText: "8000"
 - tapOn: "RWF" # Closes the keyboard.
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
+- waitForAnimationToEnd # A tap on a page that still glides only stops it, and the text is lost.
 - tapOn: { below: "Neighbourhood" }
 - inputText: "Kimironko"
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 }
@@ -52,6 +54,7 @@ appId: rw.pointme.app
 - tapOn: "Use my location"
 - scrollUntilVisible: { element: "Send to nearby workers" }
 - extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
+- assertNotVisible: "Write .* first." # Says what is missing.
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Plumbing: voice note", timeout: 60000 }
 - extendedWaitUntil: { visible: "Remove voice note", timeout: 30000 }
