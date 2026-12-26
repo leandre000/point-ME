@@ -42,4 +42,4 @@ Prepared, not submitted. Check every line against the final app before you send 
 - For a new personal account: a closed test with at least 12 people who stay in it for 14 days in a row, before you can ask for public release. Start this early.
 - A 512 px icon (`apps/web/public/app/icon-512.png`) and a 1024 x 500 banner (`docs/store/play-banner.png`). Screenshots come with every Android run on GitHub, as `android-screens`.
 
-The app targets Android 16 (API 36), which new apps must do since 31 August 2026. GitHub checks this on every build, and checks that the app does not ask for the camera, microphone, contacts or background location.
+The app targets Android 16 (API 36), which new apps must do since 31 August 2026. GitHub checks this on every build, and checks that the app does not ask for the camera, contacts, background location, or the microphone in the background. It asks for the microphone only when someone presses Record a voice note.

@@ -9,7 +9,7 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 trap 'kill $!' EXIT
 mkdir -p shots; bad=0
 api="${API_URL:-https://pointme-api-staging.onrender.com}"
-for flow in client match worker; do
+for flow in client match worker voice; do
   maestro test -e CODE="$CODE" -e API_URL="$api" --debug-output "$RUNNER_TEMP/$flow" "apps/mobile/e2e/$flow.yaml" && continue
   bad=1; echo "== $flow failed"
   adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -40

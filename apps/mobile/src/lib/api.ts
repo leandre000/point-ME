@@ -16,9 +16,9 @@ export const getAccess = () => access;
 export async function saveTokens(t: Tokens) { access = t.accessToken; await SecureStore.setItemAsync('refresh', t.refreshToken).catch(() => undefined); }
 export async function clearTokens() { access = null; await SecureStore.deleteItemAsync('refresh').catch(() => undefined); }
 
-async function raw(method: string, path: string, body?: unknown): Promise<Response> {
-  const photo = body instanceof Blob;
-  try { return await fetch(`${API_URL}/v1${path}`, { method, headers: { 'content-type': photo ? 'image/jpeg' : 'application/json', ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body === undefined ? undefined : photo ? body : JSON.stringify(body), signal: AbortSignal.timeout(65_000) }); } // Render's free tier can take a minute to wake.
+async function raw(method: string, path: string, body?: unknown, type = 'image/jpeg'): Promise<Response> {
+  const file = body instanceof Blob;
+  try { return await fetch(`${API_URL}/v1${path}`, { method, headers: { 'content-type': file ? type : 'application/json', ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body === undefined ? undefined : file ? body : JSON.stringify(body), signal: AbortSignal.timeout(65_000) }); } // Render's free tier can take a minute to wake.
   catch { throw new RequestError('NETWORK', 0); }
 }
 
@@ -36,9 +36,9 @@ export function refresh(): Promise<boolean> {
   return refreshing;
 }
 
-export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
-  let res = await raw(method, path, body);
-  if (res.status === 401 && !path.startsWith('/auth')) { if (await refresh()) res = await raw(method, path, body); else onSignedOut(); }
+export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, /** What a file in `body` is. */ type?: string): Promise<T> {
+  let res = await raw(method, path, body, type);
+  if (res.status === 401 && !path.startsWith('/auth')) { if (await refresh()) res = await raw(method, path, body, type); else onSignedOut(); }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) { throw new RequestError((data as ApiError | null)?.code ?? 'UNKNOWN', res.status); }
   return data as T;
@@ -46,6 +46,7 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 let pushToken: string | null = null;
 export async function savePushToken(token: string) { await api('POST', '/me/push-tokens', { token }); pushToken = token; }
 export const photoSource = (jobId: string, id: string) => ({ uri: `${API_URL}/v1/jobs/${jobId}/photos/${id}`, headers: { authorization: `Bearer ${access ?? ''}` } });
+export const voiceSource = (jobId: string) => ({ url: `${API_URL}/v1/jobs/${jobId}/voice`, headers: { authorization: `Bearer ${access ?? ''}` } });
 export async function signOut() {
   // Otherwise the next person on this phone would get these alerts.
   if (pushToken) await api('DELETE', '/me/push-tokens', { token: pushToken }).catch(() => undefined);

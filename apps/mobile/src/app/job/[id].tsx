@@ -1,4 +1,4 @@
-import { colors, formatRwf, MAX_PHOTOS, radius, REPORT_REASONS, space, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
+import { colors, formatRwf, MAX_PHOTOS, priceParts, radius, REPORT_REASONS, space, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -6,6 +6,7 @@ import { Alert, Linking, Platform, RefreshControl, Share, View } from 'react-nat
 import { Icon } from '@/components/icon';
 import { OfferBox } from '@/components/offer-box';
 import { Arrive, Button, Card, Chip, ErrorNote, Form, Field, Notice, Person, PhotoStrip, Pim, STATUS, T, Waiting } from '@/components/ui';
+import { JobVoice, sendVoice, VoiceRecorder, type Voice } from '@/components/voice';
 import { api } from '@/lib/api';
 import { useAction, useApi, useLive } from '@/lib/hooks';
 import { pickPhoto } from '@/lib/photo';
@@ -27,6 +28,16 @@ function Safety({ jobId, onSent }: { jobId: string; onSent: () => Promise<void> 
       <Button title={t('sendReport')} busy={busy} onPress={() => void run(async () => { await api('POST', '/reports', { jobId, reason, details }); setOpen(false); await onSent(); })} /><Button title={t('goBack')} tone="line" onPress={() => setOpen(false)} />
     </Card>
   );
+}
+
+/** The client can add a voice note later, or take back what they said. */
+function VoiceEdit({ job, onChange }: { job: JobView; onChange: (j: JobView) => void }) {
+  const { t } = useSession();
+  const { busy, error, run } = useAction();
+  const [voice, setVoice] = useState<Voice | null>(null);
+  const remove = () => Alert.alert(t('confirmRemoveVoice'), undefined, [{ text: t('goBack'), style: 'cancel' }, { text: t('remove'), style: 'destructive', onPress: () => void run(async () => onChange(await api<JobView>('DELETE', `/jobs/${job.id}/voice`))) }]);
+  if (job.voice) return <View style={{ gap: space.sm }}><Button title={t('removeVoice')} icon="trash" tone="line" busy={busy} onPress={remove} /><ErrorNote code={error} /></View>;
+  return <View style={{ gap: space.sm }}><VoiceRecorder value={voice} onChange={setVoice} />{voice ? <Button title={t('sendVoice')} icon="send" tone="main" busy={busy} onPress={() => void run(async () => { onChange(await sendVoice(job.id, voice)); setVoice(null); })} /> : null}<ErrorNote code={error} /></View>;
 }
 
 function Review({ job, onSent }: { job: JobView; onSent: () => Promise<void> }) {
@@ -60,6 +71,7 @@ export default function Job() {
   const ask = (title: string, action: string, go: () => void) => Alert.alert(title, undefined, [{ text: t('goBack'), style: 'cancel' }, { text: action, onPress: go }]);
   const done = client ? job.clientDone : job.workerDone;
   const other = client ? job.worker : job.client;
+  const agreed = party ? priceParts(job.offers.find((o) => o.status === 'accepted')) : null;
   const profile = (personId: string) => router.push({ pathname: '/person/[id]', params: { id: personId } });
   const maps = Platform.OS === 'ios' ? `maps:?daddr=${job.lat},${job.lng}` : `geo:${job.lat},${job.lng}?q=${job.lat},${job.lng}`;
   // Who is coming and what for, never the address or a phone number: the message leaves PointMe.
@@ -67,13 +79,15 @@ export default function Job() {
   return (
     <Form contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void chat.reload(); }} />}>
       <ErrorNote code={loadError} />
-      <View style={{ gap: space.sm }}><T v="small">{job.area}. {t(STATUS[job.status])}</T><T v="title">{job.title}</T>{job.description && job.description !== job.title ? <T>{job.description}</T> : null}{job.startsAt ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Icon name="calendar" color={colors.moss} /><T v="strong">{t('startsOn', { when: moment(job.startsAt) })}</T></View> : null}<T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T></View>
+      <View style={{ gap: space.sm }}><T v="small">{job.area}. {t(STATUS[job.status])}</T><T v="title">{job.title}</T>{job.description && job.description !== job.title ? <T>{job.description}</T> : null}{job.startsAt ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Icon name="calendar" color={colors.moss} /><T v="strong">{t('startsOn', { when: moment(job.startsAt) })}</T></View> : null}<T v="price">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</T>{agreed ? <T v="small">{t('priceParts', agreed)}</T> : null}</View>
+      <JobVoice job={job} />
       <PhotoStrip jobId={id} photos={job.photos} />
+      {client && (job.status === 'open' || job.status === 'matched') ? <VoiceEdit job={job} onChange={setData} /> : null}
       {client && (job.status === 'open' || job.status === 'matched') && job.photos.length < MAX_PHOTOS ? <Button title={t('addPhoto')} icon="camera" tone="line" busy={busy} onPress={() => void run(async () => { const p = await pickPhoto(); if (p) setData(await api<JobView>('POST', `/jobs/${id}/photos`, p.blob)); })} /> : null}
       <ErrorNote code={error} />
       {job.status === 'open' && client ? <>
         {job.offers.length ? <T v="title">{t('chooseWho')}</T> : <Card style={{ alignItems: 'center', paddingVertical: space.lg }}><Pim /><T v="h2" style={{ textAlign: 'center' }}>{t('asking')}</T><T v="small" style={{ textAlign: 'center' }}>{t('askingHint')}</T></Card>}
-        {job.offers.map((o, i) => <Arrive key={o.id}><Card style={{ gap: 12 }}><Person p={o.worker} onPress={() => profile(o.worker.id)} /><View><T v="price" style={{ fontSize: 30, lineHeight: 36 }}>{formatRwf(o.price)}</T><T v="small">{job.startsAt ? t('startsOn', { when: moment(job.startsAt) }) : t('hereIn', { eta: eta(o.etaMinutes) })}</T></View>{o.message ? <T>{o.message}</T> : null}<Button title={t('accept', { price: formatRwf(o.price) })} tone={i === 0 ? 'main' : 'dark'} busy={busy} onPress={() => ask(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }), t('yes'), () => void act(`/offers/${o.id}/accept`))} /></Card></Arrive>)}
+        {job.offers.map((o, i) => <Arrive key={o.id}><Card style={{ gap: 12 }}><Person p={o.worker} onPress={() => profile(o.worker.id)} /><View><T v="price" style={{ fontSize: 30, lineHeight: 36 }}>{formatRwf(o.price)}</T>{priceParts(o) ? <T>{t('priceParts', priceParts(o)!)}</T> : null}<T v="small">{job.startsAt ? t('startsOn', { when: moment(job.startsAt) }) : t('hereIn', { eta: eta(o.etaMinutes) })}</T></View>{o.message ? <T>{o.message}</T> : null}<Button title={t('accept', { price: formatRwf(o.price) })} tone={i === 0 ? 'main' : 'dark'} busy={busy} onPress={() => ask(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }), t('yes'), () => void act(`/offers/${o.id}/accept`))} /></Card></Arrive>)}
       </> : null}
       {job.status === 'open' && !client ? <Card style={{ gap: space.md }}><T v="h2">{t('yourOffer')}</T>{job.offers.length ? <Notice tone="info">{t('offerSent')}</Notice> : null}
         {!me?.worker ? <Button title={t('offerSkills')} tone="main" onPress={() => router.push('/worker')} /> : me.needsPlan && !job.offers.length ? <Notice tone="info">{t('planNeededApp')}</Notice> : <OfferBox key={job.offers[0]?.id ?? 'new'} job={job} onSent={setData} />}</Card> : null}

@@ -10,10 +10,11 @@ const base = WEB_URL ? `${WEB_URL}/api` : `${API_URL}/v1`;
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${JSON.stringify(detail)}`}`); };
 async function call(token, method, path, body) {
-  const photo = body instanceof Uint8Array;
+  const file = body instanceof Uint8Array;
+  const fileType = file && body[0] === 0x52 ? 'audio/wav' : 'image/jpeg'; // RIFF, or a photo.
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await fetch(`${base}${path}`, { method, headers: { ...(body ? { 'content-type': photo ? 'image/jpeg' : 'application/json' } : {}), ...(token ? { [WEB_URL ? 'cookie' : 'authorization']: WEB_URL ? token : `Bearer ${token}` } : {}) }, body: photo ? body : body && JSON.stringify(body), signal: AbortSignal.timeout(75_000) });
+      const r = await fetch(`${base}${path}`, { method, headers: { ...(body ? { 'content-type': file ? fileType : 'application/json' } : {}), ...(token ? { [WEB_URL ? 'cookie' : 'authorization']: WEB_URL ? token : `Bearer ${token}` } : {}) }, body: file ? body : body && JSON.stringify(body), signal: AbortSignal.timeout(75_000) });
       return { status: r.status, cookies: r.headers.getSetCookie(), body: r.headers.get('content-type')?.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
     } catch (e) {
       // A failed name lookup or connection never reached the server, so any request may be sent again. Other failures only repeat reads.
@@ -68,13 +69,23 @@ check('photo is stored', withPhoto.body.photos?.length === 1, withPhoto.body);
 const seen = (await worker.as('GET', `/jobs/nearby?lat=${place.lat}&lng=${place.lng}&radiusKm=5`)).body.find((j) => j.id === id);
 check('worker finds the job without the exact place', seen && !seen.exactLocation && seen.lat !== place.lat && seen.contactPhone === null, seen);
 check('worker can open the photo', (await worker.as('GET', `/jobs/${id}/photos/${withPhoto.body.photos[0]}`)).status === 200);
-const o1 = (await worker.as('POST', `/jobs/${id}/offers`, { price: 9000, etaMinutes: 30 })).body.offers[0].id;
+const split = (await worker.as('POST', `/jobs/${id}/offers`, { price: 9000, materials: 3500, etaMinutes: 30 })).body.offers[0];
+const o1 = split.id;
+// Three seconds of a tone, as the website sends it: mono mu-law WAV.
+const tone = Buffer.alloc(58 + 24_000, 0xff);
+tone.write('RIFF', 0); tone.writeUInt32LE(tone.length - 8, 4); tone.write('WAVEfmt ', 8); tone.writeUInt32LE(18, 16); tone.writeUInt16LE(7, 20); tone.writeUInt16LE(1, 22); tone.writeUInt32LE(8000, 24); tone.writeUInt32LE(8000, 28); tone.writeUInt16LE(1, 32); tone.writeUInt16LE(8, 34); tone.writeUInt16LE(0, 36);
+tone.write('fact', 38); tone.writeUInt32LE(4, 42); tone.writeUInt32LE(24_000, 46); tone.write('data', 50); tone.writeUInt32LE(24_000, 54);
+for (let i = 58; i < tone.length; i += 1) tone[i] = i % 16 < 8 ? 0x90 : 0x10;
+check('voice note is stored', (await client.as('POST', `/jobs/${id}/voice`, tone)).body.voice?.seconds === 3);
+check('a worker nearby can hear it, unchanged', Buffer.compare(Buffer.from((await rival.as('GET', `/jobs/${id}/voice`)).body), tone) === 0);
+check('an offer keeps labour and materials apart', split.price === 9000 && split.materials === 3500);
 const rivalView = (await rival.as('POST', `/jobs/${id}/offers`, { price: 7000, etaMinutes: 60 })).body;
 const o2 = rivalView.offers[0].id;
 check('a worker sees only their own offer', rivalView.offers.length === 1);
 const race = await Promise.all([o1, o2].map((o) => client.as('POST', `/jobs/${id}/offers/${o}/accept`)));
 check('two accepts at once give one match', race.map((r) => r.status).sort().join() === '200,409', race.map((r) => r.status));
 const winner = race[0].status === 200 ? worker : rival; const loser = winner === worker ? rival : worker;
+check('after the choice only that worker can hear the voice note', (await winner.as('GET', `/jobs/${id}/voice`)).status === 200 && (await loser.as('GET', `/jobs/${id}/voice`)).status === 404);
 const won = (await winner.as('GET', `/jobs/${id}`)).body;
 check('the chosen worker sees the exact place and phone', won.exactLocation && won.lat === place.lat && won.contactPhone === '+250780000002');
 check('the other worker does not', (await loser.as('GET', `/jobs/${id}`)).body.contactPhone === null);

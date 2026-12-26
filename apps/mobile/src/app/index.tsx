@@ -8,6 +8,7 @@ import { Icon } from '@/components/icon';
 import { OfferBox } from '@/components/offer-box';
 import { MAP_STYLE } from '@/components/place';
 import { Button, Card, Chip, Empty, ErrorNote, font, JobCard, Notice, Person, PhotoStrip, T, URGENCY, Waiting } from '@/components/ui';
+import { JobVoice } from '@/components/voice';
 import { locate } from '@/lib/device';
 import { useApi, useLive } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
@@ -61,6 +62,7 @@ export default function Home() {
           {w?.isAvailable && !feed.data ? <Waiting error={feed.error} retry={feed.reload} /> : <ErrorNote code={feed.error} />}
           {top ? <Card key={top.id} style={{ gap: space.md }}>
             <View style={{ gap: space.xs }}>{top.askedForMe ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="starFill" size={18} color={colors.moss} /><T v="strong">{t('askedYou')}</T></View> : null}<T v="small">{getCategory(top.category).label[locale]}. {top.area}{top.distanceKm === null ? '' : `, ${t('kmAway', { km: top.distanceKm })}`}</T><T v="title">{top.title}</T><T v="strong">{top.startsAt ? t('startsOn', { when: moment(top.startsAt) }) : t(URGENCY[top.urgency])}</T><T v="price" style={{ fontSize: 34, lineHeight: 40 }}>{formatRwf(top.suggestedPrice)}</T>{top.description && top.description !== top.title ? <T>{top.description}</T> : null}</View>
+            <JobVoice key={top.id} job={top} />
             <PhotoStrip jobId={top.id} photos={top.photos} />
             {me?.needsPlan ? <Button title={t('skip')} tone="line" onPress={() => setSkipped([...skipped, top.id])} /> : <OfferBox job={top} onSent={() => void feed.reload()} onSkip={() => setSkipped([...skipped, top.id])} />}
           </Card> : feed.data ? <Empty title={t('noJobs')}>{t('noJobsHint')}</Empty> : null}

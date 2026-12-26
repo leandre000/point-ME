@@ -1,10 +1,11 @@
-import { CATEGORIES, formatRwf, fromKigali, MAX_PHOTOS, radius, space, toKigali, type JobDraft, type JobView, type ProfileView } from '@pointme/shared';
+import { CATEGORIES, formatRwf, fromKigali, getCategory, MAX_PHOTOS, radius, space, toKigali, type CategoryId, type JobDraft, type JobView, type ProfileView } from '@pointme/shared';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Image, Linking, View } from 'react-native';
 import { PlacePicker, type Spot } from '@/components/place';
 import { Button, Chip, ErrorNote, Form, Field, Notice, PriceStepper, T } from '@/components/ui';
+import { sendVoice, VoicePlayer, VoiceRecorder, type Voice } from '@/components/voice';
 import { api } from '@/lib/api';
 import { enablePush } from '@/lib/device';
 import { useAction, useApi } from '@/lib/hooks';
@@ -25,6 +26,12 @@ export default function NewJob() {
   const [hour, setHour] = useState('10');
   const { busy, error, run } = useAction();
   const [text, setText] = useState('');
+  const [voice, setVoice] = useState<Voice | null>(null);
+  /** Chosen by the person when they speak instead of writing, because we do not listen to the recording. */
+  const [spoken, setSpoken] = useState<CategoryId | null>(null);
+  const words = text.trim();
+  const onlyVoice = Boolean(voice) && !words;
+  const voiceTitle = (c: CategoryId) => `${getCategory(c).label[locale]}: ${t('voiceNote').toLowerCase()}`;
   const [draft, setDraft] = useState<JobDraft | null>(null);
   const [price, setPrice] = useState(0);
   const [area, setArea] = useState('');
@@ -32,11 +39,13 @@ export default function NewJob() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   // The same key goes out when "Send" is pressed again after a dropped connection, so the job is made once.
   const requestKey = useRef('');
-  const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', { text: text.trim() }); setDraft(d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
+  const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', onlyVoice ? { category: spoken } : { text: words }); setDraft(onlyVoice ? { ...d, title: voiceTitle(d.category) } : d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
   if (!draft) return (
     <Form contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
       <T v="title">{t('describe')}</T>{asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}<Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder={t('describeHint')} autoFocus />
-      <ErrorNote code={error} /><Button title={t('continue')} tone="main" busy={busy} disabled={text.trim().length < 5} onPress={() => void read()} />
+      <View style={{ gap: space.sm }}><T v="strong">{t('orSayIt')}</T><VoiceRecorder value={voice} onChange={setVoice} /></View>
+      {onlyVoice ? <View style={{ gap: space.sm }}><T v="strong">{t('chooseKind')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label[locale]} icon={c.id} on={spoken === c.id} onPress={() => setSpoken(c.id)} />)}</View></View> : null}
+      <ErrorNote code={error} /><Button title={t('continue')} tone="main" busy={busy} disabled={onlyVoice ? !spoken : words.length < 5} onPress={() => void read()} />
     </Form>
   );
   const post = () => run(async () => {
@@ -45,17 +54,19 @@ export default function NewJob() {
     let failed = false;
     for (const p of photos.slice(j.photos.length)) await api('POST', `/jobs/${j.id}/photos`, p.blob).catch(() => { failed = true; });
     if (failed) Alert.alert(t('photos'), t('photoFailed'));
+    if (voice && !j.voice) await sendVoice(j.id, voice).catch(() => Alert.alert(t('voiceNote'), t('voiceFailed')));
     void enablePush().catch(() => undefined);
     router.replace({ pathname: '/job/[id]', params: { id: j.id } });
   });
   return (
     <Form contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }}>
-      <View style={{ gap: space.sm }}><T v="title">{t('understood')}</T><T>{t('canChange')}</T></View>
+      <View style={{ gap: space.sm }}><T v="title">{t(onlyVoice ? 'checkRequest' : 'understood')}</T><T>{t('canChange')}</T></View>
       {asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}
       {draft.safetyNote ? <View style={{ gap: space.sm }}><Notice>{t('safetyWarning')}</Notice><Button title={t('call112')} tone="danger" onPress={() => void Linking.openURL('tel:112')} /></View> : null}
       <Field label={t('title')} value={draft.title} onChangeText={(title) => setDraft({ ...draft, title })} maxLength={80} />
       <Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={1000} style={{ minHeight: 90, textAlignVertical: 'top' }} />
-      <View style={{ gap: space.sm }}><T v="strong">{t('kindOfWork')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label[locale]} icon={c.id} on={draft.category === c.id} onPress={() => setDraft({ ...draft, category: c.id })} />)}</View></View>
+      {voice ? <VoicePlayer seconds={voice.seconds} load={() => Promise.resolve(voice.uri)} /> : null}
+      <View style={{ gap: space.sm }}><T v="strong">{t('kindOfWork')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{CATEGORIES.map((c) => <Chip key={c.id} label={c.label[locale]} icon={c.id} on={draft.category === c.id} onPress={() => setDraft({ ...draft, category: c.id, title: draft.title === voiceTitle(draft.category) ? voiceTitle(c.id) : draft.title })} />)}</View></View>
       <View style={{ gap: space.sm }}><T v="strong">{t('when')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{(['now', 'today', 'flexible'] as const).map((u) => <Chip key={u} label={t(u)} on={!day && draft.urgency === u} onPress={() => { setDay(''); setDraft({ ...draft, urgency: u }); }} />)}<Chip label={t('chooseDay')} icon="calendar" on={Boolean(day)} onPress={() => setDay(days()[0]!)} /></View>
         {day ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{days().map((d, i) => <Chip key={d} label={i ? date(fromKigali(`${d}T12:00`)) : t('tomorrow')} on={day === d} onPress={() => setDay(d)} />)}</View><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{HOURS.map((h) => <Chip key={h} label={`${h}:00`} on={hour === h} onPress={() => setHour(h)} />)}</View></> : null}</View>
       <View style={{ gap: space.sm }}><T v="strong">{t('wouldPay')}</T><PriceStepper label={t('wouldPay')} value={price} onChange={setPrice} /><T v="small">{t(draft.priceSource === 'finished_jobs' ? 'guideReal' : 'guide', { min: formatRwf(draft.priceMin), max: formatRwf(draft.priceMax) })}. {t('guideHint')}</T></View>
