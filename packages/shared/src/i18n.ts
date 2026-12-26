@@ -48,7 +48,7 @@ const text = {
   change: ['Change', 'Hindura', 'Modifier'],
   confirmCode: ['Confirm', 'Emeza', 'Confirmer'],
   confirmPhone: ['Confirm your phone number', 'Emeza numero ya telefone yawe', 'Confirmez votre numéro'],
-  confirmPhoneHint: ['When you agree on a job, you and the other person need to call each other. Nobody else sees your number.', 'Iyo mwumvikanye ku kazi, wowe n’undi muntu muba mukeneye guhamagarana. Nta wundi ubona numero yawe.', 'Quand vous êtes d’accord sur un travail, vous devez pouvoir vous appeler. Personne d’autre ne voit votre numéro.'],
+  confirmPhoneHint: ['When you agree on a job, you and the other person need to call each other. No other client or worker sees your number.', 'Iyo mwumvikanye ku kazi, wowe n’undi muntu muba mukeneye guhamagarana. Nta wundi mukiriya cyangwa umukozi ubona numero yawe.', 'Quand vous êtes d’accord sur un travail, vous devez pouvoir vous appeler. Aucun autre client ou artisan ne voit votre numéro.'],
   askName: ['What should people call you?', 'Bakwita nde?', 'Comment vous appeler ?'],
   yourName: ['Your name', 'Izina ryawe', 'Votre nom'],
   signOut: ['Sign out', 'Sohoka', 'Se déconnecter'],
