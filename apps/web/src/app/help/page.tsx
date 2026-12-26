@@ -1,11 +1,11 @@
 import { SUPPORT_EMAIL, t } from '@pointme/shared';
-import type { Metadata } from 'next';
 import { Icon } from '@/components/icon';
 import { SitePage } from '@/components/site/frame';
 import { pageLocale } from '@/lib/language';
+import { pageMeta } from '@/lib/seo';
 import { help } from './content';
 
-export async function generateMetadata(): Promise<Metadata> { return { title: t(await pageLocale(), 'help') }; }
+export const generateMetadata = async () => pageMeta('/help', t(await pageLocale(), 'help'));
 export default async function Help() {
   const l = await pageLocale();
   const h = help[l];

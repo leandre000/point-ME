@@ -1,12 +1,12 @@
 import { t } from '@pointme/shared';
-import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { DownloadButton, SitePage } from '@/components/site/frame';
 import { site } from '@/components/site/text';
 import { pageLocale } from '@/lib/language';
+import { pageMeta } from '@/lib/seo';
 
-export async function generateMetadata(): Promise<Metadata> { return { title: t(await pageLocale(), 'getApp') }; }
+export async function generateMetadata() { const l = await pageLocale(); return pageMeta('/get', t(l, 'getApp'), site[l].getText); }
 export default async function Get() {
   const l = await pageLocale();
   const s = site[l];

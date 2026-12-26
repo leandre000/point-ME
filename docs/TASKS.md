@@ -24,7 +24,7 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 20 | Phase 1 of the free version: email and Google only, typed contact number | API, browser and emulator tests pass, live check passes | FR-01, FR-71 to FR-73 | In progress: server and website, then the app |
 | 21 | Phase 2: photos and voice notes in Neon storage, nightly backup | Copy checked, one restore done | NF-04 | Built and tested. Live needs two keys (B3) and the backup keys (B10) |
 | 22 | Phase 3: any local job | Catalogue, search and older apps tested | FR-74 to FR-77 | Built, app 1.3.0 |
-| 23 | Phase 4: website | Screens checked at 360, 768 and 1280 px | - | Next |
+| 23 | Phase 4: website | Screens checked at 360, 768 and 1280 px | FR-78 | Built |
 | 24 | Phase 5: complete the app | Every screen has its five states | - | Next |
 | 25 | Phase 6: help assistant | Free answers in three languages | - | Next |
 | 26 | Phase 7: Kinyarwanda review sheet | Import script tested, CI fails on a missing text | FR-08 | Next |

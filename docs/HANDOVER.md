@@ -47,7 +47,7 @@ Use a private window for each role, so that you can be a client and a worker at 
 
 - **Hire again:** save a worker, ask for them by name, and choose a day and time up to a week ahead.
 - **Trust:** tell a friend who is coming, and a price guide from finished jobs once there are ten in a trade.
-- **New website:** the Android app and its download come first. The front page has no example card, and there is a new footer, install page, help page and account deletion page, with calm motion made with Motion (formerly Framer Motion).
+- **New website:** "Post a job" and a service search come first, the Android app second. The front page has no example card, and there is a compact footer, install page, help page and account deletion page, with calm motion made with Motion (formerly Framer Motion).
 - **One icon set** for web and mobile, from Phosphor and Hugeicons.
 - **Store preparation:** see [Google Play](store/google-play.md) and [App Store](store/app-store.md).
 - **Fixed in the app:** the keyboard no longer covers the box you type in, and a phone whose secure storage will not open now shows sign-in instead of "No internet".

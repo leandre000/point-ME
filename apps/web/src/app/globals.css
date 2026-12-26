@@ -15,6 +15,9 @@
   :focus-visible { outline: 3px solid var(--color-moss); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 }
+/* Drops the hero pins into place. Without motion, or before the styles run, they are simply there. */
+@keyframes drop { from { opacity: 0; transform: translateY(-46px); } }
+.pin { animation: drop .6s cubic-bezier(.34, 1.4, .64, 1) backwards; }
 @layer components {
   .btn { @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-6 font-semibold transition-[background-color,filter,scale] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-main { @apply bg-hivis text-pine-deep hover:brightness-95; }

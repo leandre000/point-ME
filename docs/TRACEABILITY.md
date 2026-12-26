@@ -116,3 +116,4 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-75 | Must | Done | `shared/src/domain.ts` `checkNeeded`, `api/src/admin` | API: licence, staff only, wrong service |
 | FR-76 | Should | Done | `api/src/users/waits.ts` | API: once, near only, only who may answer, forgotten after 90 days. Browser |
 | FR-77 | Must | Done | `api/src/common/catalog.ts` | API: older app sees and saves |
+| FR-78 | Should | Done | `web/src/components/site/service-search.tsx`, `web/src/proxy.ts` | Browser: website |

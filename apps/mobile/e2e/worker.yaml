@@ -19,6 +19,7 @@ appId: rw.pointme.app
 - takeScreenshot: 11-worker-home
 - assertNotVisible: "Choose a plan.*"
 - scrollUntilVisible: { element: "Accept RWF 6,000" }
+- waitForAnimationToEnd
 - tapOn: "Accept RWF 6,000"
 - extendedWaitUntil: { notVisible: "Accept RWF 6,000", timeout: 30000 }
 - runScript: { file: other.js, env: { STEP: clientAccepts } }
@@ -27,6 +28,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Directions", timeout: 30000 }
 - takeScreenshot: 13-worker-matched
 - scrollUntilVisible: { element: "Mark as done" }
+- waitForAnimationToEnd
 - tapOn: "Mark as done"
 - tapOn: "(?i)yes"
 - extendedWaitUntil: { visible: "You confirmed.*", timeout: 30000 }
@@ -39,5 +41,6 @@ appId: rw.pointme.app
 - assertNotVisible: "Choose a plan.*"
 - takeScreenshot: 12-worker-account
 - scrollUntilVisible: { element: "Sign out" }
+- waitForAnimationToEnd
 - tapOn: "Sign out"
 - extendedWaitUntil: { visible: "Email address", timeout: 30000 }

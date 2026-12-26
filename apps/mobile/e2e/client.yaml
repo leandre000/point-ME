@@ -25,14 +25,19 @@ appId: rw.pointme.app
 - takeScreenshot: 03-draft
 - scrollUntilVisible: { element: "What would you like to pay.: 500", centerElement: true }
 - waitForAnimationToEnd
-- tapOn: { below: "RWF" }
+- tapOn: "[0-9]{4,6}" # The price itself. "Below RWF" is the minus button.
 - eraseText: 12
 - inputText: "8000"
 - tapOn: "RWF" # Closes the keyboard.
+- assertVisible: "8000"
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
 - waitForAnimationToEnd # A tap on a page that still glides only stops it, and the text is lost.
-- tapOn: { below: "Neighbourhood" }
-- inputText: "Kimironko"
+- retry: # A slow emulator sometimes loses the tap. A person sees the empty box and taps again.
+    maxRetries: 2
+    commands:
+      - tapOn: { below: "Neighbourhood" }
+      - inputText: "Kimironko"
+      - assertVisible: "Kimironko" # The box shows what was typed, not its example.
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
 - tapOn: "Neighbourhood" # Closes the keyboard.
 - scrollUntilVisible: { element: "Use my location", centerElement: true }
@@ -44,8 +49,10 @@ appId: rw.pointme.app
 - takeScreenshot: 04-ready
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Asking people nearby", timeout: 60000 }
+- assertVisible: "RWF 8,000" # The price that was typed is the price that was sent.
 - takeScreenshot: 05-asking
 - scrollUntilVisible: { element: "Cancel job" }
+- waitForAnimationToEnd
 - tapOn: "Cancel job"
 - extendedWaitUntil: { visible: "Cancel this job.*", timeout: 10000 }
 - tapOn: { text: "(?i)cancel job", index: 0 }

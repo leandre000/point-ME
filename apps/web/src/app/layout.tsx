@@ -8,8 +8,8 @@ import { pageLocale } from '@/lib/language';
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
   title: { default: 'PointMe: good hands, close by', template: '%s | PointMe' },
-  description: 'Find a nearby plumber, electrician or cleaner in Kigali. Agree the price together. Workers keep everything they earn.',
-  openGraph: { title: 'PointMe', description: 'Good hands, close by.', type: 'website' },
+  description: 'Find someone near you in Kigali for any everyday job. Agree the price together. Workers keep everything they earn.',
+  openGraph: { siteName: 'PointMe', type: 'website', images: ['/share/en.png'] },
 };
 export const viewport: Viewport = { themeColor: '#0B3B2E' };
 export default async function RootLayout({ children }: { children: React.ReactNode }) { const locale = await pageLocale(); return <html lang={locale}><body><LanguageProvider initial={locale}>{children}</LanguageProvider></body></html>; }
