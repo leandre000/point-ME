@@ -6,18 +6,19 @@ import type { Request } from 'express';
 import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
-import { callable, CurrentUser, needsContact } from '../common/auth.js';
+import { callable, CurrentUser, needsContact, SessionId } from '../common/auth.js';
 import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
-import { Alert, AuditLog, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, ServiceWait, User, WorkerProfile } from '../db/entities.js';
+import { Alert, AuditLog, Block, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, ServiceWait, User, UserPhoto, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
+import { apart } from './blocks.js';
 import { WaitsService } from './waits.js';
 
 export function personView(u: User): PersonView {
   const w = u.worker;
   const ratingAvg = w?.ratingCount ? Math.round((w.ratingSum / w.ratingCount) * 10) / 10 : 0;
   const base = { ratingAvg, ratingCount: w?.ratingCount ?? 0, jobsCompleted: w?.jobsCompleted ?? 0, idVerified: Boolean(w?.idVerifiedAt) };
-  return { id: u.id, name: u.name || 'New member', headline: w?.headline ?? null, ...base, trustLevel: trustLevel(base) };
+  return { id: u.id, photo: u.photoId, name: u.name || 'New member', headline: w?.headline ?? null, ...base, trustLevel: trustLevel(base) };
 }
 
 /** Straight-line distance in km. Swap for PostGIS when one query scans more than about 50,000 rows. */
@@ -38,8 +39,8 @@ export class UsersService {
     const done = w?.jobsCompleted ?? 0;
     const week = w ? await this.db.getRepository(Job).createQueryBuilder('j').select('count(*)::int', 'jobs').addSelect('coalesce(sum(j."agreedPrice"), 0)::int', 'earned').where(`j."workerId" = :id AND j.status = 'completed' AND j."completedAt" > now() - interval '7 days'`, { id }).getRawOne<{ jobs: number; earned: number }>() : null;
     return {
-      id, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: u.isAdmin,
-      worker: w ? { ...personView(u), skills: w.skills, licences: w.licences, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
+      id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: u.isAdmin,
+      worker: w ? { ...personView(u), skills: w.skills, licences: w.licences, hours: w.hours, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
       freeJobsLeft: Math.max(0, FREE_WORKER_JOBS - done), needsPlan: Boolean(w) && needsPlan(done, sub?.endsAt ?? null),
       week: week ?? { jobs: 0, earned: 0 }, unreadAlerts: await this.alerts.unread(id),
@@ -73,7 +74,7 @@ export class UsersService {
 
   async nearbyWorkers(viewerId: string, q: Nearby): Promise<WorkerNearView[]> {
     const qb = this.workers.createQueryBuilder('w').innerJoinAndSelect('w.user', 'u')
-      .where(boxSql('w')).andWhere(`${distanceSql('w')} <= :r`).andWhere('w."isAvailable" AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND w."userId" <> :viewerId')
+      .where(boxSql('w')).andWhere(`${distanceSql('w')} <= :r`).andWhere('w."isAvailable" AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND w."userId" <> :viewerId').andWhere(apart(':viewerId', 'w."userId"'))
       .setParameters({ lat: q.lat, lng: q.lng, r: q.radiusKm, viewerId }).take(50);
     if (q.category) {
       // Only people who may answer this kind of job, so the number shown is true.
@@ -91,7 +92,7 @@ export class UsersService {
   }
   async save(clientId: string, workerId: string): Promise<void> {
     const w = await this.workers.findOne({ where: { userId: workerId }, relations: { user: true } });
-    if (!w || w.user.suspendedAt || workerId === clientId) throw new AppError(404, 'NOT_FOUND', 'We could not find that worker.');
+    if (!w || w.user.suspendedAt || workerId === clientId || await this.db.getRepository(Block).existsBy([{ blockerId: clientId, blockedId: workerId }, { blockerId: workerId, blockedId: clientId }])) throw new AppError(404, 'NOT_FOUND', 'We could not find that worker.');
     await this.db.getRepository(SavedWorker).upsert({ clientId, workerId }, ['clientId', 'workerId']);
   }
   async unsave(clientId: string, workerId: string): Promise<void> { await this.db.getRepository(SavedWorker).delete({ clientId, workerId }); }
@@ -100,15 +101,16 @@ export class UsersService {
     const u = await this.users.findOne({ where: { id }, relations: { worker: true } });
     if (!u || u.deletedAt) throw new AppError(404, 'NOT_FOUND', 'Profile not found.');
     const reviews = await this.db.getRepository(Review).find({ where: { subjectId: id }, order: { createdAt: 'DESC' }, take: 20, select: { id: true, stars: true, comment: true, createdAt: true } });
-    return { ...personView(u), skills: u.worker?.skills ?? [], licences: u.worker?.licences.filter((l) => u.worker!.skills.includes(l)) ?? [], isWorker: Boolean(u.worker), memberSince: u.createdAt.toISOString().slice(0, 7), saved: await this.db.getRepository(SavedWorker).existsBy({ clientId: viewerId, workerId: id }), reviews: reviews.map((r) => ({ id: r.id, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })) };
+    const done = await this.db.query(`SELECT category, count(*)::int AS jobs FROM jobs WHERE "workerId" = $1 AND status = 'completed' GROUP BY category ORDER BY jobs DESC, category`, [id]) as ProfileView['done'];
+    return { ...personView(u), area: u.area, languages: u.languages, hours: u.worker?.hours ?? null, done, blocked: await this.db.getRepository(Block).existsBy({ blockerId: viewerId, blockedId: id }), skills: u.worker?.skills ?? [], licences: u.worker?.licences.filter((l) => u.worker!.skills.includes(l)) ?? [], isWorker: Boolean(u.worker), memberSince: u.createdAt.toISOString().slice(0, 7), saved: await this.db.getRepository(SavedWorker).existsBy({ clientId: viewerId, workerId: id }), reviews: reviews.map((r) => ({ id: r.id, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })) };
   }
 
   /** Data access right: everything we hold that the person gave us. */
   async exportData(id: string) {
-    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
+    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers, blocked] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
       // The client's exact place belongs to the client, so a worker's copy leaves it out.
-      this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id }), this.saved(id)]);
-    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, savedWorkers: savedWorkers.map((p) => p.name) };
+      this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id }), this.saved(id), this.db.getRepository(Block).find({ where: { blockerId: id }, relations: { blocked: true } })]);
+    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, savedWorkers: savedWorkers.map((p) => p.name), blocked: blocked.map((b) => b.blocked.name) };
   }
 
   /** Erasure right: identity is removed; job and payment records stay without a name for accounting and safety. */
@@ -137,11 +139,15 @@ export class UsersService {
       await tx.update(Job, { askedWorkerId: user.id }, { askedWorkerId: null });
       await tx.delete(SavedWorker, [{ clientId: user.id }, { workerId: user.id }]);
       await tx.delete(ServiceWait, { userId: user.id });
+      await tx.delete(Block, [{ blockerId: user.id }, { blockedId: user.id }]);
+      const faces = await tx.find(UserPhoto, { where: { userId: user.id } });
+      if (faces.length) await tx.delete(UserPhoto, faces.map((f) => f.id));
+      await this.storage.remove(tx, faces, 'faces');
       await tx.delete(RefreshToken, { userId: user.id });
       await tx.delete(PushToken, { userId: user.id });
       await tx.delete(WorkerProfile, { userId: user.id });
       await tx.delete(OtpCode, { phone: In([user.phone, user.loginEmail].filter((v) => v !== null)) });
-      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, email: null, loginEmail: null, googleId: null, deletedAt: new Date() });
+      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, area: null, languages: [], photoId: null, email: null, loginEmail: null, googleId: null, deletedAt: new Date() });
       await tx.insert(AuditLog, { actorId: user.id, action: 'account.erased', targetId: user.id, data: {} });
     });
     this.storage.sweepSoon();
@@ -156,7 +162,7 @@ export class UsersController {
   @Get('me/export') export(@CurrentUser() u: User) { return this.svc.exportData(u.id); }
   @Delete('me') @HttpCode(204) erase(@CurrentUser() u: User) { return this.svc.erase(u); }
   @Put('me/worker') worker(@CurrentUser() u: User, @ZBody(workerProfileSchema) b: WorkerProfileInput, @Req() req: Request) { return this.svc.upsertWorker(u, b, catalogOf(req)); }
-  @Post('me/push-tokens') @HttpCode(204) async push(@CurrentUser() u: User, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.save({ token: b.token, userId: u.id }); }
+  @Post('me/push-tokens') @HttpCode(204) async push(@CurrentUser() u: User, @SessionId() familyId: string | null, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.save({ token: b.token, userId: u.id, familyId }); }
   /** On sign-out, so the next person on this phone does not get these alerts. */
   @Delete('me/push-tokens') @HttpCode(204) async unpush(@CurrentUser() u: User, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.delete({ token: b.token, userId: u.id }); }
   @Get('workers/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearbyWorkers(u.id, q); }

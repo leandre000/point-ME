@@ -74,11 +74,19 @@ const LEVEL: Record<PersonView['trustLevel'], MessageKey> = { new: 'levelNew', t
 export const levelKey = (l: PersonView['trustLevel']) => LEVEL[l];
 export const STATUS: Record<JobStatus, MessageKey> = { open: 'statusOpen', matched: 'statusMatched', completed: 'statusCompleted', cancelled: 'statusCancelled', expired: 'statusExpired', disputed: 'statusDisputed' };
 
+/** A person's photo, or the first letter of their name. */
+export function Face({ id, name, photo, big = false }: { id: string; name: string; photo?: string | null; big?: boolean }) {
+  const size = big ? 'size-24 text-4xl' : 'size-12 text-lg';
+  // eslint-disable-next-line @next/next/no-img-element -- private images behind sign-in cannot go through the public image optimiser
+  if (photo) return <img src={`/api/people/${id}/photo/${photo}`} alt="" width={big ? 96 : 48} height={big ? 96 : 48} className={`${size} shrink-0 rounded-full bg-mist object-cover`} />;
+  return <span className={`${size} grid shrink-0 place-items-center rounded-full bg-pine font-display font-bold text-hivis`} aria-hidden="true">{name.slice(0, 1)}</span>;
+}
+
 export function Person({ p, link = false }: { p: PersonView; link?: boolean }) {
   const { t } = useT();
   return (
     <div className="flex items-center gap-3">
-      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-pine font-display text-lg font-bold text-hivis" aria-hidden="true">{p.name.slice(0, 1)}</span>
+      <Face id={p.id} name={p.name} photo={p.photo} />
       <div className="min-w-0">
         <p className="truncate font-semibold">{link ? <Link href={`/app/people/${p.id}`} className="inline-block py-2 underline decoration-line underline-offset-4 hover:decoration-moss">{p.name}</Link> : p.name}</p>
         <p className="flex flex-wrap gap-x-3 text-sm text-slate">

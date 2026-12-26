@@ -1,0 +1,27 @@
+# Screens and their states
+
+Every screen of the website app and the phone app, checked for five states. A state that cannot happen on a screen says so.
+
+- **Loading:** a placeholder or spinner. After 4 seconds it explains that the server is waking up.
+- **Empty:** Pim and one sentence that says what to do next.
+- **Error:** a sentence in the person's language and "Try again". What was typed stays.
+- **Offline:** the website shows a bar at the top and keeps the last data. The phone app shows the error with "Try again", and keeps the session.
+- **Success:** the new state on the page, or "Saved.".
+
+| Screen | Website | Phone app | Loading | Empty | Error and offline | Success |
+|---|---|---|---|---|---|---|
+| Sign in | `/login` | `login` | Button waits | Cannot happen | Under the field. The address stays | Opens the app |
+| First question | after the name | `login` | Button waits | Cannot happen | Under the name | Opens the chosen page |
+| Home, my jobs | `/app` | `index` | Yes | "Nothing here yet" | Yes | Live list |
+| Post a job | `/app/new` | `new` | Button waits | "Nobody near you offers this yet", with "Tell me" | Yes, text stays | Opens the job |
+| Job, offers, chat, review | `/app/jobs/[id]` | `job/[id]` | Yes | "Asking people nearby", "Say hello" | Yes, message stays | Status changes |
+| Jobs near me | `/app/work` | `index`, I offer help | Yes | "No jobs nearby right now" | Yes | "Your offer is with the client." |
+| Worker profile | `/app/work/profile` | `worker` | With the account | Empty form | Yes, form stays | Opens the jobs |
+| Person | `/app/people/[id]` | `person/[id]` | Yes | "No reviews yet." | Yes | Button changes |
+| Alerts | `/app/alerts` | `alerts` | Yes | "Nothing new." | Yes | Marked as read |
+| Account | `/app/account` | `profile` | With the account | Cannot happen | Yes | - |
+| Your profile | `/app/account/profile` | `edit` | With the account | First letter instead of a photo | Yes, form stays | "Saved." |
+| Settings | `/app/account/settings` | `settings` | Devices and blocked people | "You are signed in only here.", "Nobody." | In each card | Switch or list changes |
+| Privacy and data | `/app/account/privacy` | `privacy` | Button waits | Cannot happen | Yes | File downloads |
+| Plan | `/plan` | Status only (FR-46) | Yes | Cannot happen | Yes | "Plan active until" |
+| Google return | `/login/google/done` | `google` | Spinner | Cannot happen | Says it did not finish | Opens the app |

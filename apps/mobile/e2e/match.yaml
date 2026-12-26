@@ -65,7 +65,7 @@ appId: rw.pointme.app
 - tapOn: "(?i)yes"
 - extendedWaitUntil: { visible: "You confirmed.*", timeout: 30000 }
 - runScript: { file: other.js, env: { STEP: rivalDone } }
-- extendedWaitUntil: { visible: "Fixed!", timeout: 30000 }
+- extendedWaitUntil: { visible: "All done!", timeout: 30000 }
 - scrollUntilVisible: { element: "Send review" }
 - waitForAnimationToEnd
 - tapOn: "5 of 5|5"

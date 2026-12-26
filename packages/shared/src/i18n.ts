@@ -1,3 +1,6 @@
+import type { SpokenLanguage } from './schemas.js';
+import type { HoursView } from './types.js';
+
 /**
  * Every sentence a person can read, in three languages.
  * Kinyarwanda and French are first drafts: a native speaker must review them before launch (docs/BLOCKERS.md, B6).
@@ -70,8 +73,8 @@ const text = {
   peopleNear: ['Skilled people near you: {n}', 'Abahanga bari hafi yawe: {n}', 'Artisans près de vous : {n}'],
   noPeopleNear: ['Nobody near you offers this yet. You can still send your request.', 'Nta muntu uri hafi yawe ukora ibi ubu. Ushobora kohereza icyo ukeneye.', 'Personne près de vous ne propose ce service pour l’instant. Vous pouvez quand même envoyer votre demande.'],
   yourJobs: ['Your jobs', 'Imirimo yawe', 'Vos demandes'],
-  noJobsYet: ['Nothing broken yet', 'Nta kirapfa', 'Rien de cassé pour le moment'],
-  noJobsYetHint: ['When something is, describe it and nearby workers will answer.', 'Nihagira igipfa, kivuge maze abakozi bari hafi bagusubize.', 'Quand ce sera le cas, décrivez-le et des artisans proches répondront.'],
+  noJobsYet: ['Nothing here yet', 'Nta kirimo kugeza ubu', 'Rien pour le moment'],
+  noJobsYetHint: ['Say what you need done, and people nearby will answer.', 'Vuga icyo ukeneye gukorerwa, abantu bari hafi bagusubize.', 'Dites ce qu’il vous faut, et des personnes proches vous répondront.'],
   getHelpNow: ['Get help', 'Saba ubufasha', 'Demander de l’aide'],
   // Post a job
   sayIt: ['Say it your way', 'Bivuge uko ubyumva', 'Dites-le à votre façon'],
@@ -166,7 +169,7 @@ const text = {
   chatEmpty: ['Say hello and agree on arrival.', 'Suhuza kandi mwumvikane igihe cyo kuhagera.', 'Dites bonjour et convenez de l’arrivée.'],
   writeMessage: ['Write a message', 'Andika ubutumwa', 'Écrire un message'],
   // Reviews
-  fixed: ['Fixed!', 'Byakozwe!', 'Réparé !'],
+  fixed: ['All done!', 'Byarangiye!', 'C’est fait !'],
   keepsAll: ['The agreed price was {price}. The worker keeps all of it.', 'Igiciro cyumvikanyweho ni {price}. Umukozi arayatwara yose.', 'Le prix convenu était de {price}. L’artisan garde tout.'],
   howWasIt: ['How did it go?', 'Byagenze bite?', 'Comment cela s’est-il passé ?'],
   starsOf: ['{n} of 5', '{n} kuri 5', '{n} sur 5'],
@@ -256,6 +259,66 @@ const text = {
   // Account
   account: ['Your account', 'Konti yawe', 'Votre compte'],
   email: ['Email for receipts', 'Imeyili y’inyemezabuguzi', 'E-mail pour les reçus'],
+  // Account
+  editProfile: ['Your profile', 'Umwirondoro wawe', 'Votre profil'],
+  settings: ['Settings', 'Igenamiterere', 'Réglages'],
+  privacyData: ['Privacy and data', 'Ubuzima bwite n’amakuru', 'Confidentialité et données'],
+  about: ['About PointMe', 'Ibyerekeye PointMe', 'À propos de PointMe'],
+  version: ['Version {v}', 'Verisiyo {v}', 'Version {v}'],
+  yourPhoto: ['Your photo', 'Ifoto yawe', 'Votre photo'],
+  photoOf: ['Photo of {name}', 'Ifoto ya {name}', 'Photo de {name}'],
+  photoSeen: ['Everyone signed in to PointMe can see it.', 'Buri wese winjiye muri PointMe arayibona.', 'Toute personne connectée à PointMe peut la voir.'],
+  choosePhoto: ['Choose a photo', 'Hitamo ifoto', 'Choisir une photo'],
+  removePhoto: ['Remove photo', 'Kuraho ifoto', 'Retirer la photo'],
+  spoken: ['Languages you speak', 'Indimi uvuga', 'Langues que vous parlez'],
+  speaks: ['Speaks {list}', 'Avuga {list}', 'Parle {list}'],
+  workingHours: ['Usual working hours', 'Amasaha usanzwe ukora', 'Horaires habituels'],
+  hoursHint: ['People see these on your profile. You still get every job alert.', 'Abantu bazibona ku mwirondoro wawe. Ukomeza kumenyeshwa akazi kose.', 'Visibles sur votre profil. Vous recevez toujours toutes les alertes.'],
+  showHours: ['Show my working hours', 'Erekana amasaha nkora', 'Afficher mes horaires'],
+  opensAt: ['From', 'Kuva', 'De'],
+  closesAt: ['To', 'Kugeza', 'À'],
+  dayRange: ['{from} to {to}', '{from} kugeza {to}', '{from} à {to}'],
+  pastWork: ['Work done through PointMe', 'Akazi yakoze kuri PointMe', 'Travaux faits avec PointMe'],
+  phoneAlerts: ['Alerts on your phone', 'Imenyesha kuri telefone', 'Alertes sur votre téléphone'],
+  phoneAlertsHint: ['Alerts you turn off still wait for you under Alerts. News about a job you agreed always reaches you.', 'Ibyo uzimije ukomeza kubisanga mu Imenyesha. Amakuru y’akazi mwemeranyije akugeraho buri gihe.', 'Les alertes coupées restent visibles dans Alertes. Les nouvelles d’un travail convenu vous parviennent toujours.'],
+  alertsJobs: ['New jobs and services near you', 'Akazi na serivisi bishya hafi yawe', 'Nouveaux travaux et services proches'],
+  alertsOffers: ['Offers on your jobs', 'Ibiciro ku kazi watanze', 'Offres sur vos demandes'],
+  alertsMessages: ['Messages', 'Ubutumwa', 'Messages'],
+  alertsReminders: ['Reminders before a booked job', 'Kwibutswa mbere y’akazi kateganyijwe', 'Rappels avant un travail prévu'],
+  devices: ['Where you are signed in', 'Aho winjiriye', 'Appareils connectés'],
+  devicesHint: ['Lost a phone, or see one you do not know? Sign it out here.', 'Watakaje telefone, cyangwa ubona iyo utazi? Yisohore hano.', 'Téléphone perdu ou appareil inconnu ? Déconnectez-le ici.'],
+  unknownDevice: ['A phone or browser', 'Telefone cyangwa mushakisha', 'Un téléphone ou un navigateur'],
+  thisDevice: ['This one', 'Iyi ukoresha', 'Celui-ci'],
+  lastUsed: ['Last used {when}', 'Iheruka gukoreshwa {when}', 'Dernière utilisation : {when}'],
+  signOutOthers: ['Sign out everywhere else', 'Sohoka ahandi hose', 'Déconnecter partout ailleurs'],
+  confirmOthers: ['Sign out on every other phone and browser?', 'Usohoke ku zindi telefone na mushakisha zose?', 'Se déconnecter de tous les autres appareils ?'],
+  onlyHere: ['You are signed in only here.', 'Winjiriye hano honyine.', 'Vous êtes connecté ici seulement.'],
+  blockedPeople: ['Blocked people', 'Abo wahagaritse', 'Personnes bloquées'],
+  noBlocked: ['Nobody. You can block someone from their profile.', 'Nta we. Ushobora guhagarika umuntu uhereye ku mwirondoro we.', 'Personne. Vous pouvez bloquer quelqu’un depuis son profil.'],
+  block: ['Block {name}', 'Hagarika {name}', 'Bloquer {name}'],
+  unblock: ['Unblock {name}', 'Kuraho guhagarika {name}', 'Débloquer {name}'],
+  confirmBlock: ['Block {name}? You will no longer see each other’s jobs or offers. A job you already agreed goes on. We do not tell them.', 'Uhagarike {name}? Ntimuzongera kubonana akazi cyangwa ibiciro. Akazi mwemeranyije karakomeza. Ntituzabimubwira.', 'Bloquer {name} ? Vous ne verrez plus vos demandes ni vos offres respectives. Un travail déjà convenu continue. Nous ne le lui disons pas.'],
+  blockedNote: ['You blocked this person.', 'Wahagaritse uyu muntu.', 'Vous avez bloqué cette personne.'],
+  whoSees: ['Who sees what', 'Ni nde ubona iki', 'Qui voit quoi'],
+  seesProfile: ['Name, photo, neighbourhood, languages and reviews', 'Izina, ifoto, agace, indimi n’ibyo abantu bavuga', 'Nom, photo, quartier, langues et avis'],
+  seesProfileWho: ['Everyone signed in to PointMe.', 'Buri wese winjiye muri PointMe.', 'Toute personne connectée à PointMe.'],
+  seesPlace: ['Phone number and exact place', 'Nimero ya telefone n’ahantu nyakuri', 'Numéro et lieu exact'],
+  seesPlaceWho: ['Only the person you agreed a job with, while the job is on.', 'Umuntu mwemeranyije akazi gusa, mu gihe akazi kagikorwa.', 'Seulement la personne avec qui vous avez convenu d’un travail, pendant ce travail.'],
+  seesFiles: ['Photos and voice notes on a job', 'Amafoto n’amajwi byo ku kazi', 'Photos et notes vocales d’une demande'],
+  seesFilesWho: ['Workers, while your job is open. After that, workers who sent an offer still see the photos, and only the worker you chose can listen, until the job ends.', 'Abakozi, mu gihe akazi kagifunguye. Nyuma yaho, abakozi batanze igiciro bakomeza kubona amafoto, kandi uwo wahisemo ni we wenyine wumva amajwi, kugeza akazi karangiye.', 'Les artisans, tant que la demande est ouverte. Ensuite, ceux qui ont fait une offre voient encore les photos, et seul l’artisan choisi peut écouter, jusqu’à la fin du travail.'],
+  seesMessages: ['Messages', 'Ubutumwa', 'Messages'],
+  seesMessagesWho: ['You and the other person on that job.', 'Wowe n’uwo mukorana ako kazi.', 'Vous et l’autre personne de ce travail.'],
+  seesOffers: ['Offers', 'Ibiciro', 'Offres'],
+  seesOffersWho: ['The client who asked. Workers never see each other’s offers.', 'Umukiriya wabisabye. Abakozi ntibabonana ibiciro.', 'Le client qui a demandé. Les artisans ne voient jamais les offres des autres.'],
+  seesStaff: ['Our staff can look at an account or a job when someone reports a problem.', 'Abakozi bacu bashobora kureba konti cyangwa akazi iyo umuntu atanze ikibazo.', 'Notre équipe peut consulter un compte ou un travail quand un problème est signalé.'],
+  yourLocation: ['Your location', 'Aho uri', 'Votre position'],
+  locationChoice: ['We use your location only when you allow it. You can say no and set the place on the map yourself.', 'Dukoresha aho uri ari uko ubyemeye. Ushobora kubyanga ukihitiramo ahantu ku ikarita.', 'Nous utilisons votre position seulement si vous l’autorisez. Vous pouvez refuser et placer le point sur la carte.'],
+  phoneSettings: ['Open phone settings', 'Fungura igenamiterere rya telefone', 'Ouvrir les réglages du téléphone'],
+  fullNotice: ['Read the full privacy notice', 'Soma itangazo ryose ry’ubuzima bwite', 'Lire toute la notice de confidentialité'],
+  whatBrings: ['What brings you here?', 'Ni iki kikuzanye?', 'Qu’est-ce qui vous amène ?'],
+  bothWays: ['You can do both, and change at any time.', 'Ushobora gukora byombi, ukabihindura igihe icyo ari cyo cyose.', 'Vous pouvez faire les deux et changer à tout moment.'],
+  wantWork: ['I want to work', 'Ndashaka gukora', 'Je veux travailler'],
+  lookAround: ['Look around first', 'Banza urebe', 'D’abord jeter un œil'],
   exportData: ['Download my data', 'Kurura amakuru yanjye', 'Télécharger mes données'],
   deleteAccount: ['Delete account', 'Siba konti', 'Supprimer le compte'],
   confirmDelete: ['Delete your account? Your name, phone, messages, photos, voice notes and places are removed. This cannot be undone.', 'Usibe konti yawe? Izina, telefone, ubutumwa, amafoto, amajwi n’ahantu bizasibwa. Ntibisubirwaho.', 'Supprimer votre compte ? Nom, téléphone, messages, photos, notes vocales et lieux seront effacés. C’est irréversible.'],
@@ -273,6 +336,7 @@ const text = {
   alertResolved: ['Our review of "{title}" is finished', 'Isuzuma rya "{title}" ryarangiye', 'Notre examen de « {title} » est terminé'],
   alertVerified: ['Your ID check is recorded. You can now send offers for work that needs it.', 'Indangamuntu yawe yemejwe. Ubu ushobora gutanga ibiciro ku mirimo iyisaba.', 'Votre identité est vérifiée. Vous pouvez faire des offres pour les travaux qui l’exigent.'],
   alertAsked: ['{name} asked for you: {title}', '{name} yagusabye: {title}', '{name} vous demande : {title}'],
+  alertReminder: ['Today at {time}: {title}', 'Uyu munsi saa {time}: {title}', 'Aujourd’hui à {time} : {title}'],
   alertServiceHere: ['Someone near you now offers this: {service}', 'Hari umuntu uri hafi yawe watangiye gukora ibi: {service}', 'Quelqu’un près de vous propose maintenant : {service}'],
   alertLicence: ['Your licence is recorded: {service}. You can now send offers for it.', 'Uruhushya rwawe rwanditswe: {service}. Ubu ushobora gutanga ibiciro.', 'Votre licence est enregistrée : {service}. Vous pouvez maintenant faire des offres.'],
   alertSameNumber: ['Staff: {name} uses the phone number of a suspended account. See Operations.', 'Abakozi ba PointMe: {name} akoresha numero ya konti yahagaritswe. Reba Operations.', 'Équipe : {name} utilise le numéro d’un compte suspendu. Voir Operations.'],
@@ -301,6 +365,7 @@ const text = {
   menu: ['Menu', 'Ibikubiyemo', 'Menu'],
   // Errors, by server code
   'error.ASKED_SKILL': ['This worker does not do that kind of work. Pick another kind, or send it to everyone.', 'Uyu mukozi ntakora uwo murimo. Hitamo undi, cyangwa ubyohereze bose.', 'Cet artisan ne fait pas ce type de travail. Changez-le ou envoyez à tous.'],
+  'error.TOO_MANY_BLOCKED': ['Your list is full. Remove someone first.', 'Urutonde rwuzuye. Banza ukuremo umwe.', 'Votre liste est pleine. Retirez d’abord quelqu’un.'],
   'error.NETWORK': ['No connection. Check your internet and try again.', 'Nta interineti. Reba umurongo wawe wongere ugerageze.', 'Pas de connexion. Vérifiez votre internet et réessayez.'],
   'error.NO_LOCATION': ['We could not get your location. Tap the map instead.', 'Ntitwashoboye kubona aho uri. Kanda ku ikarita.', 'Position introuvable. Touchez la carte.'],
   'error.UNKNOWN': ['Something went wrong. Please try again.', 'Habaye ikibazo. Ongera ugerageze.', 'Un problème est survenu. Réessayez.'],
@@ -351,6 +416,8 @@ const text = {
 export const LOCALES = ['rw', 'en', 'fr'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const LOCALE_NAMES: Record<Locale, string> = { rw: 'Ikinyarwanda', en: 'English', fr: 'Français' };
+/** Languages a person can say they speak. */
+export const SPOKEN_NAMES: Record<SpokenLanguage, string> = { ...LOCALE_NAMES, sw: 'Kiswahili' };
 export type MessageKey = keyof typeof text;
 export const MESSAGE_KEYS = Object.keys(text) as MessageKey[];
 
@@ -372,7 +439,36 @@ export function etaText(locale: Locale, minutes: number): string {
   return t(locale, 'hours', { n: Math.round(minutes / 60) });
 }
 
-const DATES: Record<Locale, string> = { en: 'en-GB', fr: 'fr-FR', rw: 'rw-RW' };
+/** The privacy screens of both apps: what, and who sees it. */
+export const WHO_SEES: ReadonlyArray<readonly [MessageKey, MessageKey]> = [['seesProfile', 'seesProfileWho'], ['seesPlace', 'seesPlaceWho'], ['seesFiles', 'seesFilesWho'], ['seesOffers', 'seesOffersWho'], ['seesMessages', 'seesMessagesWho']];
+
+const DAYS: Record<Locale, readonly string[]> = {
+  en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  rw: ['Ku wa mbere', 'Ku wa kabiri', 'Ku wa gatatu', 'Ku wa kane', 'Ku wa gatanu', 'Ku wa gatandatu', 'Ku cyumweru'],
+  fr: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
+};
+/** 1 is Monday. Low-cost phones often lack Kinyarwanda day names, so we carry our own. */
+export const dayName = (locale: Locale, day: number): string => DAYS[locale][day - 1] ?? '';
+/** Such as "Monday to Friday, Sunday. 08:00 to 17:00". Three days or more in a row become a range. */
+export function hoursText(locale: Locale, h: HoursView): string {
+  const runs: number[][] = [];
+  for (const d of h.days) { const last = runs.at(-1); if (last && last.at(-1) === d - 1) last.push(d); else runs.push([d]); }
+  const range = (from: string, to: string) => t(locale, 'dayRange', { from, to });
+  // Only English writes day names with a capital inside a sentence.
+  const name = (d: number) => locale === 'en' ? dayName(locale, d) : dayName(locale, d).toLowerCase();
+  const days = runs.flatMap((r) => r.length > 2 ? [range(name(r[0]!), name(r.at(-1)!))] : r.map(name)).join(', ');
+  return `${days.slice(0, 1).toUpperCase()}${days.slice(1)}. ${range(h.opensAt, h.closesAt)}`;
+}
+
+const MONTHS: Record<Locale, readonly string[]> = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  rw: ['Mutarama', 'Gashyantare', 'Werurwe', 'Mata', 'Gicurasi', 'Kamena', 'Nyakanga', 'Kanama', 'Nzeri', 'Ukwakira', 'Ugushyingo', 'Ukuboza'],
+  fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+};
+/** Kigali is UTC+2 all year, so the date and time there are these. */
+const kigali = (iso: string) => new Date(new Date(iso).getTime() + 2 * 3_600_000);
+/** Browsers and low-cost phones have no Kinyarwanda dates, and quietly show English ones. */
+export const dateText = (locale: Locale, iso: string): string => { const d = kigali(iso); return `${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`; };
 /** A chosen day and time, always in Kigali time. */
-export const momentText = (locale: Locale, iso: string): string => new Date(iso).toLocaleString(DATES[locale], { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Kigali' });
-export const monthText = (locale: Locale, month: string): string => new Date(`${month}-15T12:00:00Z`).toLocaleDateString(DATES[locale], { month: 'long', year: 'numeric', timeZone: 'Africa/Kigali' });
+export const momentText = (locale: Locale, iso: string): string => { const d = kigali(iso); const day = dayName(locale, d.getUTCDay() || 7); return `${locale === 'en' ? day : day.toLowerCase()} ${dateText(locale, iso)}, ${d.toISOString().slice(11, 16)}`; };
+export const monthText = (locale: Locale, month: string): string => `${MONTHS[locale][Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;

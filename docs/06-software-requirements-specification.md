@@ -149,6 +149,12 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-76 | When nobody near offers a service, the app says so and can tell the person once when someone starts | Should | Tested |
 | FR-77 | An older app version keeps working when a service is added | Must | Tested |
 | FR-78 | The website finds a service from the first screen, and opens in the language of a shared link | Should | Tested |
+| FR-79 | A person can show a photo, neighbourhood and languages. A worker can also show working hours, and finished jobs by kind of work | Should | Tested |
+| FR-80 | A person can see where the account is signed in, and sign out one device or all others at once | Must | Tested |
+| FR-81 | A person can block someone. Neither sees the other's new jobs, offers or requests. An agreed job goes on | Must | Tested |
+| FR-82 | A person can choose which alerts reach the phone, except news about an agreed job | Should | Tested |
+| FR-83 | Both people are reminded once before a booked job | Should | Tested |
+| FR-84 | One screen says who sees what, and holds the data download and account deletion | Must | Tested |
 
 ## 4. Quality requirements
 

@@ -780,6 +780,111 @@ describe('any local job', () => {
   });
 });
 
+describe('profile, devices and blocked people', () => {
+  const face = (u: Actor, body: Buffer | object, type = 'image/jpeg') => api().put('/v1/me/photo').set('authorization', `Bearer ${u.tokens.accessToken}`).set('content-type', type).send(body);
+  const signIn = async (email: string, agent: string) => {
+    await api().post('/v1/auth/otp').send({ email }).expect(200);
+    const { body } = await api().post('/v1/auth/verify').set('user-agent', agent).send({ email, code: codes.get(email) }).expect(200);
+    return { ...as((body as Tokens).accessToken), tokens: body as Tokens };
+  };
+
+  it('shows the details a person chose, and an older app does not wipe the working hours', async () => {
+    const w = await worker('Details Worker'); const c = await login('Details Client');
+    await w.patch('/me', { area: ' Remera ', languages: ['rw', 'sw', 'rw'] }).expect(200);
+    const hours = { days: [5, 1, 1, 2], opensAt: '08:00', closesAt: '17:30' };
+    const profile = { headline: 'Pipes and taps', skills: ['plumbing'], ...KIMIRONKO };
+    await w.put('/me/worker', { ...profile, hours }).expect(200);
+    await w.put('/me/worker', { ...profile, headline: 'Pipes and boilers' }).expect(200);
+    await finish(c, w);
+    expect((await c.get(`/people/${w.id}`).expect(200)).body).toMatchObject({ area: 'Remera', languages: ['rw', 'sw'], hours: { ...hours, days: [1, 2, 5] }, done: [{ category: 'plumbing', jobs: 1 }], headline: 'Pipes and boilers', blocked: false });
+    expect((await w.put('/me/worker', { ...profile, hours: null }).expect(200)).body.worker.hours).toBeNull();
+    await w.put('/me/worker', { ...profile, hours: { ...hours, closesAt: '07:00' } }).expect(422);
+    await w.patch('/me', { languages: ['xx'] }).expect(422);
+    expect((await w.patch('/me', { area: '' }).expect(200)).body.area).toBeNull();
+  });
+
+  it('keeps one clean photo for each person, for signed-in people only, and forgets it with the account', async () => {
+    const [u, other] = [await login('Face'), await login('Face Viewer')];
+    const { body: first } = await face(u, JPEG).expect(200);
+    const seen = await other.get(`/people/${u.id}/photo/${first.photo}`).expect(200);
+    expect(seen.headers['content-type']).toBe('image/jpeg'); expect(Buffer.from(seen.body).toString('latin1')).not.toContain('SECRET');
+    await api().get(`/v1/people/${u.id}/photo/${first.photo}`).expect(401);
+    await other.get(`/people/${other.id}/photo/${first.photo}`).expect(404);
+    const [a, b] = await Promise.all([face(u, JPEG), face(u, JPEG)]); // Two taps: one photo stays.
+    const now = (await other.get(`/people/${u.id}`)).body.photo; expect([a.body.photo, b.body.photo]).toContain(now);
+    expect((await db.query('SELECT id FROM user_photos WHERE "userId" = $1', [u.id])).map((r: { id: string }) => r.id)).toEqual([now]);
+    await other.get(`/people/${u.id}/photo/${first.photo}`).expect(404);
+    await face(u, Buffer.from('not a photo')).expect(422); await face(u, { a: 1 }, 'application/json').expect(422);
+    await u.del('/me').expect(204);
+    expect(await db.query('SELECT id FROM user_photos WHERE "userId" = $1', [u.id])).toEqual([]);
+  });
+
+  it('lists signed-in devices, and signing one out works at once', async () => {
+    const u = await login('Two Phones');
+    const phone = await signIn(u.email, 'okhttp/4.12.0');
+    const laptop = await signIn(u.email, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36');
+    await phone.post('/me/push-tokens', { token: 'ExponentPushToken[lost-phone]' }).expect(204);
+    const { body: list } = await laptop.get('/me/sessions').expect(200);
+    expect(list.map((s: { device: string }) => s.device)).toEqual(expect.arrayContaining(['PointMe, Android', 'Chrome, Windows']));
+    expect(list.filter((s: { current: boolean }) => s.current).map((s: { device: string }) => s.device)).toEqual(['Chrome, Windows']);
+    const lost = list.find((s: { device: string }) => s.device === 'PointMe, Android').id;
+    const stranger = await login('Not My Phone'); await stranger.del(`/me/sessions/${lost}`).expect(404);
+    await laptop.del(`/me/sessions/${lost}`).expect(204);
+    await phone.get('/me').expect(401); await api().post('/v1/auth/refresh').send({ refreshToken: phone.tokens.refreshToken }).expect(401);
+    expect(await db.query(`SELECT token FROM push_tokens WHERE token = 'ExponentPushToken[lost-phone]'`)).toEqual([]);
+    await laptop.get('/me').expect(200);
+  });
+  it('signs out everywhere else, and keeps the session through a renewal', async () => {
+    const u = await login('Everywhere'); const here = await signIn(u.email, 'okhttp/4.12.0');
+    const { body: next } = await api().post('/v1/auth/refresh').send({ refreshToken: here.tokens.refreshToken }).expect(200); const me = as(next.accessToken);
+    await me.del('/me/sessions').expect(204);
+    await u.get('/me').expect(401);
+    expect((await me.get('/me/sessions').expect(200)).body).toMatchObject([{ device: 'PointMe, Android', current: true }]);
+  });
+
+  it('keeps two people apart once one blocks the other, in both directions, and never touches an agreed job', async () => {
+    const [c, w, else_] = [await login('Blocker'), await worker('Blocked Worker'), await worker('Still Fine')];
+    const agreed = await matched(c, w);
+    const { body: open } = await c.post('/jobs', job).expect(201);
+    await w.post(`/jobs/${open.id}/offers`, { price: 9000, etaMinutes: 30 }).expect(201);
+    await c.put(`/me/saved/${w.id}`, {}).expect(204);
+    await c.put(`/me/blocked/${w.id}`, {}).expect(204); await c.put(`/me/blocked/${w.id}`, {}).expect(204);
+    expect((await c.get('/me/blocked')).body).toEqual([{ id: w.id, name: 'Blocked Worker' }]); expect((await w.get('/me/blocked')).body).toEqual([]); expect((await c.get('/me/export')).body.blocked).toEqual(['Blocked Worker']);
+    expect((await c.get('/me/saved')).body).toEqual([]); await c.put(`/me/saved/${w.id}`, {}).expect(404);
+    expect((await c.get(`/jobs/${open.id}`)).body.offers.map((o: { status: string }) => o.status)).toEqual(['declined']);
+    await w.post(`/jobs/${open.id}/offers`, { price: 8000, etaMinutes: 30 }).expect(409);
+    const { body: later } = await c.post('/jobs', { ...job, title: 'Second leaking pipe' }).expect(201);
+    const near = `/jobs/nearby?lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}`; const ids = async (u: Actor) => (await u.get(near)).body.map((j: { id: string }) => j.id);
+    expect(await ids(w)).not.toContain(later.id); expect(await ids(else_)).toContain(later.id); await w.get(`/jobs/${later.id}`).expect(404);
+    expect((await w.get('/alerts')).body.map((a: { jobId: string }) => a.jobId)).not.toContain(later.id);
+    const people = async (u: Actor) => (await u.get(`/workers/nearby?lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}`)).body.map((p: { id: string }) => p.id); expect(await people(c)).not.toContain(w.id);
+    await w.post(`/jobs/${agreed}/messages`, { body: 'On my way' }).expect(201); await w.post(`/jobs/${agreed}/done`).expect(200); await c.post(`/jobs/${agreed}/done`).expect(200);
+    await c.del(`/me/blocked/${w.id}`).expect(204); expect(await ids(w)).toContain(later.id); expect(await people(c)).toContain(w.id);
+    await c.put(`/me/blocked/${c.id}`, {}).expect(404);
+  });
+
+  it('keeps the phone quiet for a silenced kind of alert, but still lists it, and never silences news about an agreed job', async () => {
+    const [c, w] = [await login('Quiet Client'), await worker('Quiet Worker')];
+    await c.post('/me/push-tokens', { token: 'ExponentPushToken[quiet-client]' }).expect(204); await w.post('/me/push-tokens', { token: 'ExponentPushToken[quiet-worker]' }).expect(204);
+    await c.patch('/me', { mutedAlerts: ['offers'], locale: 'en' }).expect(200); await w.patch('/me', { mutedAlerts: ['jobs', 'offers', 'messages', 'reminders'], locale: 'en' }).expect(200);
+    const before = pushed.length; await matched(c, w);
+    const sent = pushed.slice(before).map((p) => p.body);
+    expect(sent.some((b) => b.includes('Quiet Worker sent an offer'))).toBe(false); expect(sent).toContain('You got the job: Kitchen pipe is leaking');
+    expect((await c.get('/alerts')).body[0].key).toBe('alertNewOffer');
+    await c.patch('/me', { mutedAlerts: ['account'] }).expect(422);
+  });
+
+  it('reminds both people once before a booked job, and leaves an older app without the alert it cannot show', async () => {
+    const [c, w] = [await login('Booked'), await worker('Booked Worker')]; const id = await matched(c, w); const soon = await matched(c, w);
+    await db.query(`UPDATE jobs SET "startsAt" = now() + interval '2 hours', "matchedAt" = now() - interval '1 day' WHERE id = $1`, [id]);
+    await db.query(`UPDATE jobs SET "startsAt" = now() + interval '2 hours' WHERE id = $1`, [soon]);
+    const { MaintenanceService } = await import('../src/maintenance/maintenance.js'); const m = app.get(MaintenanceService);
+    await m.remind(); expect(await m.remind()).toBe(0);
+    for (const u of [c, w]) expect((await u.get('/alerts')).body.filter((a: { key: string }) => a.key === 'alertReminder').map((a: { jobId: string }) => a.jobId)).toEqual([id]);
+    expect((await as(c.tokens.accessToken, '2').get('/alerts')).body.map((a: { key: string }) => a.key)).not.toContain('alertReminder');
+  });
+});
+
 describe('photos and voice notes in the bucket', () => {
   let files: Awaited<ReturnType<typeof bucket>>;
   let settings: Record<string, unknown>;

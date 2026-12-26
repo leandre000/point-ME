@@ -68,6 +68,8 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | users | Phone, name, language, staff flag, suspension | Unique phone, sign-in email and Google account, each optional |
 | worker_profiles | Skills, base, range, ID check date, totals | One for each user |
 | service_waits | Who wants to know when a service starts near them. Neighbourhood only | Many for each user, 90 days |
+| user_photos | The photo on a profile. Kept like job photos, one for each user | One for each user |
+| blocks | Who blocked whom | Many for each user, until unblocked or the account is deleted |
 | jobs | Request, place, prices, state, confirmations | Index on state and place |
 | offers | Price, arrival time, state | One for each worker and job |
 | messages | Chat | Index on job and time |

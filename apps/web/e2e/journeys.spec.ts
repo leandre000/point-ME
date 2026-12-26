@@ -15,6 +15,9 @@ async function look(page: Page, name: string) {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), name).toEqual([]);
   await page.screenshot({ path: `screens/${name}.png`, fullPage: true });
 }
+/** A small real picture, made in the page, so the whole way from file to profile is tried. */
+const picture = (page: Page) => page.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const x = c.getContext('2d')!; x.fillStyle = '#1F6B50'; x.fillRect(0, 0, 400, 300); return c.toDataURL('image/png').split(',')[1]!; });
+
 /** Test accounts are told apart by the last digit of their number, which is also what other people see. */
 const mail = (phone: string) => `person${phone.slice(-1)}@pointme.test`;
 async function person(browser: Browser, phone: string, name: string, viewport = PHONE): Promise<Page> {
@@ -32,7 +35,7 @@ async function person(browser: Browser, phone: string, name: string, viewport = 
   await expect(page).toHaveURL(/\/app/);
   const ask = page.getByLabel('Your name');
   await expect(ask.or(page.getByRole('navigation'))).toBeVisible();
-  if (await ask.isVisible()) { await ask.fill(name); await page.getByRole('button', { name: 'Continue' }).click(); await expect(page.getByRole('navigation')).toBeVisible(); }
+  if (await ask.isVisible()) { await ask.fill(name); await page.getByRole('button', { name: 'Continue' }).click(); await expect(page.getByRole('heading', { name: 'What brings you here?' })).toBeVisible(); await look(page, 'first-use'); await page.getByRole('button', { name: 'Look around first' }).click(); await expect(page.getByRole('navigation')).toBeVisible(); }
   expect(await page.evaluate(async (contactPhone) => (await fetch('/api/me', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contactPhone }) })).status, phone)).toBe(200);
   await page.reload();
   return page;
@@ -166,7 +169,7 @@ test('client, worker and staff: from request to review, then a report', async ({
   await look(worker, 'worker-matched');
   await worker.getByRole('button', { name: 'Mark as done' }).click();
   await client.getByRole('button', { name: 'Mark as done' }).click();
-  await expect(client.getByRole('heading', { name: 'Fixed!' })).toBeVisible();
+  await expect(client.getByRole('heading', { name: 'All done!' })).toBeVisible();
   await look(client, 'client-finished');
   await client.getByRole('radio', { name: '5 of 5' }).check({ force: true });
   await client.getByRole('button', { name: 'Send review' }).click();
@@ -343,6 +346,7 @@ test('join by email: correct the address, ask for a new code, paste it, then add
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Your name').fill('Diane Email');
   await page.getByRole('button', { name: 'Continue' }).click();
+  // A person who came to post a job goes on with it, without a question first.
   await expect(page.getByRole('heading', { name: 'What number can people call?' })).toBeVisible();
   await look(page, 'needs-contact');
   await page.getByLabel('Phone number').fill('12');
@@ -351,8 +355,9 @@ test('join by email: correct the address, ask for a new code, paste it, then add
   await page.getByLabel('Phone number').fill('0788 000 006');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByLabel('Describe it in your own words')).toBeVisible();
-  await page.goto('/app/account');
+  await page.goto('/app/account/profile');
   await expect(page.getByLabel('Phone number')).toHaveValue('+250788000006');
+  await page.goto('/app/account/settings');
   await expect(page.getByText('email@pointme.test').first()).toBeVisible();
   await look(page, 'account-ways-in');
 });
@@ -405,4 +410,72 @@ test('any service: search, an honest answer when nobody is near, and an alert wh
   await expect(worker).toHaveURL(/\/app\/work$/);
   await client.goto('/app/alerts');
   await expect(client.getByText('Someone near you now offers this: Nails and make-up')).toBeVisible();
+});
+
+test('account: profile, photo, alerts, devices, blocking, privacy and my data', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const me = await person(browser, '0780000000', 'Keza Account');
+  await me.getByRole('link', { name: 'Your account' }).click();
+  await look(me, 'account');
+  await me.getByRole('link', { name: 'Your profile' }).click();
+  await me.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(await picture(me), 'base64') });
+  const face = me.locator('main img').first();
+  await expect(face).toBeVisible();
+  await expect.poll(() => face.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await me.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
+  await expect(me.locator('p[role=alert]')).toBeVisible();
+  await me.getByLabel('Neighbourhood').fill('Remera');
+  await me.getByRole('button', { name: 'Kiswahili' }).click();
+  await me.getByRole('button', { name: 'Save' }).click();
+  await expect(me.getByText('Saved.')).toBeVisible();
+  await look(me, 'account-profile');
+
+  await me.goto('/app/work/profile');
+  await me.getByLabel('What do you do best?').fill('Weddings and curtains');
+  const painting = me.getByRole('button', { name: 'Painting' });
+  if (await painting.getAttribute('aria-pressed') !== 'true') await painting.click();
+  await me.getByRole('button', { name: 'Use my location' }).click();
+  await me.getByLabel('Show my working hours').check();
+  await me.getByRole('button', { name: 'Saturday' }).click();
+  await look(me, 'worker-hours');
+  await me.getByRole('button', { name: 'Save' }).click();
+  await expect(me).toHaveURL(/\/app\/work$/);
+  const id = await me.evaluate(async () => ((await (await fetch('/api/me')).json()) as { id: string }).id);
+
+  const other = await person(browser, '0780000005', 'Uwase Client');
+  await other.goto(`/app/people/${id}`);
+  await expect(other.getByText('Monday to Friday. 08:00 to 18:00')).toBeVisible();
+  await expect(other.getByText('Speaks Kiswahili')).toBeVisible();
+  await expect(other.getByText('Remera')).toBeVisible();
+  await look(other, 'person-details');
+  await other.getByRole('button', { name: 'Block Keza Account' }).click();
+  await expect(other.getByText('You blocked this person.')).toBeVisible();
+  await expect(other.getByRole('link', { name: 'Ask Keza Account again' })).toHaveCount(0);
+  await other.goto('/app/account/settings');
+  await other.getByRole('button', { name: 'Unblock Keza Account' }).click();
+  await expect(other.getByText('Nobody. You can block someone from their profile.')).toBeVisible();
+
+  await me.goto('/app/account/settings');
+  const messages = me.getByRole('switch', { name: 'Messages' });
+  await expect(messages).toHaveAttribute('aria-checked', 'true');
+  await messages.click();
+  await expect(messages).toHaveAttribute('aria-checked', 'false');
+  // A second sign-in, then signed out from here.
+  sql(`DELETE FROM otp_codes WHERE phone = '${mail('0')}'`);
+  const second = await person(browser, '0780000000', 'Keza Account');
+  await me.reload();
+  await expect(me.getByRole('switch', { name: 'Messages' })).toHaveAttribute('aria-checked', 'false');
+  await expect(me.getByText('This one')).toBeVisible();
+  await look(me, 'account-settings');
+  await me.getByRole('button', { name: 'Sign out everywhere else' }).click();
+  await expect(me.getByText('You are signed in only here.')).toBeVisible();
+  await second.goto('/app');
+  await expect(second).toHaveURL(/\/login/);
+
+  await me.goto('/app/account/privacy');
+  await look(me, 'account-privacy');
+  const [file] = await Promise.all([me.waitForEvent('download'), me.getByRole('button', { name: 'Download my data' }).click()]);
+  expect(file.suggestedFilename()).toBe('pointme-my-data.json');
+  await me.getByRole('button', { name: 'Delete account' }).click();
+  await expect(me).toHaveURL('http://localhost:3000/');
 });

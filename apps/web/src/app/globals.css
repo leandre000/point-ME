@@ -12,6 +12,9 @@
   body { @apply bg-white font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display font-bold tracking-tight text-balance; }
   html { scroll-behavior: smooth; }
+  /* With very large text a long word must break, not push the page sideways. */
+  body { overflow-wrap: break-word; }
+  .grid > * { min-width: 0; }
   :focus-visible { outline: 3px solid var(--color-moss); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 }

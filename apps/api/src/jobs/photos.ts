@@ -1,54 +1,23 @@
 import { Controller, Delete, Get, Header, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Req, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { canTransition, MAX_PHOTO_BYTES, MAX_PHOTOS, type JobView } from '@pointme/shared';
+import { canTransition, MAX_PHOTOS, type JobView } from '@pointme/shared';
 import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { CurrentUser } from '../common/auth.js';
 import { AppError } from '../common/http.js';
+import { sentJpeg } from '../common/jpeg.js';
 import { Job, JobPhoto, User } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
 import { JobsService } from './jobs.js';
-
-const invalid = () => new AppError(422, 'PHOTO_INVALID', 'Use a JPEG photo under 600 KB.');
-
-/**
- * Checks that the bytes are a JPEG and drops its metadata blocks.
- * Phones write the GPS position there, which would give away the exact place we promise to hide.
- */
-export function cleanJpeg(input: Buffer): Buffer {
-  if (input.length < 4 || input.length > MAX_PHOTO_BYTES || input.readUInt16BE(0) !== 0xffd8) throw invalid();
-  const kept: Buffer[] = [input.subarray(0, 2)];
-  let at = 2;
-  while (at + 4 <= input.length) {
-    if (input[at] !== 0xff) throw invalid();
-    const marker = input[at + 1]!;
-    if (marker === 0xff) { at += 1; continue; }
-    if (marker === 0xda) {
-      // Picture data runs to the first end marker. Anything after it, such as an embedded second image, is dropped.
-      const end = input.indexOf(Buffer.from([0xff, 0xd9]), at);
-      if (end < 0) throw invalid();
-      kept.push(input.subarray(at, end + 2));
-      return Buffer.concat(kept);
-    }
-    const next = at + 2 + input.readUInt16BE(at + 2);
-    if (next > input.length || next < at + 4) throw invalid();
-    // APP1 to APP15 and comments hold metadata. APP0 (JFIF), APP2 (colour profile) and APP14 (Adobe colour) affect how it looks.
-    const metadata = marker === 0xfe || (marker >= 0xe1 && marker <= 0xef && marker !== 0xe2 && marker !== 0xee);
-    if (!metadata) kept.push(input.subarray(at, next));
-    at = next;
-  }
-  throw invalid();
-}
 
 @Injectable()
 export class PhotosService {
   constructor(private readonly db: DataSource, private readonly jobs: JobsService, private readonly storage: StorageService) {}
 
   async add(user: User, jobId: string, body: unknown): Promise<JobView> {
-    if (Array.isArray(body) || !Buffer.isBuffer(body)) throw invalid(); // Any other content type arrives as parsed JSON.
-    const bytes = cleanJpeg(body);
+    const bytes = sentJpeg(body);
     const id = randomUUID();
     const kind = this.storage.kind;
     if (kind === 's3') { await this.owned(user, jobId); await this.storage.put(id, bytes, 'photos'); }

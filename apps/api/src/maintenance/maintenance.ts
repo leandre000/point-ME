@@ -30,7 +30,7 @@ export class MaintenanceService implements OnApplicationBootstrap, OnApplication
   onApplicationShutdown() { clearInterval(this.timer); }
 
   async run(): Promise<void> {
-    for (const [name, step] of Object.entries({ expire: () => this.expireJobs(), payments: () => this.billing.settlePending(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), waits: () => this.waits.forgetOld(), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
+    for (const [name, step] of Object.entries({ expire: () => this.expireJobs(), reminders: () => this.remind(), payments: () => this.billing.settlePending(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), waits: () => this.waits.forgetOld(), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
       try { const n = await step(); if (n) this.log.log(JSON.stringify({ step: name, rows: n })); } catch (e) { this.log.error(JSON.stringify({ step: name, error: e instanceof Error ? e.message : 'failed' })); }
     }
   }
@@ -38,6 +38,13 @@ export class MaintenanceService implements OnApplicationBootstrap, OnApplication
   async expireJobs(): Promise<number> {
     const [rows] = await this.db.query(`UPDATE jobs SET status = 'expired' WHERE status = 'open' AND "expiresAt" <= now() RETURNING id, "clientId", title`) as [Array<{ id: string; clientId: string; title: string }>, number];
     for (const j of rows) await this.alerts.tell([j.clientId], 'alertExpired', { title: j.title }, j.id);
+    return rows.length;
+  }
+
+  /** Once for each booked job, in the last three hours before it starts. A job agreed shortly before needs no reminder. */
+  async remind(): Promise<number> {
+    const [rows] = await this.db.query(`UPDATE jobs SET "remindedAt" = now() WHERE status = 'matched' AND "remindedAt" IS NULL AND "startsAt" > now() AND "startsAt" <= now() + interval '3 hours' AND "startsAt" - "matchedAt" > interval '4 hours' RETURNING id, "clientId", "workerId", title, to_char("startsAt" AT TIME ZONE 'Africa/Kigali', 'HH24:MI') AS time`) as [Array<{ id: string; clientId: string; workerId: string; title: string; time: string }>, number];
+    for (const j of rows) await this.alerts.tell([j.clientId, j.workerId], 'alertReminder', { title: j.title, time: j.time }, j.id);
     return rows.length;
   }
 

@@ -19,12 +19,24 @@ export const verifyOtpSchema = z.object({ ...contact, code: z.string().regex(/^\
 export const googleStartSchema = z.object({ challenge: z.string().regex(/^[\w-]{43}$/), to: z.enum(['web', 'app']) });
 export const googleFinishSchema = z.object({ code: z.string().regex(/^[\w-]{43}$/), verifier: z.string().regex(/^[\w-]{43,128}$/) });
 export const refreshSchema = z.object({ refreshToken: z.string().min(20) });
+/** What people in Kigali speak with each other. Swahili is not an app language, but many workers speak it. */
+export const SPOKEN_LANGUAGES = ['rw', 'en', 'fr', 'sw'] as const;
+export type SpokenLanguage = (typeof SPOKEN_LANGUAGES)[number];
+/** Alerts a person may silence. News about their own job, their account or their safety always reaches the phone. */
+export const ALERT_TYPES = ['jobs', 'offers', 'messages', 'reminders'] as const;
+export type AlertType = (typeof ALERT_TYPES)[number];
+const unique = <T>(list: T[]) => [...new Set(list)];
+
 export const updateMeSchema = z.object({
   name: z.string().trim().min(2).max(60).optional(),
   email: z.email().optional(),
   locale,
   /** The number a matched person may call. Typed, never checked, and it never signs anyone in. */
   contactPhone: phoneSchema.optional(),
+  /** The neighbourhood on the profile. Empty removes it. */
+  area: z.string().trim().max(60).transform((v) => v || null).optional(),
+  languages: z.array(z.enum(SPOKEN_LANGUAGES)).max(8).transform(unique).optional(),
+  mutedAlerts: z.array(z.enum(ALERT_TYPES)).max(8).transform(unique).optional(),
 });
 export const workerProfileSchema = z.object({
   headline: z.string().trim().min(3).max(80),
@@ -32,6 +44,8 @@ export const workerProfileSchema = z.object({
   ...point,
   radiusKm: z.number().int().min(1).max(20).default(5),
   isAvailable: z.boolean().default(true),
+  /** Left out by older apps, which then keep what was saved. Null removes it. */
+  hours: z.object({ days: z.array(z.number().int().min(1).max(7)).min(1).max(7).transform((d) => unique(d).sort((a, b) => a - b)), opensAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), closesAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).refine((h) => h.opensAt < h.closesAt, { path: ['closesAt'], message: 'Closing time must be after opening time.' }).nullable().optional(),
 });
 export const createJobSchema = z.object({
   category: z.enum(CATEGORY_IDS),

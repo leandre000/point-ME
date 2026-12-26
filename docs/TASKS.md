@@ -25,7 +25,7 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 21 | Phase 2: photos and voice notes in Neon storage, nightly backup | Copy checked, one restore done | NF-04 | Built and tested. Live needs two keys (B3) and the backup keys (B10) |
 | 22 | Phase 3: any local job | Catalogue, search and older apps tested | FR-74 to FR-77 | Built, app 1.3.0 |
 | 23 | Phase 4: website | Screens checked at 360, 768 and 1280 px | FR-78 | Built |
-| 24 | Phase 5: complete the app | Every screen has its five states | - | Next |
+| 24 | Phase 5: complete the app | Every screen has its five states (`SCREENS.md`) | FR-79 to FR-84 | Server and website built, then app 1.4.0 |
 | 25 | Phase 6: help assistant | Free answers in three languages | - | Next |
 | 26 | Phase 7: Kinyarwanda review sheet | Import script tested, CI fails on a missing text | FR-08 | Next |
 | 27 | Phase 8: speed, pipeline, documents | Budgets checked in CI | NF-01, NF-02, NF-09 | Next |

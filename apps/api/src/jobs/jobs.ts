@@ -8,9 +8,10 @@ import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { callable, CurrentUser, needsContact } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
-import { Job, Message, Offer, Report, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
+import { Block, Job, Message, Offer, Report, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { AiService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
+import { apart } from '../users/blocks.js';
 import { boxSql, distanceSql, personView, type Nearby } from '../users/users.js';
 
 const RELATIONS = { client: { worker: true }, worker: { worker: true }, offers: { worker: { worker: true } }, photos: true, voice: true } as const;
@@ -50,7 +51,7 @@ export class JobsService {
     const job = await this.jobs.findOne({ where: { id }, relations: RELATIONS });
     if (!job) throw notFound();
     const involved = job.clientId === viewer.id || job.workerId === viewer.id || job.offers.some((o) => o.workerId === viewer.id);
-    if (!involved && (job.status !== 'open' || job.expiresAt <= new Date() || job.client.suspendedAt)) throw notFound();
+    if (!involved && (job.status !== 'open' || job.expiresAt <= new Date() || job.client.suspendedAt || await this.blocked(viewer.id, job.clientId))) throw notFound();
     return this.view(job, viewer, viewer.worker, await this.reviews.existsBy({ jobId: id, authorId: viewer.id }));
   }
 
@@ -76,7 +77,7 @@ export class JobsService {
       return { job: await tx.save(Job, { ...input, clientId: user.id, status: 'open' as const, expiresAt: input.startsAt ? new Date(input.startsAt) : new Date(Date.now() + JOB_LIFETIME_HOURS[input.urgency] * 3_600_000) }), repeated: false };
     });
     if (repeated) return this.get(job.id, user);
-    const near = await this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id').where(boxSql('w')).andWhere(`${distanceSql('w')} <= w."radiusKm"`).andWhere('w."isAvailable" AND :category = ANY(w.skills) AND w."userId" <> :me AND u."suspendedAt" IS NULL')
+    const near = await this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id').where(boxSql('w')).andWhere(`${distanceSql('w')} <= w."radiusKm"`).andWhere('w."isAvailable" AND :category = ANY(w.skills) AND w."userId" <> :me AND u."suspendedAt" IS NULL').andWhere(apart(':me', 'w."userId"'))
       .setParameters({ lat: input.lat, lng: input.lng, r: 20, category: input.category, me: user.id }).limit(200).getRawMany<{ id: string }>();
     const asked = input.askedWorkerId;
     if (asked) await this.alerts.tell([asked], 'alertAsked', { name: user.name, title: job.title }, job.id);
@@ -88,13 +89,13 @@ export class JobsService {
   private async checkAsked(user: User, workerId: string, category: string): Promise<void> {
     const w = await this.workers.findOne({ where: { userId: workerId }, relations: { user: true } });
     const known = await this.db.getRepository(SavedWorker).existsBy({ clientId: user.id, workerId }) || await this.jobs.existsBy({ clientId: user.id, workerId, status: 'completed' });
-    if (!w || !known || w.user.suspendedAt || workerId === user.id) throw new AppError(404, 'NOT_FOUND', 'We could not find that worker.');
+    if (!w || !known || w.user.suspendedAt || workerId === user.id || await this.blocked(user.id, workerId)) throw new AppError(404, 'NOT_FOUND', 'We could not find that worker.');
     if (!w.skills.some((s) => s === category)) throw new AppError(409, 'ASKED_SKILL', 'This worker does not do that kind of work.');
   }
 
   async nearby(user: User, q: Nearby): Promise<JobView[]> {
     const qb = this.jobs.createQueryBuilder('j').leftJoinAndSelect('j.client', 'c').leftJoinAndSelect('c.worker', 'cw').leftJoinAndSelect('j.photos', 'p').leftJoinAndSelect('j.voice', 'v').leftJoinAndSelect('j.offers', 'o').leftJoinAndSelect('o.worker', 'ow').leftJoinAndSelect('ow.worker', 'oww')
-      .where(`j.status = 'open' AND j."expiresAt" > now() AND j."clientId" <> :me AND c."suspendedAt" IS NULL`).andWhere(`((${boxSql('j')} AND ${distanceSql('j')} <= :r) OR j."askedWorkerId" = :me)`)
+      .where(`j.status = 'open' AND j."expiresAt" > now() AND j."clientId" <> :me AND c."suspendedAt" IS NULL`).andWhere(apart(':me', 'j."clientId"')).andWhere(`((${boxSql('j')} AND ${distanceSql('j')} <= :r) OR j."askedWorkerId" = :me)`)
       .setParameters({ me: user.id, lat: q.lat, lng: q.lng, r: q.radiusKm }).orderBy('j.createdAt', 'DESC').take(50);
     if (q.category) qb.andWhere('j.category = :category', { category: q.category });
     // A worker cannot answer other trades, so they are left out unless asked for.
@@ -115,7 +116,7 @@ export class JobsService {
     const { clientId, title } = await this.db.transaction(async (tx) => {
       const job = await this.lock(tx, jobId);
       if (job.clientId === user.id) throw new AppError(409, 'OWN_JOB', 'You cannot send an offer on your own job.');
-      if (job.status !== 'open' || job.expiresAt <= new Date()) throw new AppError(409, 'JOB_CLOSED', 'This job is no longer open.');
+      if (job.status !== 'open' || job.expiresAt <= new Date() || await this.blocked(user.id, job.clientId)) throw new AppError(409, 'JOB_CLOSED', 'This job is no longer open.');
       if (!user.worker!.skills.includes(job.category)) throw new AppError(409, 'SKILL_MISMATCH', 'Add this skill to your profile before sending an offer.');
       const missing = checkNeeded(job.category, { idVerified: Boolean(user.worker!.idVerifiedAt), licences: user.worker!.licences });
       if (missing === 'licence') throw new AppError(403, 'LICENCE_REQUIRED', 'This kind of job needs a licence that our staff have seen. Bring it to a PointMe onboarding point.');
@@ -138,7 +139,7 @@ export class JobsService {
       if (job.expiresAt <= new Date()) throw new AppError(409, 'JOB_CLOSED', 'This job has expired. Post it again to get new offers.');
       this.move(job, 'matched');
       const offer = await tx.findOne(Offer, { where: { id: offerId, jobId, status: 'pending' }, relations: { worker: true } });
-      if (!offer || offer.worker.suspendedAt || offer.worker.deletedAt) throw new AppError(409, 'OFFER_GONE', 'That offer is no longer available.');
+      if (!offer || offer.worker.suspendedAt || offer.worker.deletedAt || await this.blocked(user.id, offer.workerId)) throw new AppError(409, 'OFFER_GONE', 'That offer is no longer available.');
       await tx.update(Job, jobId, { status: 'matched', workerId: offer.workerId, agreedPrice: offer.price, matchedAt: new Date() });
       await tx.update(Offer, { jobId, id: Not(offerId), status: 'pending' }, { status: 'declined' });
       await tx.update(Offer, offerId, { status: 'accepted' });
@@ -217,6 +218,7 @@ export class JobsService {
     return { id };
   }
 
+  private blocked(a: string, b: string): Promise<boolean> { return this.db.getRepository(Block).existsBy([{ blockerId: a, blockedId: b }, { blockerId: b, blockedId: a }]); }
   private async lock(tx: EntityManager, id: string): Promise<Job> { const j = await tx.findOne(Job, { where: { id }, lock: { mode: 'pessimistic_write' } }); if (!j) throw notFound(); return j; }
   private side(job: Job, u: User): 'client' | 'worker' { if (job.clientId === u.id) return 'client'; if (job.workerId === u.id) return 'worker'; throw notFound(); }
   private move(job: Job, to: JobStatus) { if (!canTransition(job.status, to)) throw new AppError(409, 'BAD_STATE', `A job that is ${job.status} cannot become ${to}.`); job.status = to; }

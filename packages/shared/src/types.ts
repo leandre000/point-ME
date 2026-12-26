@@ -1,10 +1,11 @@
 import type { CategoryId, PlanId } from './catalog.js';
 import type { JobStatus, TrustLevel } from './domain.js';
 import type { MessageKey } from './i18n.js';
+import type { AlertType, SpokenLanguage } from './schemas.js';
 import type { VoiceType } from './voice.js';
 
 /** Response shapes shared by the API, web and mobile clients. */
-export interface PersonView { id: string; name: string; ratingAvg: number; ratingCount: number; jobsCompleted: number; idVerified: boolean; trustLevel: TrustLevel; headline: string | null }
+export interface PersonView { id: string; name: string; ratingAvg: number; ratingCount: number; jobsCompleted: number; idVerified: boolean; trustLevel: TrustLevel; headline: string | null; /** The photo is at /people/:id/photo/:photo. */ photo: string | null }
 export interface OfferView { id: string; price: number; /** The part of the price that is for materials. 0 when the worker did not say. */ materials: number; etaMinutes: number; message: string; status: 'pending' | 'accepted' | 'declined' | 'withdrawn'; createdAt: string; worker: PersonView }
 export interface JobView {
   id: string; category: CategoryId; title: string; description: string; suggestedPrice: number; agreedPrice: number | null;
@@ -25,12 +26,16 @@ export interface JobView {
 }
 export interface MessageView { id: string; jobId: string; senderId: string; body: string; createdAt: string }
 /** `phone` was proven by SMS in an earlier version. `contactPhone` is what the person typed for others to call. */
-export interface MeView { id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; worker: (PersonView & { skills: CategoryId[]; licences: CategoryId[]; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
+export interface MeView { photo: string | null; area: string | null; languages: SpokenLanguage[]; mutedAlerts: AlertType[]; id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; worker: (PersonView & { skills: CategoryId[]; licences: CategoryId[]; hours: HoursView | null; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
 export interface AlertView { id: string; key: MessageKey; values: Record<string, string>; jobId: string | null; createdAt: string; read: boolean }
 export interface WorkerNearView extends PersonView { skills: CategoryId[]; lat: number; lng: number }
 export interface ReviewView { id: string; stars: number; comment: string; createdAt: string }
 /** `saved` is about the person looking, not the profile. `memberSince` is a month, such as 2026-12. */
-export interface ProfileView extends PersonView { skills: CategoryId[]; reviews: ReviewView[]; saved: boolean; isWorker: boolean; memberSince: string; licences: CategoryId[] }
+export interface ProfileView extends PersonView { skills: CategoryId[]; reviews: ReviewView[]; saved: boolean; isWorker: boolean; memberSince: string; licences: CategoryId[]; area: string | null; languages: SpokenLanguage[]; hours: HoursView | null; /** Finished jobs by kind of work. Numbers only, never whose. */ done: Array<{ category: CategoryId; jobs: number }>; /** The person looking blocked this one. */ blocked: boolean }
+/** Usual working hours. Days are 1 for Monday to 7 for Sunday. */
+export interface HoursView { days: number[]; opensAt: string; closesAt: string }
+export interface BlockedView { id: string; name: string }
+export interface SessionView { id: string; device: string; lastUsed: string; current: boolean }
 /** Which ways to sign in are switched on, so the apps never show a button that cannot work. */
 export interface SiteView { sandbox: boolean; email?: boolean; google?: boolean }
 export interface AdminReportView { id: string; reason: string; details: string; createdAt: string; jobId: string; jobTitle: string; jobStatus: JobStatus; reporter: { id: string; name: string; phone: string | null }; subject: { id: string; name: string; phone: string | null } }

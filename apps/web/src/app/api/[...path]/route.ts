@@ -17,7 +17,7 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
   if (write && req.headers.get('origin') !== null && new URL(req.headers.get('origin')!).host !== req.headers.get('host')) return json(403, 'BAD_ORIGIN', 'Request blocked.');
   const jar = await cookies();
   const voice = /^\/jobs\/[^/]+\/voice$/.test(path);
-  const photo = /^\/jobs\/[^/]+\/photos/.test(path);
+  const photo = /^\/(jobs|people)\/[^/]+\/photos?\//.test(path);
   let body = write ? await req.arrayBuffer() : undefined;
   const sent = req.headers.get('content-type') ?? '';
   const type = FILES.includes(sent) ? sent : 'application/json';

@@ -82,9 +82,9 @@ export function WaysIn({ error }: { error: string | null }) {
     <section className="card grid gap-2"><h2 className="text-2xl">{t('waysIn')}</h2>{!(me.loginEmail && me.google) && site.google && <p className="text-slate">{t('waysInHint')}</p>}
       <ErrorNote code={error} />
       <ul className="divide-y divide-line">
-        <li className="grid gap-4 py-3"><div className="flex items-center justify-between gap-3"><span className="min-w-0"><span className="block font-medium">{t('byEmail')}</span><span className="block break-words text-sm text-slate">{me.loginEmail ?? t('notAdded')}</span></span><button type="button" className="btn btn-line shrink-0" aria-expanded={open} aria-label={`${t(me.loginEmail ? 'change' : 'add')}: ${t('byEmail')}`} onClick={() => setOpen(!open)}>{t(open ? 'goBack' : me.loginEmail ? 'change' : 'add')}</button></div>
+        <li className="grid gap-4 py-3"><div className="flex flex-wrap items-center justify-between gap-3"><span className="min-w-0"><span className="block font-medium">{t('byEmail')}</span><span className="block break-words text-sm text-slate">{me.loginEmail ?? t('notAdded')}</span></span><button type="button" className="btn btn-line shrink-0" aria-expanded={open} aria-label={`${t(me.loginEmail ? 'change' : 'add')}: ${t('byEmail')}`} onClick={() => setOpen(!open)}>{t(open ? 'goBack' : me.loginEmail ? 'change' : 'add')}</button></div>
           {open && <CodeForm add onDone={async () => { await reload(); setOpen(false); }} />}</li>
-        {(site.google || me.google) && <li className="flex items-center justify-between gap-3 py-3"><span><span className="block font-medium">Google</span><span className="block text-sm text-slate">{t(me.google ? 'connected' : 'notAdded')}</span></span>{!me.google && <GoogleLink href="/login/google?add=1">{t('add')}<span className="sr-only">: Google</span></GoogleLink>}</li>}
+        {(site.google || me.google) && <li className="flex flex-wrap items-center justify-between gap-3 py-3"><span><span className="block font-medium">Google</span><span className="block text-sm text-slate">{t(me.google ? 'connected' : 'notAdded')}</span></span>{!me.google && <GoogleLink href="/login/google?add=1">{t('add')}<span className="sr-only">: Google</span></GoogleLink>}</li>}
       </ul>
     </section>
   );

@@ -3,8 +3,8 @@ import type { S3Client } from '@aws-sdk/client-s3';
 import { DataSource, type EntityManager } from 'typeorm';
 import { config } from '../config.js';
 
-export type Folder = 'photos' | 'voices';
-const TABLES = { photos: 'job_photos', voices: 'job_voices' } as const;
+export type Folder = 'photos' | 'voices' | 'faces';
+const TABLES = { photos: 'job_photos', voices: 'job_voices', faces: 'user_photos' } as const;
 const FOLDERS = Object.keys(TABLES) as Folder[];
 const TYPES: Record<string, string> = { m4a: 'audio/mp4', webm: 'audio/webm', wav: 'audio/wav' };
 const BATCH = 1000; // The most one delete request may name.
