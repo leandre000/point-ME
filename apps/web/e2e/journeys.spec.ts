@@ -75,6 +75,34 @@ test('public pages at phone and desktop widths, in three languages', async ({ pa
   for (const [lang, words] of [['rw', 'Injira'], ['fr', 'Se connecter'], ['en', 'Sign in']] as const) { await page.getByRole('combobox').selectOption(lang); await expect(page.getByRole('link', { name: words })).toBeVisible(); }
 });
 
+test('website: a shared link keeps its language, the search opens the form, and nothing in the hero waits for a script', async ({ page, browser }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/?lang=fr');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(page).toHaveTitle('PointMe : de bonnes mains, tout près');
+  expect(await page.locator('meta[property="og:image"]').getAttribute('content')).toContain('/share/fr.png');
+  const facts = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '') as { '@graph': Array<Record<string, unknown>> };
+  expect(facts['@graph'].map((f) => f['@type'])).toEqual(['Organization', 'WebSite', 'Service', 'FAQPage']);
+  expect(JSON.stringify(facts)).not.toMatch(/rating|review/i); // We have none to show.
+  await page.getByRole('combobox').selectOption('en'); // The choice wins over the link.
+  await expect(page.getByRole('link', { name: 'Post a job' })).toBeVisible();
+  await page.goto('/help');
+  await expect(page.getByRole('heading', { name: 'How can we help?' })).toBeVisible();
+  await page.goto('/?lang=xx');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  for (const l of ['en', 'rw', 'fr']) expect((await page.request.get(`/share/${l}.png`)).headers()['content-type']).toBe('image/png');
+
+  await page.getByLabel('What do you need done?').fill('laundry');
+  await expect(page.getByRole('search').getByRole('link', { name: 'Laundry and ironing' })).toHaveAttribute('href', '/app/new?kind=laundry');
+
+  const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: PHONE })).newPage();
+  await plain.goto('/');
+  await expect(plain.locator('.pin')).toHaveCount(7);
+  await plain.getByLabel('What do you need done?').fill('Wash my curtains');
+  await plain.getByLabel('What do you need done?').press('Enter');
+  await expect(plain).toHaveURL(/\/app\/new\?text=Wash/);
+});
+
 test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/);

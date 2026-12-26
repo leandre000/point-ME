@@ -12,16 +12,16 @@ import { api, RequestError } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { shrinkPhoto } from '@/lib/photo';
 
-type Props = { searchParams: Promise<{ ask?: string; kind?: string }> };
+type Props = { searchParams: Promise<{ ask?: string; kind?: string; text?: string }> };
 export default function Page(p: Props) { return <NeedsContact><NewJob {...p} /></NeedsContact>; }
 
 function NewJob({ searchParams }: Props) {
-  const { ask, kind } = use(searchParams);
+  const { ask, kind, text: words } = use(searchParams);
   const chosen = kind && isCategory(kind) ? getCategory(kind) : undefined;
   const router = useRouter();
   const { t, locale } = useT();
   const { busy, error, setError, run } = useAction();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(words?.slice(0, 500) ?? '');
   const [voice, setVoice] = useState<Blob | null>(null);
   /** Chosen by the person when they speak instead of writing, because we do not listen to the recording. */
   const [spoken, setSpoken] = useState<CategoryId | ''>(chosen?.id ?? '');

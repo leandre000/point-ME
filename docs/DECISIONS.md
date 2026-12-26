@@ -46,3 +46,5 @@ Choices made while building without the owner present. Newest last.
 | D40 | No starting price at all until 10 finished jobs | The old starting guides were our own guesses. An invented number on a price is worse than none. |
 | D41 | Apps send the catalogue version they know (`x-pm-catalog`), and the server answers "Something else" for a newer service | App 1.1 and 1.2 stop on a service they have no icon for. Saving a profile from an older app keeps the services it cannot show. |
 | D42 | "Tell me when someone joins" keeps the neighbourhood for 90 days, never the exact place, and alerts once | It answers an empty result honestly. It counts only workers who may already answer, so the alert is never empty. |
+| D43 | The website leads with "Post a job". The app comes second. Replaces D15 | The owner asked for it. A visitor with a leaking pipe wants help now, not an install. Both stay one tap away. |
+| D44 | `?lang=rw` opens a public page in that language and remembers it | One address for each page keeps links simple, and a shared link or a search result still opens in the right language. Share images are made from the site's own drawing, one for each language. |

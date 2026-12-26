@@ -148,6 +148,7 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-75 | A service can need nothing, a checked ID, or a checked ID and a licence staff have seen, before a worker can send an offer | Must | Tested |
 | FR-76 | When nobody near offers a service, the app says so and can tell the person once when someone starts | Should | Tested |
 | FR-77 | An older app version keeps working when a service is added | Must | Tested |
+| FR-78 | The website finds a service from the first screen, and opens in the language of a shared link | Should | Tested |
 
 ## 4. Quality requirements
 
