@@ -125,3 +125,4 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-84 | Must | Done | `web/src/app/app/account/privacy`, `mobile/src/app/privacy.tsx` | API: export and erase. Browser: account |
 | FR-85 | Should | Done | `shared/src/help.ts`, `web/src/components/help`, `mobile/src/app/help.tsx` | Shared: help assistant. Browser: help assistant. Emulator: signin |
 | FR-86 | Must | Done | `shared/src/help.ts`, `api/src/integrations` `helpTopic` | Shared: no amounts. API: refuses an answer that is not ours, off by default |
+| FR-87 | Must | Done | `scripts/kinyarwanda.mjs`, `docs/kinyarwanda-review.csv` | Script tests: missing text, lost names, refused corrections. CI: check |
