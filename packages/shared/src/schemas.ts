@@ -7,8 +7,16 @@ export const phoneSchema = z.string().transform((v) => v.replace(/[\s-]/g, '')).
   .pipe(z.string().regex(/^\+2507[2389]\d{7}$/, 'Enter a valid Rwandan mobile number'));
 
 export const point = { lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) };
-export const requestOtpSchema = z.object({ phone: phoneSchema });
-export const verifyOtpSchema = z.object({ phone: phoneSchema, code: z.string().regex(/^\d{6}$/) });
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
+/** A code goes to a phone or to an email address, never to both. */
+export type Contact = { phone: string; email?: undefined } | { email: string; phone?: undefined };
+const contact = { phone: phoneSchema.optional(), email: emailSchema.optional() };
+const one = (c: { phone?: string; email?: string }) => (c.phone === undefined) !== (c.email === undefined);
+export const requestOtpSchema = z.object(contact).refine(one, { path: ['phone'], message: 'Give a phone number or an email address' });
+export const verifyOtpSchema = z.object({ ...contact, code: z.string().regex(/^\d{6}$/) }).refine(one, { path: ['phone'], message: 'Give a phone number or an email address' });
+/** The app or website keeps the verifier and sends only its fingerprint first, so a stolen code is useless. */
+export const googleStartSchema = z.object({ challenge: z.string().regex(/^[\w-]{43}$/), to: z.enum(['web', 'app']) });
+export const googleFinishSchema = z.object({ code: z.string().regex(/^[\w-]{43}$/), verifier: z.string().regex(/^[\w-]{43,128}$/) });
 export const refreshSchema = z.object({ refreshToken: z.string().min(20) });
 export const updateMeSchema = z.object({
   name: z.string().trim().min(2).max(60).optional(),

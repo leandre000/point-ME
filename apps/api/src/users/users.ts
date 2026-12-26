@@ -5,7 +5,7 @@ import { approximate, FREE_WORKER_JOBS, inServiceArea, nearbySchema, needsPlan, 
 import { DataSource, In, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
-import { CurrentUser } from '../common/auth.js';
+import { CurrentUser, needsPhone } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { Alert, AuditLog, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/integrations.js';
@@ -35,7 +35,7 @@ export class UsersService {
     const done = w?.jobsCompleted ?? 0;
     const week = w ? await this.db.getRepository(Job).createQueryBuilder('j').select('count(*)::int', 'jobs').addSelect('coalesce(sum(j."agreedPrice"), 0)::int', 'earned').where(`j."workerId" = :id AND j.status = 'completed' AND j."completedAt" > now() - interval '7 days'`, { id }).getRawOne<{ jobs: number; earned: number }>() : null;
     return {
-      id, phone: u.phone, name: u.name, email: u.email, locale: u.locale, isAdmin: u.isAdmin,
+      id, phone: u.phone, loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: u.isAdmin,
       worker: w ? { ...personView(u), skills: w.skills, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
       freeJobsLeft: Math.max(0, FREE_WORKER_JOBS - done), needsPlan: Boolean(w) && needsPlan(done, sub?.endsAt ?? null),
@@ -45,6 +45,7 @@ export class UsersService {
 
   async upsertWorker(user: User, p: WorkerProfileInput): Promise<MeView> {
     if (!user.name) throw new AppError(409, 'NAME_REQUIRED', 'Add your name first so clients know who is coming.');
+    needsPhone(user);
     if (!inServiceArea(p)) throw new AppError(409, 'OUT_OF_AREA', 'PointMe is only open in Kigali for now.');
     await this.workers.upsert({ userId: user.id, ...p }, ['userId']);
     return this.me(user.id);
@@ -110,8 +111,8 @@ export class UsersService {
       await tx.delete(RefreshToken, { userId: user.id });
       await tx.delete(PushToken, { userId: user.id });
       await tx.delete(WorkerProfile, { userId: user.id });
-      await tx.delete(OtpCode, { phone: user.phone });
-      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', email: null, deletedAt: new Date() });
+      await tx.delete(OtpCode, { phone: In([user.phone, user.loginEmail].filter((v) => v !== null)) });
+      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', email: null, loginEmail: null, googleId: null, deletedAt: new Date() });
       await tx.insert(AuditLog, { actorId: user.id, action: 'account.erased', targetId: user.id, data: {} });
       const stored = (rows: Array<{ id: string; storage: string }>) => rows.filter((r) => r.storage === 's3').map((r) => r.id);
       return { photos: stored(photos), voices: stored(voices) };

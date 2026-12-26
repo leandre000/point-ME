@@ -3,6 +3,7 @@ import { SrsGaps1798230000000 } from './migrations/1798230000000-SrsGaps.js';
 import { HireAgain1798250000000 } from './migrations/1798250000000-HireAgain.js';
 import { Materials1798270000000 } from './migrations/1798270000000-Materials.js';
 import { Voice1798280000000 } from './migrations/1798280000000-Voice.js';
+import { SignIn1798290000000 } from './migrations/1798290000000-SignIn.js';
 
 /** Add every new migration here, oldest first. */
-export const MIGRATIONS = [Init1798093792453, SrsGaps1798230000000, HireAgain1798250000000, Materials1798270000000, Voice1798280000000];
+export const MIGRATIONS = [Init1798093792453, SrsGaps1798230000000, HireAgain1798250000000, Materials1798270000000, Voice1798280000000, SignIn1798290000000];

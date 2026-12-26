@@ -6,9 +6,13 @@ const TZ = 'timestamptz' as const;
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid') id: string;
-  @Column({ type: 'varchar', length: 20, unique: true }) phone: string;
+  @Column({ type: 'varchar', length: 20, unique: true, nullable: true }) phone: string | null;
   @Column({ type: 'varchar', length: 60, default: '' }) name: string;
+  /** For receipts. Typed by the person and never proven, so it must not open an account. */
   @Column({ type: 'varchar', length: 254, nullable: true }) email: string | null;
+  /** Proven by a code or by Google. This one signs in. */
+  @Column({ type: 'varchar', length: 254, unique: true, nullable: true }) loginEmail: string | null;
+  @Column({ type: 'varchar', length: 255, unique: true, nullable: true }) googleId: string | null;
   @Column({ type: 'varchar', length: 2, default: 'rw' }) locale: Locale;
   @Column({ type: 'boolean', default: false }) isAdmin: boolean;
   @Column({ type: TZ, nullable: true }) suspendedAt: Date | null;
@@ -200,11 +204,24 @@ export class Report {
 
 @Entity('otp_codes')
 export class OtpCode {
-  @PrimaryColumn({ type: 'varchar', length: 20 }) phone: string;
+  /** The phone number or email address the code went to. The column kept its first name. */
+  @PrimaryColumn({ type: 'varchar', length: 254 }) phone: string;
   @Column({ type: 'varchar', length: 64 }) codeHash: string;
   @Column({ type: 'int', default: 0 }) attempts: number;
   @Column({ type: TZ }) expiresAt: Date;
   @Column({ type: TZ }) sentAt: Date;
+}
+
+/** What Google said about someone, kept for two minutes until the app or website that asked collects it. */
+@Entity('google_codes')
+export class GoogleCode {
+  @PrimaryColumn({ type: 'varchar', length: 64 }) codeHash: string;
+  @Column({ type: 'varchar', length: 64 }) challenge: string;
+  @Column({ type: 'varchar', length: 255 }) googleId: string;
+  @Column({ type: 'varchar', length: 254, nullable: true }) email: string | null;
+  @Column({ type: 'boolean' }) ownsEmail: boolean;
+  @Column({ type: 'varchar', length: 60 }) name: string;
+  @Column({ type: TZ }) expiresAt: Date;
 }
 
 @Entity('refresh_tokens')
@@ -245,4 +262,4 @@ export class SavedWorker {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, Alert, SavedWorker];
+export const ENTITIES = [User, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, Alert, SavedWorker];

@@ -6,14 +6,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AdminController } from './admin/admin.js';
 import { AlertsController, AlertsService } from './alerts/alerts.js';
-import { AuthController, AuthService } from './auth/auth.js';
+import { AuthController, AuthService, SignInController } from './auth/auth.js';
 import { BillingController, BillingService } from './billing/billing.js';
 import { AuthGuard, Public } from './common/auth.js';
 import { ClientThrottler, ErrorFilter } from './common/http.js';
-import { config, isSandbox } from './config.js';
+import { canEmail, config, isSandbox } from './config.js';
 import { dataSourceOptions } from './db/data-source.js';
 import { ENTITIES } from './db/entities.js';
-import { AiService, EmailService, PaymentGateway, PushService, SmsService, StorageService } from './integrations/integrations.js';
+import { AiService, EmailService, GoogleService, PaymentGateway, PushService, SmsService, StorageService } from './integrations/integrations.js';
 import { JobsController, JobsService } from './jobs/jobs.js';
 import { PhotosController, PhotosService } from './jobs/photos.js';
 import { VoiceController, VoiceService } from './jobs/voice.js';
@@ -31,7 +31,7 @@ class HealthController {
 
 /** Lets both apps say plainly when money and SMS are pretend. */
 @Public() @Controller('site')
-class SiteController { @Get() site() { return { sandbox: isSandbox() }; } }
+class SiteController { @Get() site() { return { sandbox: isSandbox(), email: canEmail(), google: Boolean(config().GOOGLE_CLIENT_ID) }; } }
 
 @Module({
   imports: [
@@ -40,9 +40,9 @@ class SiteController { @Get() site() { return { sandbox: isSandbox() }; } }
     JwtModule.registerAsync({ useFactory: () => ({ secret: config().JWT_SECRET, signOptions: { expiresIn: '15m' } }) }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
   ],
-  controllers: [HealthController, SiteController, AuthController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController],
+  controllers: [HealthController, SiteController, AuthController, SignInController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController],
   providers: [
-    AuthGuard, AuthService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, PushService, PaymentGateway, AiService, StorageService,
+    AuthGuard, AuthService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, GoogleService, PushService, PaymentGateway, AiService, StorageService,
     { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter },
   ],
 })

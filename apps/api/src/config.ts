@@ -23,6 +23,12 @@ const schema = z.object({
     if (!phone.success) ctx.addIssue({ code: 'custom', message: 'needs Rwandan mobile numbers, separated by commas.' });
     return phone.data ?? '';
   })),
+  /** Staging only: test addresses that sign in with SANDBOX_CODE. Nothing is sent to them. */
+  SANDBOX_EMAILS: z.string().optional().transform((v) => (v ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)),
+  /** Sign in with Google. Both or neither: without them the button is hidden. */
+  GOOGLE_CLIENT_ID: optional, GOOGLE_CLIENT_SECRET: optional,
+  /** Where Google sends people back to. Render fills in RENDER_EXTERNAL_URL by itself. */
+  API_PUBLIC_URL: optional, RENDER_EXTERNAL_URL: optional,
   AT_USERNAME: optional, AT_API_KEY: optional, AT_SENDER_ID: optional,
   PAYMENT_PROVIDER: z.enum(['mock', 'momo']).default('mock'),
   MOMO_BASE_URL: optional, MOMO_SUBSCRIPTION_KEY: optional, MOMO_API_USER: optional, MOMO_API_KEY: optional, MOMO_TARGET_ENV: optional,
@@ -34,6 +40,8 @@ const schema = z.object({
   if (c.SMS_PROVIDER === 'sandbox' && (!c.SANDBOX_PHONES || !/^\d{6}$/.test(c.SANDBOX_CODE ?? ''))) fail('SMS_PROVIDER=sandbox needs SANDBOX_PHONES and a 6-digit SANDBOX_CODE.');
   if (c.SMS_PROVIDER === 'sandbox' && c.SANDBOX_SMS_PHONES.length && (!c.AT_USERNAME || !c.AT_API_KEY)) fail('SANDBOX_SMS_PHONES needs AT_USERNAME and AT_API_KEY.');
   if (c.SMS_PROVIDER === 'africastalking' && c.NODE_ENV === 'production' && (!c.AT_USERNAME || !c.AT_API_KEY)) fail('SMS_PROVIDER=africastalking needs AT_USERNAME and AT_API_KEY.');
+  if (Boolean(c.GOOGLE_CLIENT_ID) !== Boolean(c.GOOGLE_CLIENT_SECRET)) fail('Google sign-in needs both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.');
+  if (c.SANDBOX_EMAILS.length && c.SMS_PROVIDER !== 'sandbox') fail('SANDBOX_EMAILS lets listed addresses in with a shared code. It needs SMS_PROVIDER=sandbox.');
   if (c.PAYMENT_PROVIDER === 'momo' && c.NODE_ENV === 'production' && !(c.MOMO_BASE_URL && c.MOMO_SUBSCRIPTION_KEY && c.MOMO_API_USER && c.MOMO_API_KEY && c.MOMO_TARGET_ENV)) fail('PAYMENT_PROVIDER=momo needs every MOMO_ setting.');
   if (c.NODE_ENV !== 'production') return;
   if (c.SMS_PROVIDER === 'console') fail('SMS_PROVIDER=console would print login codes to the logs. Set a real provider in production.');
@@ -53,3 +61,8 @@ export function parseConfig(env: NodeJS.ProcessEnv): Config {
 export function config(): Config { return (cached ??= parseConfig(process.env)); }
 /** True when money or SMS are pretend. The apps show a banner. */
 export const isSandbox = (c = config()): boolean => c.SMS_PROVIDER !== 'africastalking' || c.PAYMENT_PROVIDER === 'mock' || c.MOMO_TARGET_ENV === 'sandbox';
+/** Email codes need a provider. On a computer in development they are printed instead. */
+export const canEmail = (c = config()): boolean => Boolean(c.RESEND_API_KEY || c.BREVO_API_KEY) || c.SANDBOX_EMAILS.length > 0 || c.NODE_ENV !== 'production';
+/** The website this API belongs to: the first allowed origin. */
+export const webUrl = (c = config()): string => c.CORS_ORIGINS.split(',')[0]!.trim().replace(/\/$/, '');
+export const apiUrl = (c = config()): string => (c.API_PUBLIC_URL ?? c.RENDER_EXTERNAL_URL ?? `http://localhost:${c.PORT}`).replace(/\/$/, '');

@@ -60,6 +60,7 @@ export class MaintenanceService implements OnApplicationBootstrap, OnApplication
 
   async forgetLogins(): Promise<number> {
     const [, codes] = await this.db.query(`DELETE FROM otp_codes WHERE "expiresAt" < now() - interval '1 day'`) as [unknown, number];
+    await this.db.query(`DELETE FROM google_codes WHERE "expiresAt" < now()`);
     const [, tokens] = await this.db.query(`DELETE FROM refresh_tokens WHERE "expiresAt" < now()`) as [unknown, number];
     return codes + tokens;
   }

@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { CATEGORY_IDS, draftJob, getCategory, type CategoryId, type JobDraft } from '@pointme/shared';
 import { z } from 'zod';
 import { AppError } from '../common/http.js';
-import { config } from '../config.js';
+import { apiUrl, config } from '../config.js';
 
 /** Every outside service sits behind one of these classes, so a provider can be swapped without touching business code. */
 const timeout = (ms: number) => ({ signal: AbortSignal.timeout(ms) });
@@ -44,6 +44,18 @@ export class SmsService {
 @Injectable()
 export class EmailService {
   private readonly log = new Logger('Email');
+  private shared(to: string): boolean { return config().SANDBOX_EMAILS.includes(to); }
+  /** Listed test addresses share the code from the host settings. Everyone else gets their own. */
+  code(to: string, random: string): string { return this.shared(to) ? config().SANDBOX_CODE! : random; }
+  async sendCode(to: string, code: string): Promise<void> {
+    const c = config();
+    if (this.shared(to)) return;
+    if (!c.RESEND_API_KEY && !c.BREVO_API_KEY) {
+      if (c.NODE_ENV === 'production') throw new AppError(503, 'EMAIL_OFF', 'Sign-in by email is not available yet. Use your phone number.');
+      this.log.warn(`[dev only] ${to}: ${code}`); return;
+    }
+    if (!await this.send(to, `${code} is your PointMe code`, `${code} is your PointMe code. It expires in 5 minutes. Never share it.\n\nIf you did not ask for it, you can ignore this email.`)) throw new AppError(502, 'EMAIL_FAILED', 'We could not send the email. Please try again.');
+  }
   async send(to: string, subject: string, text: string): Promise<boolean> {
     const c = config();
     const from = /^(.*)<(.+)>$/.exec(c.EMAIL_FROM);
@@ -54,6 +66,45 @@ export class EmailService {
       try { const r = await run(); if (r.ok) return true; this.log.warn(`${name} returned ${r.status}`); } catch (e) { this.log.warn(`${name} failed: ${String(e)}`); }
     }
     return false;
+  }
+}
+
+export interface GoogleIdentity { googleId: string; email: string | null; ownsEmail: boolean; name: string }
+const googleClaims = z.object({ iss: z.enum(['https://accounts.google.com', 'accounts.google.com']), aud: z.string(), exp: z.number(), sub: z.string().min(1).max(255), email: z.string().optional(), email_verified: z.boolean().optional(), hd: z.string().optional(), name: z.string().optional() });
+/**
+ * Reads the ID token. It came straight from Google over TLS in answer to our secret, so its signature needs no second check.
+ * Google runs the mailbox only for gmail.com and Workspace addresses. For any other address its word is not proof of who reads it today.
+ */
+export function readIdToken(token: string, clientId: string, now = Date.now()): GoogleIdentity | null {
+  let claims: unknown;
+  try { claims = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()); } catch { return null; }
+  const c = googleClaims.safeParse(claims).data;
+  if (!c || c.aud !== clientId || c.exp * 1000 < now) return null;
+  const email = c.email_verified && c.email && c.email.length <= 254 ? c.email.toLowerCase() : null;
+  const name = (c.name ?? '').trim().slice(0, 60);
+  return { googleId: c.sub, email, ownsEmail: email !== null && (email.endsWith('@gmail.com') || Boolean(c.hd)), name: name.length >= 2 ? name : '' };
+}
+
+@Injectable()
+export class GoogleService {
+  private readonly log = new Logger('Google');
+  private get back(): string { return `${apiUrl()}/v1/auth/google/callback`; }
+  /** Google's own page. We ask for the name and email address, nothing else. */
+  page(state: string): string {
+    const c = config();
+    if (!c.GOOGLE_CLIENT_ID) throw new AppError(503, 'GOOGLE_OFF', 'Sign-in with Google is not available yet. Use your phone number.');
+    return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: c.GOOGLE_CLIENT_ID, redirect_uri: this.back, response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' })}`;
+  }
+  async identity(code: string): Promise<GoogleIdentity | null> {
+    const c = config();
+    if (!c.GOOGLE_CLIENT_ID || !c.GOOGLE_CLIENT_SECRET) return null;
+    try {
+      const res = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', ...timeout(10_000), headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code, client_id: c.GOOGLE_CLIENT_ID, client_secret: c.GOOGLE_CLIENT_SECRET, redirect_uri: this.back, grant_type: 'authorization_code' }) });
+      if (!res.ok) { this.log.warn(`token answer ${res.status}`); return null; }
+      const who = readIdToken(z.object({ id_token: z.string() }).parse(await res.json()).id_token, c.GOOGLE_CLIENT_ID);
+      if (!who) this.log.warn('id token refused');
+      return who;
+    } catch (e) { this.log.warn(`failed: ${e instanceof Error ? e.name : 'error'}`); return null; }
   }
 }
 
