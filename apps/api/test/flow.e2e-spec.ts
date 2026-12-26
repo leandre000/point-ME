@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { CATALOG_HEADER, CATALOG_VERSION, WAV_RATE, wavFile, type Tokens } from '@pointme/shared';
+import { CATALOG_HEADER, CATALOG_VERSION, getCategory, WAV_RATE, wavFile, type Tokens } from '@pointme/shared';
 import type { GoogleIdentity } from '../src/integrations/integrations.js';
 import type { AddressInfo } from 'node:net';
 import { io } from 'socket.io-client';
@@ -761,7 +761,7 @@ describe('any local job', () => {
     const count = async () => (await c.get(`/workers/nearby?lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}&category=beauty`)).body.length;
     expect(await count()).toBe(0);
     await s.post(`/admin/workers/${w.id}/verify`).expect(204);
-    expect((await got(c))[0].values).toEqual({ service: 'Inzara na makiyaje' }); // In the language of the person who waits.
+    expect((await got(c))[0].values).toEqual({ service: getCategory('beauty').label.rw }); // In the language of the person who waits.
     expect(await count()).toBe(1);
     await w.put('/me/worker', { headline: 'Nails', skills: ['beauty'], ...KIMIRONKO }).expect(200);
     expect(await got(c)).toHaveLength(1);
