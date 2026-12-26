@@ -50,27 +50,32 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Is the work finished and paid?", timeout: 30000 }
 - takeScreenshot: 22-matched
 - scrollUntilVisible: { element: "Write a message", centerElement: true }
+- waitForAnimationToEnd
 - tapOn: { below: "Write a message" }
 - inputText: "Are you coming?"
 - scrollUntilVisible: { element: "Send" }
+- waitForAnimationToEnd
 - tapOn: "Send"
 - extendedWaitUntil: { visible: "Are you coming.*", timeout: 30000 }
 - runScript: { file: other.js, env: { STEP: rivalReplies } }
 - extendedWaitUntil: { visible: "On my way now", timeout: 30000 }
 - takeScreenshot: 23-chat
 - scrollUntilVisible: { element: "Mark as done", direction: UP }
+- waitForAnimationToEnd
 - tapOn: "Mark as done"
 - tapOn: "(?i)yes"
 - extendedWaitUntil: { visible: "You confirmed.*", timeout: 30000 }
 - runScript: { file: other.js, env: { STEP: rivalDone } }
 - extendedWaitUntil: { visible: "All done!", timeout: 30000 }
 - scrollUntilVisible: { element: "Send review" }
+- waitForAnimationToEnd
 - tapOn: "5 of 5|5"
 - takeScreenshot: 24-review
 - tapOn: "Send review"
 - extendedWaitUntil: { visible: "Finished and reviewed.*", timeout: 30000 }
 # Hire the same person again: save them, ask them by name, choose tomorrow at 10:00.
 - scrollUntilVisible: { element: ".*See profile.*", direction: UP }
+- waitForAnimationToEnd
 - tapOn: ".*See profile.*"
 - extendedWaitUntil: { visible: "Save worker|Saved", timeout: 30000 }
 - runFlow: { when: { visible: "Saved" }, commands: [{ tapOn: "Saved" }, { extendedWaitUntil: { visible: "Save worker", timeout: 20000 } }] } # An earlier run saved them.
@@ -85,6 +90,7 @@ appId: rw.pointme.app
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "Here is what we understood", timeout: 60000 }
 - scrollUntilVisible: { element: "Choose a day", centerElement: true }
+- waitForAnimationToEnd
 - tapOn: "Choose a day"
 - extendedWaitUntil: { visible: "Tomorrow", timeout: 10000 }
 - takeScreenshot: 26-choose-day
@@ -110,6 +116,7 @@ appId: rw.pointme.app
 - takeScreenshot: 27-asked
 - runScript: { file: other.js, env: { STEP: rivalWasAsked } }
 - scrollUntilVisible: { element: "Cancel job" }
+- waitForAnimationToEnd
 - tapOn: "Cancel job"
 - extendedWaitUntil: { visible: "Cancel this job.*", timeout: 10000 }
 - tapOn: { text: "(?i)cancel job", index: 0 }
