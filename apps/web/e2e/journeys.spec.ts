@@ -157,6 +157,51 @@ test('client, worker and staff: from request to review, then a report', async ({
   await expect(client.getByText('Our team is looking into this')).toHaveCount(0);
 });
 
+test('voice note: a client speaks instead of writing, and only the chosen worker keeps hearing it', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const client = await person(browser, '0780000002', 'Aline Client');
+  const worker = await person(browser, '0780000003', 'Eric Plumber');
+  await becomeWorker(worker);
+  await client.goto('/app/new');
+  await client.getByRole('button', { name: 'Record a voice note' }).click();
+  await expect(client.getByText('Recording. 0:02 of 1:00')).toBeVisible();
+  await look(client, 'voice-recording');
+  await client.getByRole('button', { name: 'Stop' }).click();
+  // Heard before it is sent, and it can be thrown away.
+  await client.getByRole('button', { name: /^Play voice note, 0:0/ }).click();
+  await expect(client.getByRole('button', { name: 'Pause voice note' })).toBeVisible();
+  await client.getByRole('button', { name: 'Remove' }).click();
+  await client.getByRole('button', { name: 'Record a voice note' }).click();
+  await expect(client.getByText('Recording. 0:02 of 1:00')).toBeVisible();
+  await client.getByRole('button', { name: 'Stop' }).click();
+  await client.getByLabel('Choose the kind of work').selectOption('plumbing');
+  await look(client, 'voice-ready');
+  await client.getByRole('button', { name: 'Continue' }).click();
+  await expect(client.getByRole('heading', { name: 'Check your request' })).toBeVisible();
+  await expect(client.getByLabel('Title')).toHaveValue('Plumbing: voice note');
+  await client.getByLabel('Neighbourhood').fill('Kimironko');
+  await client.getByRole('button', { name: 'Use my location' }).click();
+  await client.getByRole('button', { name: 'Send to nearby workers' }).click();
+  await expect(client.getByText('Asking people nearby')).toBeVisible();
+  await expect(client.getByRole('button', { name: /^Play voice note/ })).toBeVisible();
+  await look(client, 'voice-client-job');
+
+  await worker.goto('/app/work');
+  const card = worker.getByRole('listitem').filter({ hasText: 'Plumbing: voice note' });
+  const heard = worker.waitForResponse((r) => r.url().endsWith('/voice'));
+  await card.getByRole('button', { name: /^Play voice note/ }).click();
+  expect((await heard).headers()['cache-control']).toBe('no-store');
+  await expect(card.getByRole('button', { name: 'Pause voice note' })).toBeVisible();
+  // The microphone sound really made the trip: a recording of silence would be all one value.
+  expect(await worker.evaluate(async (u) => new Set(new Uint8Array(await (await fetch(u)).arrayBuffer()).slice(58)).size, (await heard).url())).toBeGreaterThan(20);
+  await look(worker, 'voice-worker-feed');
+  await client.getByRole('button', { name: 'Remove voice note' }).click();
+  await expect(client.getByRole('button', { name: 'Record a voice note' })).toBeVisible();
+  expect(await worker.evaluate(async (u) => (await fetch(u)).status, (await heard).url())).toBe(404);
+  await client.getByRole('button', { name: 'Cancel job' }).click();
+  await expect(client.getByRole('link', { name: 'Post it again' })).toBeVisible();
+});
+
 test('paywall: free jobs used, a declined payment gives nothing, a paid plan opens offers', async ({ browser }) => {
   const worker = await person(browser, '0780000009', 'Jean Declined', DESK); // sandbox payments decline numbers ending in 9
   await becomeWorker(worker);

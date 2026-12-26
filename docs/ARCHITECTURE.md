@@ -17,7 +17,7 @@ The mobile app calls the API directly. The browser calls the web app's `/api` ga
 |---|---|
 | `auth` | Phone codes, short access tokens, rotating refresh tokens |
 | `users` | Profile, worker profile, nearby workers, export and erasure |
-| `jobs` | Posting, offers, matching, completion, chat, reviews, reports, photos |
+| `jobs` | Posting, offers, matching, completion, chat, reviews, reports, photos, voice notes |
 | `billing` | Plans, checkout, payment confirmation |
 | `alerts` | Stored alerts, sent by push in the reader's language |
 | `realtime` | Socket.IO events. They only say "reload" and never carry a decision. |
@@ -27,7 +27,7 @@ The mobile app calls the API directly. The browser calls the web app's `/api` ga
 
 ## Data
 
-`users` 1:1 `worker_profiles`. `jobs` belong to a client and, once matched, a worker. `offers`, `messages`, `reviews`, `reports` and `job_photos` belong to a job. `payments` create `subscriptions`. `alerts` belong to a user. `audit_logs` cannot be changed or deleted: a database trigger refuses it.
+`users` 1:1 `worker_profiles`. `jobs` belong to a client and, once matched, a worker. `offers`, `messages`, `reviews`, `reports`, `job_photos` and `job_voices` belong to a job. `payments` create `subscriptions`. `alerts` belong to a user. `audit_logs` cannot be changed or deleted: a database trigger refuses it.
 
 The schema changes only through migrations in `apps/api/src/db/migrations`. A test checks that the entities and migrations agree.
 
@@ -36,6 +36,7 @@ The schema changes only through migrations in `apps/api/src/db/migrations`. A te
 | Action | Client of the job | Matched worker | Other worker | Staff |
 |---|---|---|---|---|
 | See an open job, approximate place and photos | Yes | Yes | Yes | No |
+| Hear the voice note | Always | While matched | While the job is open, with a worker profile | No |
 | See the exact place and phone number | Own place always, worker's phone while matched | While matched | No | Phone numbers in a report |
 | See offers | All | Own | Own | No |
 | Accept an offer | Yes | No | No | No |
@@ -69,7 +70,7 @@ All routes start with `/v1` and need a token unless marked public. Errors are `{
 | Account | `GET PATCH DELETE /me`, `GET /me/export`, `PUT /me/worker`, `POST DELETE /me/push-tokens` |
 | People | `GET /workers/nearby`, `GET /people/:id` |
 | Jobs | `POST /ai/draft-job`, `POST /jobs`, `GET /jobs/mine`, `GET /jobs/nearby`, `GET /jobs/:id` |
-| Job actions | `POST /jobs/:id/offers`, `/offers/:offerId/accept`, `/done`, `/cancel`, `/reviews`, `/messages`, `/photos` |
+| Job actions | `POST /jobs/:id/offers`, `/offers/:offerId/accept`, `/done`, `/cancel`, `/reviews`, `/messages`, `/photos`, `/voice` |
 | Safety | `POST /reports` |
 | Plans | `GET /billing/plans`, `POST /billing/checkout`, `POST /billing/payments/:id/confirm` |
 | Alerts | `GET /alerts`, `POST /alerts/read` |

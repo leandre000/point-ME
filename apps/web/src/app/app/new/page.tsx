@@ -1,10 +1,11 @@
 'use client';
-import { CATEGORIES, formatRwf, fromKigali, KIGALI, MAX_DAYS_AHEAD, MAX_PHOTOS, toKigali, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
+import { CATEGORIES, formatRwf, fromKigali, KIGALI, MAX_DAYS_AHEAD, MAX_PHOTOS, toKigali, getCategory, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
 import { useRouter } from 'next/navigation';
 import { use, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { MapPicker, type Spot } from '@/components/map';
 import { ErrorNote, Notice, PriceStepper, useAction, useApi } from '@/components/ui';
+import { VoicePlayer, VoiceRecorder, blobSeconds } from '@/components/voice';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { shrinkPhoto } from '@/lib/photo';
@@ -16,6 +17,10 @@ export default function NewJob({ searchParams }: { searchParams: Promise<{ ask?:
   const { t, locale } = useT();
   const { busy, error, setError, run } = useAction();
   const [text, setText] = useState('');
+  const [voice, setVoice] = useState<Blob | null>(null);
+  /** Chosen by the person when they speak instead of writing, because we do not listen to the recording. */
+  const [spoken, setSpoken] = useState<CategoryId | ''>(chosen?.id ?? '');
+  const onlyVoice = Boolean(voice) && !text.trim();
   const [draft, setDraft] = useState<JobDraft | null>(null);
   const [price, setPrice] = useState(0);
   /** Empty unless the client picks a day. Kept as typed, in Kigali time. */
@@ -31,8 +36,10 @@ export default function NewJob({ searchParams }: { searchParams: Promise<{ ask?:
   const near = useApi<WorkerNearView[]>(draft ? `/workers/nearby?lat=${spot?.lat ?? KIGALI.lat}&lng=${spot?.lng ?? KIGALI.lng}&radiusKm=${spot ? 5 : 15}&category=${draft.category}` : null);
 
   const locate = () => navigator.geolocation.getCurrentPosition((p) => { setSpot({ lat: p.coords.latitude, lng: p.coords.longitude }); setPlaceNote(''); }, () => setPlaceNote(t('noLocation')), { timeout: 15_000 });
+  const voiceTitle = (c: CategoryId) => `${getCategory(c).label[locale]}: ${t('voiceNote').toLowerCase()}`;
   const read = () => run(async () => {
-    const heard = await api<JobDraft>('POST', '/ai/draft-job', { text });
+    const heard = await api<JobDraft>('POST', '/ai/draft-job', onlyVoice ? { category: spoken } : { text });
+    if (onlyVoice) heard.title = voiceTitle(heard.category);
     const d = chosen && heard.category === 'other' ? { ...heard, category: chosen.id } : heard; // The words win over the link they came from.
     setDraft(d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = crypto.randomUUID(); window.scrollTo(0, 0);
   });
@@ -44,7 +51,9 @@ export default function NewJob({ searchParams }: { searchParams: Promise<{ ask?:
       const j = await api<JobView>('POST', '/jobs', { category: draft.category, title: draft.title, description: text, suggestedPrice: price, urgency: dated ? 'flexible' : draft.urgency, ...(dated ? { startsAt: fromKigali(day) } : {}), ...(asked ? { askedWorkerId: asked.id } : {}), area, requestKey: requestKey.current, ...spot });
       let failed = false;
       for (const p of photos.slice(j.photos.length)) await api('POST', `/jobs/${j.id}/photos`, p.blob).catch(() => { failed = true; });
-      router.push(`/app/jobs/${j.id}${failed ? '?photo=failed' : ''}`);
+      let unheard = false;
+      if (voice && !j.voice) await api('POST', `/jobs/${j.id}/voice`, voice).catch(() => { unheard = true; });
+      router.push(`/app/jobs/${j.id}${failed || unheard ? `?${new URLSearchParams({ ...(failed ? { photo: 'failed' } : {}), ...(unheard ? { voice: 'failed' } : {}) })}` : ''}`);
     });
   };
 
@@ -52,19 +61,22 @@ export default function NewJob({ searchParams }: { searchParams: Promise<{ ask?:
     <form className="mx-auto grid max-w-xl gap-5" onSubmit={(e) => { e.preventDefault(); void read(); }}>
       <h1 className="text-4xl">{t('describe')}</h1>
       {asked && <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice>}
-      <label className="grid gap-2 font-medium">{t('ownWords')}<textarea className="field min-h-36" value={text} onChange={(e) => setText(e.target.value)} minLength={5} maxLength={500} placeholder={t('describeHint')} required /></label>
+      <label className="grid gap-2 font-medium">{t('ownWords')}<textarea className="field min-h-36" value={text} onChange={(e) => setText(e.target.value)} minLength={5} maxLength={500} placeholder={t('describeHint')} required={!voice} /></label>
+      <section className="grid gap-3" aria-labelledby="say"><p id="say" className="font-medium">{t('orSayIt')}</p><VoiceRecorder value={voice} onChange={setVoice} /></section>
+      {onlyVoice && <label className="grid gap-2 font-medium">{t('chooseKind')}<select className="field" value={spoken} onChange={(e) => setSpoken(e.target.value as CategoryId)} required><option value="" disabled>{t('kindOfWork')}</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label[locale]}</option>)}</select></label>}
       <ErrorNote code={error} /><button className="btn btn-main" disabled={busy}>{busy ? t('loading') : t('continue')}</button>
     </form>
   );
   return (
     <form className="mx-auto grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); post(); }}>
-      <div><h1 className="text-4xl">{t('understood')}</h1><p className="mt-2 text-slate">{t('canChange')}</p></div>
+      <div><h1 className="text-4xl">{t(onlyVoice ? 'checkRequest' : 'understood')}</h1><p className="mt-2 text-slate">{t('canChange')}</p></div>
       {asked && <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice>}
       {draft.safetyNote && <Notice>{t('safetyWarning')} <a href="tel:112" className="inline-block py-2 font-bold underline">{t('call112')}</a></Notice>}
       <label className="grid gap-2 font-medium">{t('title')}<input className="field" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} minLength={5} maxLength={80} required /></label>
       <label className="grid gap-2 font-medium">{t('ownWords')}<textarea className="field" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} /></label>
+      {voice && <VoicePlayer from={voice} seconds={blobSeconds(voice)} />}
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="grid gap-2 font-medium">{t('kindOfWork')}<select className="field" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value as JobDraft['category'] })}>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label[locale]}</option>)}</select></label>
+        <label className="grid gap-2 font-medium">{t('kindOfWork')}<select className="field" value={draft.category} onChange={(e) => { const next = e.target.value as CategoryId; setDraft({ ...draft, category: next, title: draft.title === voiceTitle(draft.category) ? voiceTitle(next) : draft.title }); }}>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label[locale]}</option>)}</select></label>
         <label className="grid gap-2 font-medium">{t('when')}<select className="field" value={dated ? 'day' : draft.urgency} onChange={(e) => { const v = e.target.value; setDated(v === 'day'); if (v !== 'day') setDraft({ ...draft, urgency: v as JobDraft['urgency'] }); }}>{(['now', 'today', 'flexible'] as const).map((u) => <option key={u} value={u}>{t(u)}</option>)}<option value="day">{t('chooseDay')}</option></select></label>
         {dated && <label className="grid gap-2 font-medium sm:col-start-2">{t('startTime')}<input className="field" type="datetime-local" value={day} min={toKigali(new Date(Date.now() + 2 * 3_600_000))} max={toKigali(new Date(Date.now() + (MAX_DAYS_AHEAD * 24 - 1) * 3_600_000))} onChange={(e) => setDay(e.target.value)} required /></label>}
       </div>

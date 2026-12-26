@@ -17,11 +17,11 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 async function run<T>(method: Method, path: string, body: unknown, quiet: boolean): Promise<T> {
-  const photo = body instanceof Blob;
+  const file = body instanceof Blob;
   let res: Response;
   try {
     // Free hosting can take most of a minute to wake up.
-    res = await fetch(`/api${path}`, { method, headers: photo ? { 'content-type': 'image/jpeg' } : body ? { 'content-type': 'application/json' } : {}, body: photo ? body : body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(75_000) });
+    res = await fetch(`/api${path}`, { method, headers: file ? { 'content-type': body.type } : body ? { 'content-type': 'application/json' } : {}, body: file ? body : body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(75_000) });
   } catch { throw new RequestError('NETWORK', 0); }
   const data: unknown = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {

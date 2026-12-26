@@ -6,6 +6,7 @@ import { Icon } from '@/components/icon';
 import { OfferForm } from '@/components/offer-form';
 import { Arrive } from '@/components/site/motion';
 import { ErrorNote, Notice, Person, PhotoStrip, Pim, STATUS, useAction, useApi, Waiting } from '@/components/ui';
+import { VoicePlayer, VoiceRecorder } from '@/components/voice';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/me';
@@ -63,6 +64,15 @@ function TellSomeone({ job }: { job: JobView }) {
   return <section className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"><p className="text-slate">{copied ? <span role="status">{t('copied')}</span> : t('tellSomeoneHint')}</p><button className="btn btn-line" onClick={() => void tell()}><Icon name="share" />{t('tellSomeone')}</button></section>;
 }
 
+/** The client can add a voice note later, or take back what they said. */
+function VoiceEdit({ job, onChange }: { job: JobView; onChange: (j: JobView) => void }) {
+  const { t } = useT();
+  const { busy, error, run } = useAction();
+  const [voice, setVoice] = useState<Blob | null>(null);
+  if (job.voice) return <div className="grid gap-3"><button className="btn btn-line justify-self-start" disabled={busy} onClick={() => { if (confirm(t('confirmRemoveVoice'))) void run(async () => onChange(await api<JobView>('DELETE', `/jobs/${job.id}/voice`))); }}><Icon name="trash" />{t('removeVoice')}</button><ErrorNote code={error} /></div>;
+  return <div className="grid gap-3"><VoiceRecorder value={voice} onChange={setVoice} />{voice && <button className="btn btn-main justify-self-start" disabled={busy} onClick={() => void run(async () => { onChange(await api<JobView>('POST', `/jobs/${job.id}/voice`, voice)); setVoice(null); })}>{t('sendVoice')}</button>}<ErrorNote code={error} /></div>;
+}
+
 function Review({ job, onSent }: { job: JobView; onSent: (j: JobView) => void }) {
   const { t } = useT();
   const { busy, error, run } = useAction();
@@ -78,9 +88,9 @@ function Review({ job, onSent }: { job: JobView; onSent: (j: JobView) => void })
   );
 }
 
-export default function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ photo?: string }> }) {
+export default function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ photo?: string; voice?: string }> }) {
   const { id } = use(params);
-  const photoFailed = use(searchParams).photo === 'failed';
+  const failed = use(searchParams);
   const { t, locale } = useT();
   const { me } = useMe();
   const { data: job, setData, error: loadError, reload } = useApi<JobView>(`/jobs/${id}`, 6000);
@@ -97,12 +107,14 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
   const addPhoto = (file: File | undefined) => { if (file) void run(async () => { const blob = await shrinkPhoto(file); if (!blob) { setError('PHOTO_INVALID'); return; } setData(await api<JobView>('POST', `/jobs/${id}/photos`, blob)); }); };
   return (
     <div className="grid gap-5">
-      {loadError && <ErrorNote code={loadError} />}{photoFailed && client && <Notice>{t('photoFailed')}</Notice>}
+      {loadError && <ErrorNote code={loadError} />}{failed.photo === 'failed' && client && <Notice>{t('photoFailed')}</Notice>}{failed.voice === 'failed' && client && !job.voice && <Notice>{t('voiceFailed')}</Notice>}
       <section className="card grid gap-4"><div><p className="text-sm text-slate">{job.area}. {t(STATUS[job.status])}</p><h1 className="mt-1 text-4xl break-words">{job.title}</h1></div>
         {job.description && job.description !== job.title && <p className="break-words text-slate">{job.description}</p>}
         <div><p className="font-display text-3xl font-bold">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</p>{agreed && <p className="text-slate">{t('priceParts', agreed)}</p>}</div>
         {job.startsAt && <p className="flex items-center gap-2 font-semibold"><Icon name="calendar" className="text-moss" />{t('startsOn', { when: momentText(locale, job.startsAt) })}</p>}
+        {job.voice && <VoicePlayer key={job.voice.id} from={`/api/jobs/${id}/voice`} seconds={job.voice.seconds} />}
         <PhotoStrip jobId={id} photos={job.photos} />
+        {client && (job.status === 'open' || job.status === 'matched') && <VoiceEdit job={job} onChange={setData} />}
         {client && (job.status === 'open' || job.status === 'matched') && job.photos.length < 3 && <label className="btn btn-line justify-self-start focus-within:outline-3 focus-within:outline-moss"><Icon name="camera" />{t('addPhoto')}<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { addPhoto(e.target.files?.[0]); e.target.value = ''; }} /></label>}
         {party && other && (live || job.status === 'completed') && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4"><Person p={other} link /><div className="flex flex-wrap gap-3">{job.contactPhone && <a className="btn btn-dark" href={`tel:${job.contactPhone}`}><Icon name="phone" />{t('call')} {job.contactPhone}</a>}{job.role === 'worker' && job.exactLocation && <a className="btn btn-line" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${job.lat},${job.lng}`}><Icon name="route" />{t('directions')}</a>}</div></div>}
         {client && live && <TellSomeone job={job} />}

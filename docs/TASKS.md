@@ -18,4 +18,6 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 13 | New public site, icons and motion | axe passes at phone and desktop width | FR-65 | Done |
 | 14 | Ready for the stores | Bundle, target and permission checks pass, iPhone build opens | - | Done up to what needs paid accounts: B11, B12 |
 | 15 | Pipeline: image scan, package review, uptime check | They run on GitHub | NF-03, NF-09 | Done |
+| 16 | Labour and materials apart in a price | API, browser and emulator tests pass | FR-66 | Done on the web, app in review |
+| 17 | Voice note instead of writing | API, browser and emulator tests pass | FR-67 | Done on the web, app next |
 | 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | Done. What is left needs the owner: see `BLOCKERS.md` |
