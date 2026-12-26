@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 /**
- * A bucket for the tests. In CI it is MinIO (S3_TEST_ENDPOINT). Without that, a few lines that answer the four requests we use, so the tests run on any computer.
+ * A bucket for the tests. In CI it is SeaweedFS (S3_TEST_ENDPOINT, scripts/test-bucket.sh). Without that, a few lines that answer the four requests we use, so the tests run on any computer.
  * Only the bucket `pointme-files` exists, so a test can act out a failure by asking for another one.
  */
 export async function bucket() {

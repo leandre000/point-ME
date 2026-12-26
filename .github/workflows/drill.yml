@@ -62,8 +62,7 @@ jobs:
       - name: A whole night of backups, with a local bucket, and an old backup that must go
         env: { BACKUP_ENDPOINT: "http://localhost:9000", BACKUP_BUCKET: backups, AWS_ACCESS_KEY_ID: pointme, AWS_SECRET_ACCESS_KEY: pointme-local, AWS_DEFAULT_REGION: eu-central-1 }
         run: |
-          docker run -d --name bucket -p 9000:9000 -e MINIO_ROOT_USER=pointme -e MINIO_ROOT_PASSWORD=pointme-local minio/minio:RELEASE.2025-04-22T22-12-26Z server /data
-          for i in $(seq 40); do curl -sf localhost:9000/minio/health/ready && break; sleep 1; done
+          sh scripts/test-bucket.sh
           list() { aws s3 ls s3://backups/daily/ --endpoint-url $BACKUP_ENDPOINT; }
           aws s3 mb s3://backups --endpoint-url $BACKUP_ENDPOINT
           for day in 45 29; do echo old | aws s3 cp - "s3://backups/daily/$(date -u -d "$day days ago" +%F).dump.gpg" --endpoint-url $BACKUP_ENDPOINT; done

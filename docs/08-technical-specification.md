@@ -55,7 +55,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 
 **Why Neon and not Render's database?** Render's free database is deleted 30 days after it is created.
 
-**Why Neon and not MinIO or R2?** MinIO is software you must host and protect yourself, so it is for your own computer and the tests. R2 works with the same code, but asks for a card.
+**Why Neon and not MinIO, SeaweedFS or R2?** The first two are software you must host and protect yourself. SeaweedFS is used on your own computer and in the tests. R2 works with the same code, but asks for a card.
 
 **Why not Supabase or Neon for sign-in?** Either would work. Keeping sessions in NestJS avoids tying every user account to one host.
 

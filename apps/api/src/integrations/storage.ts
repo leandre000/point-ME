@@ -10,7 +10,7 @@ const TYPES: Record<string, string> = { m4a: 'audio/mp4', webm: 'audio/webm', wa
 const BATCH = 1000; // The most one delete request may name.
 
 /**
- * Photos and voice notes in a private S3-compatible bucket: Neon on the live site, MinIO on your own computer.
+ * Photos and voice notes in a private S3-compatible bucket: Neon on the live site, SeaweedFS on your own computer.
  * Without the S3_ settings they stay in the database.
  *
  * A file and its row cannot change in one transaction. So a removal is first written to `file_removals`, together with the change to the row,
@@ -28,7 +28,7 @@ export class StorageService {
     const c = config();
     const sdk = await import('@aws-sdk/client-s3');
     this.s3 ??= new sdk.S3Client({
-      endpoint: c.S3_ENDPOINT!, region: c.S3_REGION, forcePathStyle: true, // Neon and MinIO have no address per bucket.
+      endpoint: c.S3_ENDPOINT!, region: c.S3_REGION, forcePathStyle: true, // Neon and SeaweedFS have no address per bucket.
       credentials: { accessKeyId: c.S3_ACCESS_KEY_ID!, secretAccessKey: c.S3_SECRET_ACCESS_KEY! },
       requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
       requestHandler: { connectionTimeout: 5_000, requestTimeout: 15_000 },

@@ -11,11 +11,10 @@ services:
   storage:
     profiles: [storage]
     # Any S3-compatible server works. This is a fixed release so builds stay repeatable; it is for local use only.
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
-    command: server /data --console-address :9001
-    environment: { MINIO_ROOT_USER: pointme, MINIO_ROOT_PASSWORD: pointme-local }
-    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
-    volumes: ["storage:/data"]
+    image: chrislusf/seaweedfs:4.59
+    command: server -dir=/data -s3 -s3.port=9000 -s3.config=/etc/s3.json -master.volumeSizeLimitMB=64
+    ports: ["127.0.0.1:9000:9000"]
+    volumes: ["storage:/data", "./scripts/test-bucket.json:/etc/s3.json:ro"]
   api:
     profiles: [full]
     build: { context: ., dockerfile: apps/api/Dockerfile }
