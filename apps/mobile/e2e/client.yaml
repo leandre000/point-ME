@@ -31,8 +31,13 @@ appId: rw.pointme.app
 - tapOn: "RWF" # Closes the keyboard.
 - scrollUntilVisible: { element: "Neighbourhood", centerElement: true }
 - waitForAnimationToEnd # A tap on a page that still glides only stops it, and the text is lost.
-- tapOn: { below: "Neighbourhood" }
-- inputText: "Kimironko"
+- retry: # A slow emulator sometimes loses the tap. A person sees the empty box and taps again.
+    maxRetries: 2
+    commands:
+      - tapOn: { below: "Neighbourhood" }
+      - eraseText: 30
+      - inputText: "Kimironko"
+      - assertVisible: "Kimironko" # The box shows what was typed, not its example.
 - extendedWaitUntil: { visible: "Neighbourhood", timeout: 5000 } # The keyboard must not cover the box.
 - tapOn: "Neighbourhood" # Closes the keyboard.
 - scrollUntilVisible: { element: "Use my location", centerElement: true }
