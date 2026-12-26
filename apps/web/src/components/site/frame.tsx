@@ -8,7 +8,7 @@ import { site } from './text';
 
 export function SiteHeader({ l, dark = false }: { l: Locale; dark?: boolean }) {
   return (
-    <header className="mx-auto flex max-w-6xl items-center justify-between gap-1 px-5 py-4 sm:py-5">
+    <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-5 py-4 sm:py-5">
       <Link href="/" aria-label={t(l, 'home')}><Logo light={dark} /></Link>
       <nav className="flex min-w-0 items-center sm:gap-3" aria-label={t(l, 'menu')}>
         <Link href="/get" aria-label={t(l, 'getApp')} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full font-medium sm:px-4 ${dark ? 'hover:bg-white/10' : 'hover:bg-mist'}`}><Icon name="download" className="sm:hidden" /><span className="max-sm:hidden">{t(l, 'getApp')}</span></Link>

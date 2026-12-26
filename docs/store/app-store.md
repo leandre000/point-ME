@@ -5,7 +5,7 @@ Prepared, not submitted. The iPhone app builds and opens on a simulator in GitHu
 | Field | Text |
 |---|---|
 | Name | PointMe |
-| Subtitle (30 max) | Skilled hands near you |
+| Subtitle (30 max) | Find a good worker near you |
 | Category | Lifestyle, then Utilities |
 | Keywords (100 max) | plumber,electrician,cleaner,handyman,repair,Kigali,Rwanda,home,painter,carpenter |
 | Support address | https://pointme-web-pi.vercel.app/help |

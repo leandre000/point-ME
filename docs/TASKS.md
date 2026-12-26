@@ -30,8 +30,8 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 26 | Phase 7: Kinyarwanda review sheet | Import script tested, CI fails on a missing text | FR-08, FR-87 | Built. The review itself needs a person (B6) |
 | 27 | Phase 8: speed, pipeline, documents | Budgets checked in CI | NF-01, NF-02, NF-09 to NF-11 | Built |
 | 28 | Final brief, phase 1: simple landing page | One question, one pin, checked at 360, 768 and 1280 px in three languages | FR-78 | Built |
-| 29 | Final brief, phase 2: natural Kinyarwanda | Every text reviewed, word list written, nothing cut off | FR-08 | Next |
-| 30 | Final brief, phase 3: app design and themes | Contrast test passes for every theme | FR-79 | Not started |
+| 29 | Final brief, phase 2: natural Kinyarwanda | Every text reviewed, word list written, nothing cut off | FR-08 | Built. The approval itself needs a person (B6) |
+| 30 | Final brief, phase 3: app design and themes | Contrast test passes for every theme | FR-79 | Next |
 | 31 | Final brief, phase 4: help and support requests | A visitor can ask for help and staff can answer | FR-85 | Not started |
 | 32 | Final brief, phase 5: roles and admin | Every admin route refuses every wrong role | - | Not started |
 | 33 | Final brief, phase 6: security, logs, pipeline | Threat list with tests | NF-03, NF-09 | Not started |
