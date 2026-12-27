@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { apply, fromCsv, looseText, plan, readTexts, toCsv } from './kinyarwanda.mjs';
@@ -38,4 +39,10 @@ test('refuses a correction it cannot trust', () => {
   const { rows } = readTexts(FILE, CODE);
   const p = plan([HEAD, line('i18n:text.hello', 'Muraho {name}', 'Mwiriwe', 'yes'), line('i18n:text.bye', 'an older text', 'Turaza', 'yes'), line('i18n:text.gone', 'x', 'y', 'yes'), line('i18n:text.bye', 'Murabeho', '<b>Turaza</b>', 'yes')], rows);
   assert.equal(p.changes.length, 0); assert.equal(p.problems.length, 4);
+});
+test('words we replaced do not come back (docs/kinyarwanda-words.md)', () => {
+  const texts = ['i18n', 'help', 'catalog'].flatMap((f) => { const file = `packages/shared/src/${f}.ts`; return readTexts(file, readFileSync(file, 'utf8')).rows; });
+  assert.ok(texts.length > 400);
+  const old = /amaboko meza|gukanguka|ubumenyi|gafungwa|abakozi ba PointMe|itsinda ryacu/i;
+  assert.deepEqual(texts.filter((r) => old.test(r.rw)).map((r) => r.key), []);
 });

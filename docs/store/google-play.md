@@ -5,7 +5,7 @@ Prepared, not submitted. Check every line against the final app before you send 
 | Field | Text |
 |---|---|
 | App name | PointMe |
-| Short description (80 max) | Find a skilled worker near you in Kigali and agree a price together. |
+| Short description (80 max) | Find a good worker near you in Kigali and agree a price together. |
 | Category | House and home |
 | Contact email | iamshemaleandre@gmail.com |
 | Privacy policy | https://pointme-web-pi.vercel.app/privacy (a draft until a lawyer reviews it) |

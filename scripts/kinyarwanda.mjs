@@ -12,6 +12,10 @@ const HEAD = ['key', 'where it appears', 'English', 'current Kinyarwanda', 'corr
 const LANGS = ['en', 'rw', 'fr'];
 /** Words people may type in a search. They are never shown, so there is nothing to review. */
 const HIDDEN = new Set(['keywords', 'words']);
+/** The texts people see most: first screens, posting a job, choosing, working. They come first in the sheet. */
+const MOST_SEEN = ['text.tagline', 'text.intro', 'site.lead', 'site.search', 'site.go', 'text.signIn', 'text.signInHint', 'text.sendCode', 'text.needHelp', 'text.offerHelp', 'text.describe', 'text.ownWords', 'text.kindOfWork', 'text.when', 'text.wouldPay', 'text.guideHint', 'text.exactPlace', 'text.placeHint', 'text.post', 'text.asking',
+  'text.statusOpen', 'text.offers', 'text.chooseWho', 'text.accept', 'text.confirmAccept', 'text.statusMatched', 'text.call', 'text.chat', 'text.done', 'text.bothConfirm', 'text.howWasIt', 'text.sendReview', 'text.jobsNear', 'text.offerSkills', 'text.offerSkillsHint', 'text.sendOffer', 'text.plan', 'text.alerts', 'text.waking', 'text.safety'];
+const rank = (key) => { const i = MOST_SEEN.indexOf(key.replace(/^[^:]*:/, '')); return i < 0 ? MOST_SEEN.length : i; };
 const slash = (p) => p.replaceAll('\\', '/');
 const marks = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
 const plainString = (n) => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n);
@@ -127,7 +131,7 @@ function main(mode, dry) {
   const sheetPath = 'docs/kinyarwanda-review.csv';
   const files = globSync(['packages/shared/src/**/*.ts', 'apps/{web,mobile,api}/src/**/*.{ts,tsx}']).map(slash).filter((f) => !/\.spec\.|\.d\.ts$/.test(f)).toSorted();
   const read = files.map((f) => readTexts(f, readFileSync(f, 'utf8')));
-  const texts = read.flatMap((r) => r.rows);
+  const texts = read.flatMap((r) => r.rows).toSorted((a, b) => rank(a.key) - rank(b.key));
   const problems = [...read.flatMap((r) => r.problems), ...files.filter((f) => f.endsWith('.tsx') && !f.includes('/admin/')).flatMap((f) => looseText(f, readFileSync(f, 'utf8')))];
   const seen = new Set(); for (const r of texts) { if (seen.has(r.key)) problems.push(`${r.key} is used twice`); seen.add(r.key); }
   const old = existsSync(sheetPath) ? fromCsv(readFileSync(sheetPath, 'utf8')) : [];
