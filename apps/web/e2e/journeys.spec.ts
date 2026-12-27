@@ -322,8 +322,8 @@ test('refusals: signed out, unknown address, wrong code, not staff', async ({ pa
   await look(page, 'login-wrong-code');
   const client = await person(browser, '0780000005', 'Uwase Client');
   await client.goto('/admin');
-  await expect(client.getByText('Reports to resolve')).toHaveCount(0);
-  await expect(client.locator('p[role=alert]')).toBeVisible();
+  await expect(client.getByText('This page is for PointMe staff.')).toBeVisible();
+  await expect(client.getByRole('navigation', { name: 'Staff pages' })).toHaveCount(0);
 });
 
 test('client, worker and staff: from request to review, then a report', async ({ browser }) => {
@@ -392,10 +392,11 @@ test('client, worker and staff: from request to review, then a report', async ({
   await client.getByRole('button', { name: 'Send report' }).click();
   await expect(client.getByText('Our team is looking into this')).toBeVisible();
 
-  await staff.reload();
+  await staff.goto('/admin/reports');
   await expect(staff.getByRole('button', { name: 'Resolve', exact: true })).toBeVisible();
   await look(staff, 'staff-desktop');
   await staff.getByLabel('What did you find and do?').fill('Called both people');
+  staff.once('dialog', (d) => void d.accept()); // Closing a report cannot be changed later, so the page asks once more.
   await staff.getByRole('button', { name: 'Resolve', exact: true }).click();
   await expect(staff.getByText('None open.')).toBeVisible();
   await client.reload();
