@@ -28,7 +28,7 @@ export class SupportService {
     if (repeated) return mineView(repeated);
     // Only a job of their own. Anything else is answered as if it did not exist.
     if (b.jobId && (!who || !await this.db.getRepository(Job).existsBy([{ id: b.jobId, clientId: who.id }, { id: b.jobId, workerId: who.id }]))) throw new AppError(404, 'NOT_FOUND', 'We could not find that job.');
-    await this.budget.takeRequest(b.email, from);
+    if (!this.tester(who)) await this.budget.takeRequest(b.email, from);
     const id = await this.db.transaction(async (tx) => {
       // Two sends in the same moment: the second waits here and finds the first.
       await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [b.requestKey]);
@@ -47,10 +47,10 @@ export class SupportService {
   }
 
   /** Writing again opens a solved request, and staff hear about it. */
-  async add(userId: string, id: string, body: string, from: string): Promise<SupportView> {
-    const own = await this.db.getRepository(SupportTicket).findOneBy({ id, userId });
+  async add(who: User, id: string, body: string, from: string): Promise<SupportView> {
+    const own = await this.db.getRepository(SupportTicket).findOneBy({ id, userId: who.id });
     if (!own) throw new AppError(404, 'NOT_FOUND', 'We could not find that request.');
-    await this.budget.takeRequest(own.email, from);
+    if (!this.tester(who)) await this.budget.takeRequest(own.email, from);
     await this.db.transaction(async (tx) => {
       const ticket = await tx.findOneOrFail(SupportTicket, { where: { id }, lock: { mode: 'pessimistic_write' } });
       await tx.insert(SupportMessage, { ticketId: id, body });
@@ -59,6 +59,9 @@ export class SupportService {
     void this.sendWaiting();
     return mineView(await this.load(id));
   }
+
+  /** Signed in as a listed test account, which needs the shared code. Only typing its address is not enough. */
+  private tester(who?: User): boolean { return Boolean(who?.loginEmail && this.email.isTest(who.loginEmail)); }
 
   private async load(id: string): Promise<SupportTicket> {
     const ticket = await this.db.getRepository(SupportTicket).findOne({ where: { id }, relations: { messages: true }, order: byTime });
@@ -156,7 +159,7 @@ export class SupportController {
   /** Open to everyone, also to someone who cannot sign in. */
   @Open() @Post() create(@CurrentUser() who: User | undefined, @Req() req: Request, @ZBody(supportSchema) b: SupportInput) { return this.svc.create(b, who, visitor(req)); }
   @ApiBearerAuth() @Get('mine') mine(@CurrentUser() u: User) { return this.svc.mine(u.id); }
-  @ApiBearerAuth() @Post(':id/messages') add(@CurrentUser() u: User, @Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @ZBody(supportReplySchema) b: { body: string }) { return this.svc.add(u.id, id, b.body, visitor(req)); }
+  @ApiBearerAuth() @Post(':id/messages') add(@CurrentUser() u: User, @Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @ZBody(supportReplySchema) b: { body: string }) { return this.svc.add(u, id, b.body, visitor(req)); }
 }
 
 const assignSchema = z.object({ to: z.uuid().nullable() });

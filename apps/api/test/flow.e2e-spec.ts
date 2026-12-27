@@ -464,6 +464,11 @@ describe('help requests', () => {
   it('limits requests from one address, and refuses empty, hidden or oversized text', async () => {
     for (let i = 0; i < 5; i++) await api().post('/v1/support').send(ask({ email: 'spam@example.com' })).expect(201);
     expect((await api().post('/v1/support').send(ask({ email: 'spam@example.com' })).expect(429)).body.code).toBe('SUPPORT_LIMIT');
+    // A signed-in test account may write more, for the live journeys. Typing its address without signing in changes nothing.
+    const tester = await login('Journey Tester'); await db.query('DELETE FROM email_counts');
+    for (let i = 0; i < 6; i++) await tester.post('/support', ask({ email: tester.email })).expect(201);
+    for (let i = 0; i < 5; i++) await api().post('/v1/support').send(ask({ email: tester.email })).expect(201);
+    await api().post('/v1/support').send(ask({ email: tester.email })).expect(429);
     await api().post('/v1/support').send(ask({ message: '\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b' })).expect(422);
     await api().post('/v1/support').send(ask({ message: 'x'.repeat(2001) })).expect(422);
     await api().post('/v1/support').send(ask({ topic: 'money' })).expect(422);
