@@ -47,11 +47,15 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 | A bad release | The live check runs after every merge. Production needs it green, and a person's approval | `live.yml`, `release.yml` |
 | Losing the database | An encrypted backup every night, restored the same night to prove it | `backup.yml`, `drill.yml` |
 
-## What happened on 26 December 2026
+## What happened on 26 and 27 December 2026
 
 At 22:36 UTC someone used the owner's GitHub access to add hidden code to five branches. It ran in the pipeline and in the website's builds, and on the test server from 22:38 to 22:50 UTC. The clean code was put back the same hour, and rewriting history is now blocked. The Android app that people could download was older and not touched.
 
-Still to do, because those secrets may have been read: change every secret of the test site (`BLOCKERS.md`). The guard above would have stopped the merge, but it cannot stop someone who also changes the pipeline. Two-step sign-in on GitHub does that.
+It happened again on 27 December at 02:28 UTC, through the same account: hidden code in five branches, `main` included. It ran on the test server from 02:30 to 03:26 UTC, in the pipeline and in the website's builds. It was found within the hour and undone with ordinary commits. The Android app that people can download was built before it.
+
+After that the owner secured the GitHub account and changed the secrets of the test site: database, photo storage, email, Google, MoMo, sign-in keys, the key between website and server, and the shared test code. The new ones were seen working.
+
+How the person got in is not known. The security log of the GitHub account names it. The guard above cannot stop someone who also changes the pipeline: only a closed account does that.
 
 ## Known and accepted
 

@@ -11,7 +11,7 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 | B6 | Native Kinyarwanda speaker (FR-08) | Every string exists as a first draft | See [Kinyarwanda, step by step](#kinyarwanda-step-by-step). |
 | B7 | Two low-cost Android phones (NF-02) | See HANDOVER for what was run | Install the APK and time the first usable screen. |
 | B8 | Data protection registration and lawyer review | Pages are marked as drafts | See your legal starter pack. |
-| B15 | Finish securing GitHub and change the secrets | The code is clean and guarded | See [Change the secrets, step by step](#change-the-secrets-step-by-step). |
+| B15 | Find out how someone got into GitHub | The account is secured and the secrets were changed on 27 December 2026 | In the security log, look at 27 December, 02:28 UTC. It names the token or app. Remove it if it is still there. |
 | B16 | Decide who checks an electrician's papers | Electrical jobs ask for a checked ID, not for a licence | Ask the regulator (RURA) what the law wants, then tell me the rule. |
 | B11 | Google Play account (one-time fee) | The APK can be downloaded from the website | See [google-play.md](store/google-play.md). A new personal account needs 12 testers for 14 days first. |
 | B12 | Apple Developer account (yearly fee) | iPhone users can add the website to their home screen | See [app-store.md](store/app-store.md). |
@@ -23,13 +23,13 @@ Email codes, Google sign-in, photo storage and nightly backups work on the test 
 
 ## Change the secrets, step by step
 
-On 26 December 2026 someone used your GitHub access and ran hidden code on the test server ([THREATS](THREATS.md)). Treat every secret it could read as known.
+Done on 27 December 2026, after someone twice used your GitHub access to run hidden code on the test server ([THREATS](THREATS.md)). Keep these steps for the next time.
 
 First close the door. On GitHub, open **Settings** of your account:
 
 1. **Password and authentication**: turn on two-factor authentication.
 2. **Developer settings**, **Personal access tokens**: delete every token you do not know. **Applications**: remove what you do not use. **SSH and GPG keys**: delete unknown keys.
-3. **Security log**: look at 26 December, 22:36 UTC. It names the way in.
+3. **Security log**: look at 26 December, 22:36 UTC, and 27 December, 02:28 UTC. It names the way in.
 4. Check your other repositories for scrambled code in files named `init` or in `postcss.config.mjs`.
 
 Then change these, one at a time. Never send a value in a chat. After each, the test site must still answer.

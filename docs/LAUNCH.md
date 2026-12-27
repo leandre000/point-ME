@@ -23,7 +23,7 @@
 
 | # | What | Needed | Cost |
 |---|---|---|---|
-| 1 | Finish securing GitHub: two-step sign-in, delete unknown tokens, apps and SSH keys. Then change the secrets of the test site ([THREATS](THREATS.md)) | **Before launch** | Free |
+| 1 | Read the GitHub security log for 27 December, 02:28 UTC, and remove the token or app it names. The account is secured and the secrets are changed, but how someone got in is not known ([THREATS](THREATS.md)) | **Before launch** | Free |
 | 2 | A fluent Kinyarwanda speaker reads the texts ([steps](BLOCKERS.md#kinyarwanda-step-by-step)) | **Before launch** | Free or a small fee |
 | 3 | A lawyer reads the terms and the privacy page, and you register with the data protection office (B8) | **Before launch** | Fee |
 | 4 | Say yes to paid hosting, then I set up production from `render.production.yaml`: its own server, database, bucket and secrets (B5) | **Before launch** | Monthly |
@@ -37,7 +37,7 @@
 
 ## 3. Known risks
 
-- **Someone had access to the GitHub account on 26 December 2026.** The code is clean again, but the secrets of the test site may have been read. Production must start with new ones.
+- **Someone used the GitHub account twice, on 26 and 27 December 2026.** The code is clean and the secrets of the test site are new. The way in is not known, so it could happen again. Production must start with its own secrets.
 - **300 emails a day** on the free plan. That is about 150 to 250 people signing in. Half of it is kept for sign-in codes. Google sign-in does not use it.
 - **The test site sleeps** after 15 quiet minutes, and the first visitor waits up to a minute. Paid hosting ends that.
 - **Never tried on a real iPhone.** It opens on a simulator only.

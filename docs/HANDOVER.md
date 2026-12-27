@@ -81,7 +81,7 @@ What I recommend next, and which paid plans to take when, is in the [roadmap](RO
 
 ## 7. What to do next, in order
 
-1. Finish securing GitHub and change the secrets ([BLOCKERS](BLOCKERS.md#change-the-secrets-step-by-step)).
+1. Read the GitHub security log for 27 December, 02:28 UTC, and remove the token or app it names (B15 in [BLOCKERS](BLOCKERS.md)).
 2. Read [LAUNCH](LAUNCH.md) and start the slow things now: MTN, the lawyer, the data protection office, the Kinyarwanda reader, Google Play.
 3. Try the app on your own phone and tell me what feels wrong.
 4. When you say yes to paid hosting, I set up production.
