@@ -37,3 +37,34 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 33 | Final brief, phase 6: security, logs, pipeline | Threat list with tests | FR-98, FR-99, NF-03, NF-09 | Done, app 1.8.0 |
 | 34 | Final brief, phase 7: full journey, launch preparation | `LAUNCH.md` is honest | FR-100 | Done, app 1.8.1. The answer is "not yet": see `LAUNCH.md` |
 | 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | Done. What is left needs the owner: see `BLOCKERS.md` |
+
+## The eleven phases (from 27 December 2026)
+
+One branch and one pull request for each phase. State: **Built** means tested by us, **Owner** means it waits for the owner, **Open** means not started.
+
+| Phase | Task | State |
+|---|---|---|
+| 0 | Hidden-code guard, every check, "before" pictures | Built |
+| 1 | Three themes: White, Green, Dark. White for everyone new | Built |
+| 1 | Every alert opens the right place, also from a locked phone | Built. The tap on a real locked phone is tested in phase 10 |
+| 1 | Read when opened, "Mark all as read", Today and Earlier, a kind word when the job is gone | Built |
+| 1 | No "Ask a question" before signing in. "Contact support" stays | Built |
+| 2 | One floating button "Ask Pim", never in the way | Open |
+| 2 | Panel with greeting, suggestions for the page, and "Talk to a person" | Open |
+| 3 | Card "Earned" with days, periods and the list of finished jobs | Open |
+| 3 | Card "Your level" with a checklist, and one next step when all is zero | Open |
+| 4 | "Get verified" page and booking a time and place | Open |
+| 4 | Staff confirm, both are reminded, meeting places set by the super admin | Open |
+| 5 | Profile order, experience, skills, certificates | Open |
+| 5 | Endorsements by private link, approval, hiding, reporting | Open |
+| 5 | Profile strength, public page, privacy, export and deletion | Open |
+| 6 | Invite link and code, points record, badges | Open |
+| 6 | Abuse checks, staff review, the switch (off) | Open |
+| 7 | Three columns on the website, one purpose for each tab in the app | Open |
+| 7 | Job filters and saved jobs, post again, search in three languages | Open |
+| 8 | Map with groups, list and map views, "Search this area" | Open |
+| 8 | Place picker, directions, list when the map fails | Open |
+| 9 | Staff dashboard as its own product, on the website and small in the app | Open |
+| 9 | Staff accounts cannot act as members, tables with filters and export | Open |
+| 10 | Real phones, alerts on a locked phone, security tests | Open |
+| 11 | Payment cases, Dependabot, full journey, documents, "go" or "not yet" | Open |

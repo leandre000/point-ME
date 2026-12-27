@@ -86,3 +86,6 @@ Choices made while building without the owner present. Newest last.
 | D80 | The pipeline looks for hidden code before it installs or runs anything | It would have stopped the attack of 26 December 2026 (`THREATS.md`). |
 | D81 | `PLANS_FREE` makes plans free for everyone and refuses every payment. It is off. Production may start without a payment provider only when it is on | We can open before MTN answers, and nobody pays for something that is free. |
 | D82 | Production is a file, `render.production.yaml`, and an unused release workflow | Everything is ready to read and test, and nothing costs money before the owner says so. |
+| D83 | Three themes: White, Green and Dark. White for everyone who has not chosen, also on a dark phone. This replaces the six looks of D62 | One simple choice. Lake and Clay become White. Someone who chose Pine keeps what they saw: its light side is Green, its dark side is Dark, and "follow my phone" becomes White. |
+| D84 | One function, `alertPlace`, says where an alert leads. The website, the app and a tap on a locked phone all use it | Three lists would drift apart, and an alert that does nothing feels broken. A test fails when a new alert has no place. |
+| D85 | Opening one alert also reads the others of the same kind about the same job, and reading a chat reads its alerts | Ten messages are one thing to open, not ten. |

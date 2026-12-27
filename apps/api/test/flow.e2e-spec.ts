@@ -23,7 +23,7 @@ let app: NestExpressApplication;
 let db: DataSource;
 const codes = new Map<string, string>();
 const people = new Map<string, GoogleIdentity>();
-const pushed: Array<{ body: string }> = [];
+const pushed: Array<{ to: string; body: string; data: Record<string, string> }> = [];
 const KIMIRONKO = { lat: -1.93781, lng: 30.12624 };
 const job = { category: 'plumbing', title: 'Kitchen pipe is leaking', suggestedPrice: 8000, urgency: 'today', area: 'Kimironko', ...KIMIRONKO };
 
@@ -66,7 +66,7 @@ beforeAll(async () => {
     .overrideProvider(SmsService).useValue({ code: (_: string, random: string) => random, send: async (to: string, text: string) => { codes.set(to, text.slice(0, 6)); } })
     .overrideProvider(EmailService).useValue({ check: () => undefined, isTest: (to: string) => /^person\d+@/.test(to), code: (_: string, random: string) => random, sendCode: async (to: string, code: string) => { codes.set(to, code); }, send: async () => true })
     .overrideProvider(GoogleService).useValue({ page: (state: string) => `https://accounts.google.com/?state=${state}`, identity: async (code: string) => people.get(code) ?? null })
-    .overrideProvider(PushService).useValue({ send: async (rows: Array<{ body: string }>) => { pushed.push(...rows); } }).compile();
+    .overrideProvider(PushService).useValue({ send: async (rows: typeof pushed) => { pushed.push(...rows); } }).compile();
   app = mod.createNestApplication<NestExpressApplication>();
   setup(app);
   db = app.get(DataSource);
@@ -421,6 +421,21 @@ describe('alerts', () => {
     await c.post('/alerts/read').expect(204);
     expect((await c.get('/me')).body.unreadAlerts).toBe(0);
     expect((await w.get('/alerts')).body.map((a: { key: string }) => a.key)).toContain('alertAccepted');
+  });
+
+  it('marks one alert as read when it is opened, a chat when it is read, and tells the phone what to open', async () => {
+    const [c, w] = [await login('Tap Client'), await worker('Tap Worker')];
+    await c.post('/me/push-tokens', { token: 'ExponentPushToken[tap-client]' }).expect(204);
+    const id = await matched(c, w);
+    for (const body of ['one', 'two']) await w.post(`/jobs/${id}/messages`, { body }).expect(201);
+    const list = async () => (await c.get('/alerts').expect(200)).body as Array<{ id: string; key: string; read: boolean }>;
+    const offer = (await list()).find((a) => a.key === 'alertNewOffer')!;
+    expect(pushed.find((p) => p.to === 'ExponentPushToken[tap-client]')!.data).toEqual({ key: 'alertNewOffer', jobId: id, alertId: offer.id });
+    await w.post(`/alerts/${offer.id}/read`).expect(404);
+    await c.post(`/alerts/${offer.id}/read`).expect(204); await c.post(`/alerts/${offer.id}/read`).expect(204);
+    expect((await list()).map((a) => [a.key, a.read])).toEqual([['alertMessage', false], ['alertMessage', false], ['alertNewOffer', true]]);
+    await w.get(`/jobs/${id}/messages`).expect(200); expect((await c.get('/me')).body.unreadAlerts).toBe(2);
+    await c.get(`/jobs/${id}/messages`).expect(200); expect((await c.get('/me')).body.unreadAlerts).toBe(0);
   });
 });
 
@@ -959,7 +974,7 @@ describe('any local job', () => {
     const count = async () => (await c.get(`/workers/nearby?lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}&category=beauty`)).body.length;
     expect(await count()).toBe(0);
     await s.post(`/admin/workers/${w.id}/verify`).expect(204);
-    expect((await got(c))[0].values).toEqual({ service: getCategory('beauty').label.rw }); // In the language of the person who waits.
+    expect((await got(c))[0].values).toEqual({ service: getCategory('beauty').label.rw, kind: 'beauty' }); // In the language of the person who waits.
     expect(await count()).toBe(1);
     await w.put('/me/worker', { headline: 'Nails', skills: ['beauty'], ...KIMIRONKO }).expect(200);
     expect(await got(c)).toHaveLength(1);
@@ -1192,13 +1207,13 @@ describe('one person cannot reach another by changing an id', () => {
     'GET /jobs/:id': {}, 'POST /jobs/:id/offers': { body: { price: 5000, etaMinutes: 30 } }, 'POST /jobs/:id/offers/:offerId/accept': {}, 'POST /jobs/:id/done': {}, 'POST /jobs/:id/cancel': {},
     'POST /jobs/:id/reviews': { body: { stars: 1, comment: 'Not my job' } }, 'GET /jobs/:id/messages': {}, 'POST /jobs/:id/messages': { body: { body: 'Let me in' } },
     'POST /jobs/:id/photos': {}, 'GET /jobs/:id/photos/:photoId': {}, 'DELETE /jobs/:id/photos/:photoId': {}, 'POST /jobs/:id/voice': {}, 'GET /jobs/:id/voice': {}, 'DELETE /jobs/:id/voice': {},
-    'POST /billing/payments/:id/confirm': {}, 'DELETE /me/sessions/:id': {}, 'POST /support/:id/messages': { body: { body: 'Let me in too' } },
+    'POST /billing/payments/:id/confirm': {}, 'POST /alerts/:id/read': {}, 'DELETE /me/sessions/:id': {}, 'POST /support/:id/messages': { body: { body: 'Let me in too' } },
     'GET /people/:id': { open: true }, 'GET /people/:id/photo/:photoId': { open: true },
     'PUT /me/blocked/:id': { alone: true }, 'DELETE /me/blocked/:id': { alone: true }, 'PUT /me/saved/:id': { alone: true }, 'DELETE /me/saved/:id': { alone: true }, 'DELETE /me/waits/:category': { alone: true },
   };
   const routes = () => (app.getHttpAdapter().getInstance() as { router: { stack: Layer[] } }).router.stack.flatMap((l) => (l.route?.path.startsWith('/v1/') && l.route.path.includes(':') && !l.route.path.startsWith('/v1/admin') ? Object.keys(l.route.methods).map((m) => `${m.toUpperCase()} ${l.route!.path.slice(3)}`) : []));
   /** Everything a stranger could damage. The server itself notes when it sent an email. */
-  const everything = async () => Object.fromEntries(await Promise.all(['jobs', 'offers', 'messages', 'reviews', 'reports', 'job_photos', 'job_voices', 'payments', 'subscriptions', 'support_tickets', 'support_messages', 'refresh_tokens'].map(async (t) => [t, (await db.query(`SELECT md5(string_agg(r, ',' ORDER BY r)) AS sum FROM (SELECT (to_jsonb(x) - '{mailedAt,mailTries,mailAfter,updatedAt}'::text[])::text AS r FROM ${t} x) y`))[0].sum as string])));
+  const everything = async () => Object.fromEntries(await Promise.all(['jobs', 'offers', 'messages', 'reviews', 'reports', 'job_photos', 'job_voices', 'payments', 'subscriptions', 'support_tickets', 'support_messages', 'refresh_tokens', 'alerts'].map(async (t) => [t, (await db.query(`SELECT md5(string_agg(r, ',' ORDER BY r)) AS sum FROM (SELECT (to_jsonb(x) - '{mailedAt,mailTries,mailAfter,updatedAt}'::text[])::text AS r FROM ${t} x) y`))[0].sum as string])));
 
   it('has a rule for every route with an id, and each refuses a stranger without a trace', async () => {
     expect(routes().toSorted()).toEqual(Object.keys(RULES).toSorted());
@@ -1211,11 +1226,12 @@ describe('one person cannot reach another by changing an id', () => {
     const { body: pay } = await w.post('/billing/checkout', { plan: 'weekly' }).expect(201);
     const [session] = await db.query('SELECT "familyId" AS id FROM refresh_tokens WHERE "userId" = $1', [client.id]);
     const { body: ticket } = await api().post('/v1/support').set('authorization', `Bearer ${client.tokens.accessToken}`).send({ topic: 'job', message: 'Please help me with this job', email: client.email, locale: 'en', requestKey: randomUUID() }).expect(201);
+    const [alert] = await db.query('SELECT id FROM alerts WHERE "userId" = $1', [client.id]);
     const before = await everything();
     for (const [route, rule] of Object.entries(RULES)) {
       const [method, path] = route.split(' ') as [string, string];
       if (rule.open || rule.alone) continue;
-      const id = path.startsWith('/billing') ? pay.id : path.startsWith('/me/sessions') ? session.id : path.startsWith('/support') ? ticket.id : j.id;
+      const id = path.startsWith('/alerts') ? alert.id : path.startsWith('/billing') ? pay.id : path.startsWith('/me/sessions') ? session.id : path.startsWith('/support') ? ticket.id : j.id;
       const url = path.replace(':id', id).replace(':offerId', offered.offers[0].id).replace(':photoId', withPhoto.photos[0]);
       const res = method === 'POST' && path.endsWith('/photos') ? await upload(stranger, j.id, JPEG) : method === 'POST' && path.endsWith('/voice') ? await say(stranger, j.id, VOICE) : method === 'GET' ? await stranger.get(url) : method === 'DELETE' ? await stranger.del(url) : await stranger.post(url, (rule.body as object) ?? {});
       expect([403, 404, 409], `${route}: ${res.status} ${JSON.stringify(res.body)}`).toContain(res.status);

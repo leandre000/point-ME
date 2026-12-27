@@ -1,7 +1,7 @@
 import { LOCALE_NAMES, LOCALES, space, type MeView } from '@pointme/shared';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CodeForm, GoogleButton } from '@/components/sign-in';
 import { Button, Chip, ErrorNote, Field, Form, Notice, Pim, T } from '@/components/ui';
@@ -40,7 +40,7 @@ export default function Login() {
       {me ? <><Field label={t('yourName')} value={name} onChangeText={setName} autoComplete="name" maxLength={60} /><ErrorNote code={error} /><Button title={t('getStarted')} tone="main" busy={busy} disabled={name.trim().length < 2} onPress={() => void run(async () => setJoined(await api<MeView>('PATCH', '/me', { name, locale })))} /></> : <>
         <CodeForm onSent={setSent} />
         {first && site.google ? <><T v="small" style={{ textAlign: 'center' }}>{t('or')}</T><GoogleButton mode="in" /></> : null}</>}
-      <Button title={t('askQuestion')} icon="chat" tone="line" onPress={() => router.push('/help')} />
+      <Pressable accessibilityRole="link" onPress={() => router.push('/contact')} style={{ minHeight: 48, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: space.md }}><T v="small" style={{ textDecorationLine: 'underline' }}>{t('contactSupport')}</T></Pressable>
     </Form></SafeAreaView>
   );
 }

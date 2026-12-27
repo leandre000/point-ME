@@ -10,33 +10,16 @@ appId: rw.pointme.app
 - takeScreenshot: 30-google-refused
 - tapOn: "Go back"
 - extendedWaitUntil: { visible: "Email address", timeout: 20000 }
-# Help works before anyone signs in, and danger comes first.
-- scrollUntilVisible: { element: "Ask a question" }
+# Writing to support works before anyone signs in. Nothing is sent from here.
+- scrollUntilVisible: { element: "Contact support" }
 - waitForAnimationToEnd
-- tapOn: "Ask a question"
-- extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
-- tapOn: "Ask a question"
-- inputText: "there is smoke from the socket"
-- tapOn: "Send"
-- extendedWaitUntil: { visible: "Call 112", timeout: 20000 }
-- takeScreenshot: 35-help
-# With the keyboard open, Android's first Back only closes the keyboard.
-- back
-- waitForAnimationToEnd
-- runFlow: { when: { visible: "Call 112" }, commands: [back] }
-- extendedWaitUntil: { visible: "Email address", timeout: 20000 }
-# Writing to support works before anyone signs in, from the top of the help screen. Nothing is sent from here.
-- scrollUntilVisible: { element: "Ask a question" }
-- tapOn: "Ask a question"
-- extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
-- tapOn: { text: "Contact support", index: 0 }
+- assertNotVisible: "Ask a question"
+- tapOn: "Contact support"
 - extendedWaitUntil: { visible: "What is it about?", timeout: 20000 }
 - waitForAnimationToEnd
 - assertVisible: "Call 112"
 - tapOn: "Signing in"
 - takeScreenshot: 41-contact
-- back
-- extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
 - back
 - extendedWaitUntil: { visible: "Email address", timeout: 20000 }
 - tapOn: { below: "Email address" }
@@ -56,35 +39,32 @@ appId: rw.pointme.app
 - tapOn: "Account.*"
 - tapOn: "Settings.*"
 - extendedWaitUntil: { visible: "Language", timeout: 20000 }
-- scrollUntilVisible: { element: "Clay", centerElement: true }
+- scrollUntilVisible: { element: "Green", centerElement: true }
 - waitForAnimationToEnd
 - tapOn: "Dark"
-- tapOn: "Lake"
 - waitForAnimationToEnd
-- takeScreenshot: 36-appearance-lake-dark
+- takeScreenshot: 36-appearance-dark
 # The choice is there from the first moment after a restart, and the session too.
 - stopApp
 - launchApp: { clearState: false }
 - extendedWaitUntil: { visible: "I need help", timeout: 120000 }
 - waitForAnimationToEnd
-- takeScreenshot: 37-home-lake-dark
+- takeScreenshot: 37-home-dark
 - tapOn: "Jobs.*"
 - extendedWaitUntil: { visible: "Your jobs", timeout: 20000 }
 - waitForAnimationToEnd
-- takeScreenshot: 38-jobs-lake-dark
+- takeScreenshot: 38-jobs-dark
 - tapOn: "Alerts.*"
 - waitForAnimationToEnd
-- takeScreenshot: 39-alerts-lake-dark
+- takeScreenshot: 39-alerts-dark
 - tapOn: "Account.*"
 - tapOn: "Settings.*"
-- scrollUntilVisible: { element: "Clay", centerElement: true }
+- scrollUntilVisible: { element: "Green", centerElement: true }
 - waitForAnimationToEnd
-- tapOn: "Light"
-- tapOn: "Clay"
+- tapOn: "Green"
 - waitForAnimationToEnd
-- takeScreenshot: 40-appearance-clay-light
-- tapOn: "Follow my phone"
-- tapOn: "Pine"
+- takeScreenshot: 40-appearance-green
+- tapOn: "White"
 - scrollUntilVisible: { element: "How you sign in", centerElement: true }
 - assertVisible: "client@pointme.test"
 - takeScreenshot: 31-ways-in
@@ -94,3 +74,13 @@ appId: rw.pointme.app
 - takeScreenshot: 33-devices
 - scrollUntilVisible: { element: "Version 1.*" }
 - takeScreenshot: 34-about
+# Danger comes first in the help assistant.
+- back
+- scrollUntilVisible: { element: "Help" }
+- tapOn: "Help"
+- extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
+- tapOn: "Ask a question"
+- inputText: "there is smoke from the socket"
+- tapOn: "Send"
+- extendedWaitUntil: { visible: "Call 112", timeout: 20000 }
+- takeScreenshot: 35-help

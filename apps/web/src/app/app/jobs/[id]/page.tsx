@@ -2,6 +2,7 @@
 import { etaText, formatRwf, momentText, priceParts, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
 import Link from 'next/link';
 import { use, useEffect, useRef, useState } from 'react';
+import { JobGone } from '@/components/job-gone';
 import { Icon } from '@/components/icon';
 import { OfferForm } from '@/components/offer-form';
 import { Arrive } from '@/components/site/motion';
@@ -24,7 +25,7 @@ function Chat({ job }: { job: JobView }) {
   useEffect(() => { list.current?.scrollTo(0, list.current.scrollHeight); }, [count]);
   const other = job.role === 'client' ? job.worker : job.client;
   return (
-    <section className="card grid gap-4"><h2 className="text-2xl">{t('chat')}: {other?.name}</h2>
+    <section id="chat" className="card grid scroll-mt-4 gap-4"><h2 className="text-2xl">{t('chat')}: {other?.name}</h2>
       {!data && <Waiting error={loadError} retry={reload} />}
       <ol ref={list} tabIndex={0} aria-label={t('chat')} className="grid max-h-80 gap-2 overflow-y-auto" aria-live="polite">{data?.map((m) => <li key={m.id} className={`max-w-[80%] rounded-2xl px-4 py-2 break-words ${m.senderId === other?.id ? 'justify-self-start bg-background' : 'justify-self-end bg-action text-on-action'}`}>{m.body}</li>)}{count === 0 && data && <li className="text-quiet">{t('chatEmpty')}</li>}</ol>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/messages`, { body }); setBody(''); await reload(); }); }}><input className="field" aria-label={t('writeMessage')} placeholder={t('writeMessage')} value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} required /><button className="btn btn-dark" disabled={busy}><Icon name="send" />{t('send')}</button></form><ErrorNote code={error} />
@@ -80,7 +81,7 @@ function Review({ job, onSent }: { job: JobView; onSent: (j: JobView) => void })
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   return (
-    <form className="card grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/reviews`, { stars, comment }); onSent(await api<JobView>('GET', `/jobs/${job.id}`)); }); }}>
+    <form id="review" className="card grid scroll-mt-4 gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/reviews`, { stars, comment }); onSent(await api<JobView>('GET', `/jobs/${job.id}`)); }); }}>
       <Pim mood="happy" /><h2 className="text-center text-3xl">{t('fixed')}</h2><p className="text-center text-quiet">{t('keepsAll', { price: formatRwf(job.agreedPrice ?? job.suggestedPrice) })}</p>
       <fieldset><legend className="mb-3 font-medium">{t('howWasIt')}</legend><div className="flex gap-2">{[1, 2, 3, 4, 5].map((n) => <label key={n} className={`grid size-12 cursor-pointer place-items-center rounded-full font-display text-xl font-bold focus-within:outline-3 focus-within:outline-accent ${n <= stars ? 'bg-action text-on-action' : 'bg-background'}`}><input type="radio" name="stars" className="sr-only" aria-label={t('starsOf', { n })} checked={stars === n} onChange={() => setStars(n)} />{n}</label>)}</div></fieldset>
       <label className="grid gap-2 font-medium"><span>{t('comment')} <span className="font-normal text-quiet">({t('optional')})</span></span><textarea className="field" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} /></label>
@@ -96,7 +97,10 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
   const { me } = useMe();
   const { data: job, setData, error: loadError, reload } = useApi<JobView>(`/jobs/${id}`, 6000);
   const { busy, error, setError, run } = useAction();
-  if (!job) return <Waiting error={loadError} retry={reload} />;
+  // An alert names a part of this page, which is only there once the job has arrived.
+  const here = Boolean(job);
+  useEffect(() => { if (here && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [here]);
+  if (!job) return loadError === 'NOT_FOUND' ? <JobGone /> : <Waiting error={loadError} retry={reload} />;
   const act = (path: string) => run(async () => setData(await api<JobView>('POST', `/jobs/${id}${path}`, {})));
   const client = job.role === 'client';
   const party = job.role !== 'viewer';
@@ -121,13 +125,13 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
         {client && live && <TellSomeone job={job} />}
       </section>
       <ErrorNote code={error} />
-      {job.status === 'open' && client && <section className="grid gap-3">
+      {job.status === 'open' && client && <section id="offers" className="grid scroll-mt-4 gap-3">
         {job.offers.length ? <h2 className="text-3xl">{t('chooseWho')}</h2> : <div className="card py-10 text-center" role="status"><Pim /><h2 className="mt-3 text-2xl">{t('asking')}</h2><p className="mt-2 text-quiet">{t('askingHint')}</p></div>}
         {job.offers.map((o, i) => <Arrive key={o.id}><article className="card grid gap-4"><div className="flex flex-wrap items-start justify-between gap-3"><Person p={o.worker} link /><div className="sm:text-right"><p className="font-display text-3xl font-bold">{formatRwf(o.price)}</p>{priceParts(o) && <p className="text-sm">{t('priceParts', priceParts(o)!)}</p>}<p className="text-sm text-quiet">{job.startsAt ? t('startsOn', { when: momentText(locale, job.startsAt) }) : t('hereIn', { eta: etaText(locale, o.etaMinutes) })}</p></div></div>{o.message && <p className="break-words">{o.message}</p>}<button className={`btn ${i === 0 ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => { if (confirm(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }))) void act(`/offers/${o.id}/accept`); }}>{t('accept', { price: formatRwf(o.price) })}</button></article></Arrive>)}
       </section>}
       {job.status === 'open' && !client && (me.worker ? <section className="card grid gap-4"><h2 className="text-2xl">{t('yourOffer')}</h2>{mine && <Notice tone="info">{t('offerSent')}</Notice>}{me.needsPlan && !mine ? <Notice tone="info">{t('error.PLAN_REQUIRED')} <Link href="/plan" className="font-bold underline">{t('planNeeded')}</Link></Notice> : <OfferForm key={mine?.id ?? 'new'} job={job} onSent={setData} />}</section> : <Link href="/app/work/profile" className="btn btn-main">{t('offerSkills')}</Link>)}
       {job.role === 'viewer' && job.status !== 'open' && <Notice tone="info">{t(job.status === 'cancelled' ? 'cancelledNote' : job.status === 'expired' ? 'expiredNote' : 'notChosen')}</Notice>}
-      {job.status === 'matched' && party && <section className="card grid gap-3"><h2 className="text-2xl">{t('confirmDone')}</h2><p className="text-quiet">{t(mineDone ? 'waitingOther' : 'bothConfirm')}</p>{!mineDone && <button className="btn btn-main" disabled={busy} onClick={() => void act('/done')}>{t('done')}</button>}</section>}
+      {job.status === 'matched' && party && <section id="done" className="card grid scroll-mt-4 gap-3"><h2 className="text-2xl">{t('confirmDone')}</h2><p className="text-quiet">{t(mineDone ? 'waitingOther' : 'bothConfirm')}</p>{!mineDone && <button className="btn btn-main" disabled={busy} onClick={() => void act('/done')}>{t('done')}</button>}</section>}
       {job.status === 'disputed' && party && <Notice tone="info">{t('disputedNote')}</Notice>}
       {job.status === 'completed' && party && (job.reviewedByMe ? <div className="grid gap-3"><Notice tone="info">{t('reviewed')}</Notice>{client && other && <Link href={`/app/new?ask=${other.id}`} className="btn btn-main justify-self-start">{t('askAgain', { name: other.name })}</Link>}</div> : <Review job={job} onSent={setData} />)}
       {party && job.status === 'cancelled' && <Notice tone="info">{t('cancelledNote')}</Notice>}

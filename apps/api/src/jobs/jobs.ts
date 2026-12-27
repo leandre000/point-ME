@@ -189,6 +189,8 @@ export class JobsService {
 
   async listMessages(user: User, jobId: string): Promise<MessageView[]> {
     await this.member(user, jobId);
+    // Whoever reads the chat has seen what its alerts were about.
+    await this.alerts.markJob(user.id, jobId, 'alertMessage');
     return (await this.messages.find({ where: { jobId }, order: { createdAt: 'DESC' }, take: 500 })).toReversed().map(messageView);
   }
   async sendMessage(user: User, jobId: string, body: string): Promise<MessageView> {

@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Injectable, Post, Req } from '@nestjs/common';
+import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { t, type AlertType, type AlertView, type MessageKey } from '@pointme/shared';
@@ -6,6 +6,7 @@ import type { Request } from 'express';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { CurrentUser } from '../common/auth.js';
 import { catalogOf } from '../common/catalog.js';
+import { AppError } from '../common/http.js';
 import { Alert, PushToken, User } from '../db/entities.js';
 import { PushService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
@@ -21,13 +22,15 @@ export class AlertsService {
 
   async tell(userIds: string[], key: MessageKey, values: Record<string, string>, jobId: string | null): Promise<void> {
     if (!userIds.length) return;
-    await this.alerts.insert(userIds.map((userId) => ({ userId, jobId, key, values })));
+    const { identifiers } = await this.alerts.insert(userIds.map((userId) => ({ userId, jobId, key, values })));
+    const alertOf = new Map(userIds.map((id, i) => [id, String(identifiers[i]?.['id'] ?? '')]));
     for (const id of userIds) this.live.toUser(id, 'alert', { jobId });
     const devices = await this.tokens.find({ where: { userId: In(userIds) }, relations: { user: true } });
-    const data: Record<string, string> = jobId ? { jobId } : {};
+    // Enough to open the right page and mark this alert as read. Older apps only look at the job.
+    const data: Record<string, string> = { key, ...(jobId ? { jobId } : {}), ...(values['kind'] ? { kind: values['kind'] } : {}) };
     // A silenced kind still waits in the app. Only the phone stays quiet.
     const type = TYPE[key];
-    void this.push.send(devices.filter((d) => !type || !d.user.mutedAlerts.includes(type)).map((d) => ({ to: d.token, body: t(d.user.locale, key, values), data })));
+    void this.push.send(devices.filter((d) => !type || !d.user.mutedAlerts.includes(type)).map((d) => ({ to: d.token, body: t(d.user.locale, key, values), data: { ...data, alertId: alertOf.get(d.userId) ?? '' } })));
   }
 
   async list(userId: string, version: number): Promise<AlertView[]> {
@@ -36,11 +39,20 @@ export class AlertsService {
   }
   unread(userId: string): Promise<number> { return this.alerts.countBy({ userId, readAt: IsNull() }); }
   async markRead(userId: string): Promise<void> { await this.alerts.update({ userId, readAt: IsNull() }, { readAt: new Date() }); }
+  /** Ten messages in one chat are one thing to open, so alerts of the same kind about the same job are read together. */
+  async markOne(userId: string, id: string): Promise<void> {
+    const alert = await this.alerts.findOneBy({ id, userId });
+    if (!alert) throw new AppError(404, 'NOT_FOUND', 'Alert not found.');
+    if (alert.jobId) await this.markJob(userId, alert.jobId, alert.key); else await this.alerts.update({ id, readAt: IsNull() }, { readAt: new Date() });
+  }
+  async markJob(userId: string, jobId: string, key: MessageKey): Promise<void> { await this.alerts.update({ userId, jobId, key, readAt: IsNull() }, { readAt: new Date() }); }
 }
 
 @ApiTags('alerts') @ApiBearerAuth() @Controller('alerts')
 export class AlertsController {
   constructor(private readonly svc: AlertsService) {}
   @Get() list(@CurrentUser() u: User, @Req() req: Request) { return this.svc.list(u.id, catalogOf(req)); }
+  /** All of them. */
   @Post('read') @HttpCode(204) read(@CurrentUser() u: User) { return this.svc.markRead(u.id); }
+  @Post(':id/read') @HttpCode(204) readOne(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.markOne(u.id, id); }
 }
