@@ -2,7 +2,7 @@ import { formatRwf, getCategory, jobStep, radius, space, type IconName, type Job
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
-import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import { faceSource, photoSource } from '@/lib/api';
 import { useColors } from '@/lib/look';
 import { useSession } from '@/lib/session';
@@ -63,8 +63,15 @@ export function Form({ children, view, ...p }: ScrollViewProps & { /** To scroll
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}><ScrollView ref={scroll} scrollEventThrottle={32} onScroll={(e) => { top.current = e.nativeEvent.contentOffset.y; }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" {...p}>{children}</ScrollView></KeyboardAvoidingView>;
 }
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) { const c = useColors(); return <View style={[s.card, { backgroundColor: c.surface, borderColor: c.line }, style]}>{children}</View>; }
-/** For things that arrive while you watch, such as an offer or a message. Follows the phone's reduced motion setting. */
-export const Arrive = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <Animated.View entering={FadeInDown.duration(240)} style={style}>{children}</Animated.View>;
+/** For things that arrive while you watch, such as an offer or a message. Follows the phone's reduced motion setting.
+ * It only slides. An offer that fades in stays invisible when the phone drops the animation, and that has happened. */
+export function Arrive({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const still = useReducedMotion();
+  const below = useSharedValue(still ? 0 : 14);
+  useEffect(() => { below.value = withTiming(0, { duration: 240 }); }, [below]);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: below.value }] }));
+  return <Animated.View style={[style, slide]}>{children}</Animated.View>;
+}
 export function Notice({ children, tone = 'error' }: { children: string; tone?: 'error' | 'info' }) {
   const c = useColors();
   return <View accessibilityLiveRegion="polite" style={[s.notice, { backgroundColor: tone === 'error' ? c.urgentSoft : c.infoSoft }]}><Text style={{ fontFamily: font.bold, fontSize: 14, lineHeight: 20, color: tone === 'error' ? c.urgent : c.info }}>{children}</Text></View>;
@@ -173,7 +180,7 @@ export function Progress({ job }: { job: JobView }) {
     <View accessible accessibilityLabel={t('stepOf', { n: at + 1, name: names[at]! })} style={{ flexDirection: 'row' }}>
       {names.map((name, i) => { const past = i < at || at === 3; const now = i === at; return (
         <View key={name} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-          {i ? <View style={{ position: 'absolute', top: 12, right: '50%', width: '100%', height: 2, backgroundColor: i <= at ? c.accent : c.line }} /> : null}
+          {i ? <View style={{ position: 'absolute', top: 12, left: '-50%', right: '50%', marginHorizontal: 13, height: 2, backgroundColor: i <= at ? c.accent : c.line }} /> : null}
           <View style={[s.dot, { borderColor: past || now ? c.accent : c.edge, backgroundColor: past ? c.accent : c.background }]}>{past ? <Icon name="check" size="sm" color={c.background} /> : now ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.accent }} /> : null}</View>
           <T v="small" style={{ textAlign: 'center', fontSize: 13, lineHeight: 17, ...(now ? { fontFamily: font.bold, color: c.text } : {}) }}>{name}</T>
         </View>); })}
