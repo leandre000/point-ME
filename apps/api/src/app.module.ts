@@ -41,7 +41,7 @@ class HealthController {
 
 /** Lets both apps say plainly when money and test accounts are pretend. */
 @Public() @Controller('site')
-class SiteController { @Get() site() { return { sandbox: isSandbox(), email: canEmail() || config().SANDBOX_EMAILS.length > 0, google: Boolean(config().GOOGLE_CLIENT_ID), helpAi: aiOn() }; } }
+class SiteController { @Get() site() { return { sandbox: isSandbox(), email: canEmail() || config().SANDBOX_EMAILS.length > 0, google: Boolean(config().GOOGLE_CLIENT_ID), helpAi: aiOn(), plansFree: config().PLANS_FREE }; } }
 
 @Module({
   imports: [

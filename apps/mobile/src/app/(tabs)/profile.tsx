@@ -25,7 +25,7 @@ export default function Account() {
           <View style={{ height: 8, borderRadius: 4, backgroundColor: c.line, overflow: 'hidden' }}><View style={{ height: 8, borderRadius: 4, backgroundColor: c.accent, width: `${Math.min(100, Math.round((w.jobsCompleted / next.jobs) * 100))}%` }} /></View></> : null}
         <T v="small">{t('daysOff')}</T>
         {/* Status only: plans are not sold or linked from the app. See docs/technical/payments.md */}
-        <T v="strong">{me.plan ? t('planActive', { date: date(me.plan.endsAt) }) : t('freeLeft', { n: me.freeJobsLeft })}</T></Card> : null}
+        <T v="strong">{me.plan ? t('planActive', { date: date(me.plan.endsAt) }) : me.plansFree ? t('planFreeTitle') : t('freeLeft', { n: me.freeJobsLeft })}</T></Card> : null}
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
         <Row icon="user" label={t('editProfile')} hint={about} onPress={() => router.push('/edit')} />
         <Row icon="work" label={t(w ? 'editWorker' : 'offerSkills')} onPress={() => router.push('/worker')} />

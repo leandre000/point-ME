@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { Between, DataSource, MoreThan, Repository } from 'typeorm';
 import { callable, CurrentUser, needsContact } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
+import { config } from '../config.js';
 import { Payment, Subscription, User } from '../db/entities.js';
 import { EmailBudget } from '../integrations/email-budget.js';
 import { EmailService, PaymentGateway } from '../integrations/integrations.js';
@@ -21,12 +22,14 @@ export class BillingService {
 
   /** Asked before a NEW offer only. Jobs already matched can always be finished. */
   async canOffer(user: User): Promise<boolean> {
+    if (config().PLANS_FREE) return true;
     const sub = await this.active(user.id);
     return !needsPlan(user.worker?.jobsCompleted ?? 0, sub?.endsAt ?? null);
   }
   planRequired() { return new AppError(402, 'PLAN_REQUIRED', 'You have finished your two free jobs. Choose a plan to keep sending offers.', { plans: PLANS }); }
 
   async checkout(user: User, plan: PlanId): Promise<Payment> {
+    if (config().PLANS_FREE) throw new AppError(409, 'PLANS_FREE', 'Plans are free for now. You do not need to pay.');
     if (!user.worker) throw new AppError(409, 'NOT_A_WORKER', 'Only people who offer services need a plan. Asking for help is always free.');
     const phone = needsContact(user);
     const { payment, repeated } = await this.db.transaction(async (tx) => {

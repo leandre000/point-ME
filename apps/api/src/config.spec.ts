@@ -18,6 +18,10 @@ describe('configuration', () => {
     const c = parseConfig({ ...base, NODE_ENV: 'production', APP_ENV: 'staging', ...momo, SANDBOX_EMAILS: 'Client@PointMe.test', SANDBOX_CODE: '123456' });
     expect([c.SANDBOX_EMAILS, isSandbox(c), canEmail(c)]).toEqual([['client@pointme.test'], true, false]);
     expect(() => parseConfig({ ...base, SANDBOX_EMAILS: 'a@pointme.test' })).toThrow(/SANDBOX_CODE/);
+    // Off until the owner decides. When on, production can open without a payment provider, and it is no test site.
+    const live = { ...base, NODE_ENV: 'production', APP_ENV: 'production', BREVO_API_KEY: 'x', EMAIL_FROM: 'PointMe <a@example.com>' };
+    expect(() => parseConfig(live)).toThrow(/mock gives plans away/); expect(parseConfig(base).PLANS_FREE).toBe(false);
+    expect(isSandbox(parseConfig({ ...live, PLANS_FREE: 'true' }))).toBe(false);
     // The shared code would open the most powerful account to everyone who knows it.
     expect(() => parseConfig({ ...base, SANDBOX_EMAILS: 'a@pointme.test', SANDBOX_CODE: '123456', SUPER_ADMIN_EMAIL: 'A@pointme.test ' })).toThrow(/super admin/);
     expect(parseConfig({ ...base, SUPER_ADMIN_EMAIL: '' }).SUPER_ADMIN_EMAIL).toBeUndefined();
