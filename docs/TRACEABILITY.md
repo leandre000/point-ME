@@ -92,6 +92,8 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | NF-07 | Done | Unit: `config.spec.ts` |
 | NF-08 | Done | Vercel and Render force HTTPS, and HSTS is sent |
 | NF-09 | CI runs on every pull request | `.github/workflows/ci.yml` |
+| NF-10 | Checked on every pull request | `scripts/speed.mjs`, CI job `browser` |
+| NF-11 | Done | Unit: `slow.spec.ts`. Browser: "a sleeping server" |
 | NF-10 | Done | Events only cause a reload |
 
 ## Hire again and trust

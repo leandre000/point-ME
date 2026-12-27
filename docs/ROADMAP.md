@@ -21,7 +21,7 @@ What would make PointMe stronger, in the order I would do it. The first table is
 | Real email codes | Free Brevo account (B13) | Free up to 300 a day |
 | MTN MoMo for worker plans | Merchant account (B2) | MTN's fees |
 | Push alerts while the app is closed | Free Expo and Firebase accounts (B4) | Free |
-| A Kinyarwanda speaker reads every text | One evening with `packages/shared/src/i18n.ts` (B6) | Free or small |
+| A Kinyarwanda speaker reads every text | A few evenings with `docs/kinyarwanda-review.csv` (B6) | Free or small |
 | 20 checked workers in one neighbourhood first | Meeting them, checking IDs | Time |
 
 The last one matters most. An app with nobody nearby loses people on the first try. Start with one area, such as Kimironko, and only then widen.
@@ -46,7 +46,7 @@ Check the current price on each site before you buy.
 
 | Upgrade | When | What it changes |
 |---|---|---|
-| Render, always-on plan | Before the first real user | No one-minute wait on the first request |
+| Render, always-on plan | Before the first real user. This one is worth it first: a person with a leaking pipe will not wait a minute, and a worker misses live alerts while the server sleeps. | No one-minute wait on the first request |
 | Vercel plan that allows business use | Before you earn money | The free plan is for personal use |
 | Neon paid plan | When data passes the free size, or for longer history | Restore to any moment in the last days |
 | Own domain, such as pointme.rw | Before printing anything | Trust, and an email address on your own name |

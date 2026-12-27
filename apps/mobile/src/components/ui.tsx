@@ -1,5 +1,5 @@
 import { colors, formatRwf, getCategory, radius, space, type IconName, type JobStatus, type JobView, type MessageKey, type PersonView } from '@pointme/shared';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { faceSource, photoSource } from '@/lib/api';
@@ -54,13 +54,11 @@ export const Card = ({ children, style }: { children: ReactNode; style?: StylePr
 export const Arrive = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <Animated.View entering={FadeInDown.duration(240)} style={style}>{children}</Animated.View>;
 export const Notice = ({ children, tone = 'error' }: { children: string; tone?: 'error' | 'info' }) => <View accessibilityLiveRegion="polite" style={[s.notice, { backgroundColor: tone === 'error' ? colors.signalSoft : colors.sky }]}><Text style={{ fontFamily: font.bold, fontSize: 14, lineHeight: 20, color: tone === 'error' ? colors.signalInk : colors.skyInk }}>{children}</Text></View>;
 export function ErrorNote({ code }: { code: string | null }) { const { problem } = useSession(); return code ? <Notice>{problem(code)}</Notice> : null; }
-/** While there is no data yet: a spinner, then an explanation if the server is slow, or an error with a retry. */
+/** While there is no data yet: a spinner, or an error with a retry. `WakingNote` explains a slow server. */
 export function Waiting({ error, retry }: { error: string | null; retry: () => Promise<void> }) {
   const { t } = useSession();
-  const [slow, setSlow] = useState(false);
-  useEffect(() => { const id = setTimeout(() => setSlow(true), 4000); return () => clearTimeout(id); }, []);
   if (error) return <View style={{ gap: space.md }}><ErrorNote code={error} /><Button title={t('retry')} tone="line" onPress={() => void retry()} /></View>;
-  return <View style={{ gap: space.md, paddingVertical: space.lg }}><ActivityIndicator size="large" color={colors.pine} accessibilityLabel={t('loading')} />{slow && <Notice tone="info">{t('waking')}</Notice>}</View>;
+  return <View style={{ gap: space.md, paddingVertical: space.lg }}><ActivityIndicator size="large" color={colors.pine} accessibilityLabel={t('loading')} /></View>;
 }
 export const Chip = ({ label, hint, icon, on, onPress }: { label: string; hint?: string; icon?: IconName; on: boolean; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel={hint ?? label} accessibilityState={{ selected: on }} onPress={onPress} style={[s.chip, on && { backgroundColor: colors.pine, borderColor: colors.pine }]}>{icon ? <Icon name={icon} size={20} color={on ? colors.white : colors.moss} /> : null}<Text style={{ fontFamily: font.bold, fontSize: 15, color: on ? colors.white : colors.ink }}>{label}</Text></Pressable>;
 

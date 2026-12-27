@@ -1,0 +1,16 @@
+name: Try the iPhone job again
+# Free Macs run out. GitHub then ends the job before its first step, which says nothing about our code. A real failure is never retried.
+on:
+  workflow_run: { workflows: ["iPhone app"], types: [completed] }
+permissions: { actions: write, checks: read }
+jobs:
+  retry:
+    if: ${{ contains(fromJSON('["cancelled", "failure"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt < 5 }}
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.event.workflow_run.id }}", REPO: "${{ github.repository }}" }
+    steps:
+      - run: |
+          for job in $(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '.jobs[].id'); do
+            if gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then sleep 300; gh run rerun "$RUN" --failed --repo "$REPO"; exit 0; fi
+          done
+          echo "The job ran, so its result stands."

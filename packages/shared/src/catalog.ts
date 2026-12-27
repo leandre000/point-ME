@@ -83,15 +83,17 @@ export const knownTo = (id: CategoryId, version: number): CategoryId => (getCate
 
 /** "Électricité" and "electricite" are the same search. */
 export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replaceAll('’', "'").toLowerCase().trim();
+/** Prepared once, on the first search: doing it for every letter typed is slow on a low-cost phone. */
+let index: Array<{ c: Category; names: string[]; keys: string[] }> | null = null;
 /** Finds services by their name or by a word people use for them, in any of the three languages. The best match comes first. */
 export function searchServices(query: string): Category[] {
   const words = plain(query).split(/\s+/).filter((w, _, all) => w.length > 2 || all.length === 1).filter(Boolean);
   if (!words.length) return [];
-  const score = (c: Category) => {
-    const names = Object.values(c.label).map(plain); const keys = c.keywords.map(plain);
+  index ??= CATEGORIES.map((c) => ({ c, names: Object.values(c.label).map(plain), keys: c.keywords.map(plain) }));
+  const score = ({ c, names, keys }: { c: Category; names: string[]; keys: string[] }) => {
     return words.reduce((sum, w) => sum + (names.some((n) => n.startsWith(w)) ? 4 : names.some((n) => n.includes(` ${w}`)) ? 3 : keys.some((k) => k.startsWith(w) || (k.length > 3 && w.startsWith(k))) ? 2 : 0), 0) + (c.common ? 0.5 : 0);
   };
-  return CATEGORIES.map((c) => ({ c, n: score(c) })).filter((x) => x.n >= 1).sort((a, b) => b.n - a.n).map((x) => x.c);
+  return index.map((x) => ({ c: x.c, n: score(x) })).filter((x) => x.n >= 1).sort((a, b) => b.n - a.n).map((x) => x.c);
 }
 
 /** How many services one worker can list. */

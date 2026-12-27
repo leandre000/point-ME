@@ -1,4 +1,4 @@
-import { CATALOG_HEADER, CATALOG_VERSION, type ApiError, type Tokens } from '@pointme/shared';
+import { CATALOG_HEADER, CATALOG_VERSION, noticeSlow, type ApiError, type Tokens } from '@pointme/shared';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
@@ -19,7 +19,7 @@ export async function clearTokens() { access = null; await SecureStore.deleteIte
 
 async function raw(method: string, path: string, body?: unknown, type = 'image/jpeg'): Promise<Response> {
   const file = body instanceof Blob;
-  try { return await fetch(`${API_URL}/v1${path}`, { method, headers: { 'content-type': file ? type : 'application/json', [CATALOG_HEADER]: String(CATALOG_VERSION), 'x-pm-app': Platform.OS, ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body === undefined ? undefined : file ? body : JSON.stringify(body), signal: AbortSignal.timeout(65_000) }); } // Render's free tier can take a minute to wake.
+  try { const sent = fetch(`${API_URL}/v1${path}`, { method, headers: { 'content-type': file ? type : 'application/json', [CATALOG_HEADER]: String(CATALOG_VERSION), 'x-pm-app': Platform.OS, ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: body === undefined ? undefined : file ? body : JSON.stringify(body), signal: AbortSignal.timeout(65_000) }); return await (file ? sent : noticeSlow(sent)); } // Render's free tier can take a minute to wake.
   catch { throw new RequestError('NETWORK', 0); }
 }
 

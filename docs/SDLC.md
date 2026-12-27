@@ -8,9 +8,9 @@ The seven phases of the software life cycle, and where each one lives in this re
 | 2. Requirements | Numbered requirements with priority and status | [SRS](06-software-requirements-specification.md), [Traceability](TRACEABILITY.md) |
 | 3. Design | System, data and screens | [System design](07-system-design.md), [Architecture](ARCHITECTURE.md), [Brand guide](10-brand-and-ux-guide.md), [Decisions](DECISIONS.md) |
 | 4. Build | Small branches, one pull request each, strict TypeScript, one shared set of rules for API, web and mobile | `apps`, `packages/shared`, `AGENTS.md` |
-| 5. Test | Unit, API on real PostgreSQL, browser with accessibility checks, phone emulator, load, restore, live check | `.github/workflows`, `scripts/smoke.mjs` |
+| 5. Test | Unit, API on real PostgreSQL, browser with accessibility checks, speed, phone emulator, load, restore, live check | `.github/workflows`, `scripts/smoke.mjs` |
 | 6. Deploy | A merge to `main` deploys the API and the website. The app is offered only after the emulator test passes. | [Runbook](RUNBOOK.md) |
-| 7. Maintain | Uptime check four times a day, weekly security scan, weekly package updates, rollback and restore steps | `uptime.yml`, `security.yml`, `dependabot.yml`, [Runbook](RUNBOOK.md) |
+| 7. Maintain | Uptime check four times a day, weekly security scan, weekly package updates, nightly encrypted backup (once its keys are set), rollback and restore steps | `uptime.yml`, `security.yml`, `dependabot.yml`, [Runbook](RUNBOOK.md) |
 
 ## The pipeline
 
@@ -18,13 +18,16 @@ The seven phases of the software life cycle, and where each one lives in this re
 |---|---|---|
 | Every pull request | Lint, types, unit tests, API tests, builds | Anything fails |
 | Every pull request | Browser journeys at phone and desktop width with axe (WCAG 2.2 AA) | A journey or an accessibility rule fails |
+| Every pull request | Speed of four public pages on a slowed-down phone: main content, movement, answer to a tap, script size, Lighthouse score | A page passes a limit in `scripts/speed.mjs` |
+| Every pull request | Every text in three languages | One is missing |
 | Every pull request | Load check with 50 people, backup and restore drill | Too slow, or a row is missing |
 | Every pull request | CodeQL, secret scan of the whole history, new package review | A hole or a secret is found |
 | Every pull request | Server image build and Trivy scan | A serious hole with a known fix is found |
 | Changes to the app | Android build, permission and target check, two-person run on an emulator, iPhone simulator build | Any step fails |
 | Merge to `main` | API and website deploy, Play Store bundle, test app published | The new API version does not start: the old one keeps serving |
 | Four times a day | Live site check | It opens a GitHub issue |
-| Every week | Security scan and package updates | - |
+| Every week | Security scan and package updates, reviewed one at a time | - |
+| When GitHub has no free Mac | The iPhone job is started again, up to four times. A job that ran and failed is never repeated. | - |
 
 ## Security at each step
 

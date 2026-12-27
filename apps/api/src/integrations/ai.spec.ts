@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const says = (body: unknown) => vi.fn(async (_url: string, _init: { body: string }) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] })));
 const service = async (env: Record<string, string>) => {
@@ -10,6 +10,8 @@ const BASE = { DATABASE_URL: 'postgres://x', JWT_SECRET: 'x'.repeat(40), OTP_PEP
 const ON = { AI_PROVIDER: 'gemini', AI_API_KEY: 'test-key', AI_MODEL: 'test-model' };
 
 describe('AI for help questions', () => {
+  // The first load of this module takes seconds on a busy machine. It must not eat the time of the first test.
+  beforeAll(async () => { await service({ AI_PROVIDER: 'rules' }); vi.unstubAllEnvs(); }, 30_000);
   beforeEach(() => { vi.stubEnv('NODE_ENV', 'test'); });
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
   it('sends nothing while it is off', async () => {

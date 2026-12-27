@@ -1,5 +1,5 @@
 'use client';
-import { errorText, type JobStatus, type MessageKey, type PersonView } from '@pointme/shared';
+import { errorText, isSlow, watchSlow, type JobStatus, type MessageKey, type PersonView } from '@pointme/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { api, RequestError } from '@/lib/api';
@@ -48,13 +48,18 @@ export function useAction() {
 export const Notice = ({ children, tone = 'error' }: { children: ReactNode; tone?: 'error' | 'info' }) => <p role={tone === 'error' ? 'alert' : 'status'} className={`rounded-xl px-4 py-3 text-sm font-medium ${tone === 'error' ? 'bg-signal-soft text-signal-ink' : 'bg-sky text-sky-ink'}`}>{children}</p>;
 export function ErrorNote({ code }: { code: string | null }) { const { locale } = useT(); return code ? <Notice>{errorText(locale, code)}</Notice> : null; }
 
-/** What to show while there is no data yet: a placeholder, then an explanation if the server is slow, or an error with a retry. */
+/** What to show while there is no data yet: a placeholder, or an error with a retry. `WakingNote` explains a slow server. */
 export function Waiting({ error, retry }: { error: string | null; retry: () => Promise<void> }) {
   const { t } = useT();
-  const [slow, setSlow] = useState(false);
-  useEffect(() => { const id = setTimeout(() => setSlow(true), 4000); return () => clearTimeout(id); }, []);
   if (error) return <div className="grid gap-3"><ErrorNote code={error} /><button className="btn btn-line justify-self-start" onClick={() => void retry()}>{t('retry')}</button></div>;
-  return <div className="grid gap-3" role="status"><span className="sr-only">{t('loading')}</span>{slow && <Notice tone="info">{t('waking')}</Notice>}{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-line" />)}</div>;
+  return <div className="grid gap-3" role="status"><span className="sr-only">{t('loading')}</span>{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-line" />)}</div>;
+}
+
+/** Shown over any page while a request takes long. Quiet requests, such as those of the public pages, never show it. */
+export function WakingNote() {
+  const { t } = useT();
+  const slow = useSyncExternalStore(watchSlow, isSlow, () => false);
+  return <div role="status" className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-5">{slow && <p className="rounded-2xl bg-ink px-5 py-3 text-center text-sm font-medium text-white shadow-lg">{t('waking')}</p>}</div>;
 }
 
 const watchOnline = (cb: () => void) => { window.addEventListener('online', cb); window.addEventListener('offline', cb); return () => { window.removeEventListener('online', cb); window.removeEventListener('offline', cb); }; };
@@ -63,9 +68,10 @@ export function OfflineBar() {
   const online = useSyncExternalStore(watchOnline, () => navigator.onLine, () => true);
   return online ? null : <p role="status" className="bg-ink px-5 py-3 text-center text-sm font-medium text-white">{t('offline')}</p>;
 }
+/** Drawn with the page, so nothing moves when the server answers. A site with real payments sets NEXT_PUBLIC_LIVE=true. */
 export function SandboxBar() {
   const { t } = useT();
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState(process.env.NEXT_PUBLIC_LIVE !== 'true');
   useEffect(() => { void api<{ sandbox: boolean }>('GET', '/site', undefined, { quiet: true }).then((s) => setOn(s.sandbox)).catch(() => undefined); }, []);
   return on ? <p className="bg-sky px-5 py-2 text-center text-sm font-medium text-sky-ink">{t('sandbox')}</p> : null;
 }

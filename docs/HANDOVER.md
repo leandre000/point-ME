@@ -24,7 +24,7 @@ This is the only API that is deployed. It is the build that real users would get
 
 **Install the app:** open the download link on the phone, open the file, and allow installs from your browser when Android asks. iPhone users can add the website to their home screen.
 
-The free API sleeps after 15 minutes. The first request then takes about a minute.
+The free API sleeps after 15 minutes. The first request then takes about a minute. The website's public pages do not wait for it. Signed-in screens say "PointMe is waking up" and keep what was typed.
 
 ## 3. Test accounts
 
@@ -45,29 +45,32 @@ Use a private window for each role, so that you can be a client and a worker at 
 
 ## 4. What is new in this round
 
-- **Hire again:** save a worker, ask for them by name, and choose a day and time up to a week ahead.
-- **Trust:** tell a friend who is coming, and a price guide from finished jobs once there are ten in a trade.
-- **New website:** "Post a job" and a service search come first, the Android app second. The front page has no example card, and there is a compact footer, install page, help page and account deletion page, with calm motion made with Motion (formerly Framer Motion).
-- **One icon set** for web and mobile, from Phosphor and Hugeicons.
-- **Store preparation:** see [Google Play](store/google-play.md) and [App Store](store/app-store.md).
-- **Fixed in the app:** the keyboard no longer covers the box you type in, and a phone whose secure storage will not open now shows sign-in instead of "No internet".
-- **Pipeline:** server image scan, new package review, iPhone build, Play Store bundle and an uptime check. See [how we build](SDLC.md).
+- **Sign in** with an email code or Google. No SMS, no passwords. A phone number is optional and only typed.
+- **Any local job:** a grouped list of services, search in three languages, and an honest answer when nobody is near, with "Tell me when someone joins". Childcare, medical care, passenger transport and security are left out until you approve them.
+- **Website:** "Post a job" and a service search come first, the Android app second. No invented reviews, numbers or partners.
+- **Complete app:** profile with photo, settings, privacy, signed-in devices, blocking, my data, a first start of at most three steps, and a weekly summary for workers.
+- **Help assistant** on the website and in the app: 20 written answers in three languages, free, on the person's own device. Danger always shows 112 first.
+- **Kinyarwanda:** one sheet for a fluent speaker, and a script that puts approved corrections in. The build stops if a text is missing in any language.
+- **Storage:** photos and voice notes can move to a private Neon bucket, with a nightly encrypted backup in a second Neon project. Both wait for keys.
+- **Speed:** public pages do not wait for the server, and limits are checked on every pull request.
 
-What I recommend next, and which paid plans to take when, is in the [roadmap](ROADMAP.md).
+What I recommend next, and which paid plans to take when, is in the [roadmap](ROADMAP.md). What each screen shows while loading, empty, broken or offline is in [SCREENS](SCREENS.md).
 
 ## 5. What was tested
 
 | What | How | Result |
 |---|---|---|
-| Rules and settings | 71 unit tests | All passed |
-| API with a real PostgreSQL | 47 tests: every role, every way to sign in, who can hear a voice note, wrong role, bad input, double send, expired session, two accepts at once, declined payment, erasure | All passed |
-| Web app in Chromium | 7 journeys at phone and desktop width: voice note from a simulated microphone, client, worker and staff from request to review and report, hire again, paywall and declined payment, offline, wrong code, language switch | All passed |
+| Rules and settings | 161 unit tests: 120 shared rules, 36 server, 5 for the Kinyarwanda sheet | All passed |
+| API with a real PostgreSQL | 70 tests: every role, every way to sign in, email limits, devices, blocking, who can hear a voice note or see a photo, wrong role, bad input, double send, two accepts at once, declined payment, erasure. Files are tested against a real S3 server. | All passed |
+| Web app in Chromium | 14 journeys: public pages at phone and desktop width in three languages, help assistant, sleeping server, client, worker and staff from request to review and report, voice note, hire again, paywall and declined payment, offline, wrong code, account and privacy | All passed |
 | Accessibility on the web | axe, WCAG 2.2 AA, on every screen those journeys stop on | No violations |
 | Live API, full core flow | `scripts/smoke.mjs`, 39 checks with four accounts | All passed after the last deploy of the API |
 | Live web app, full core flow | The same checks sent through the website and its cookies, plus 13 pages and files, 54 in all | All passed. The public pages were also opened in a browser. |
 | Android app | Release build on an Android 14 emulator against the live API. Client: sign in, send a job, cancel one, accept an offer, chat, finish, review, save the worker, ask them by name for the next day. Worker: sign in, offer, match, finish, account, sign out. Offers and messages arrived live. | All passed |
 | iPhone app | Release build on a simulator with Xcode 26: first start, language, answer from the API, typing | All passed |
 | Speed (NF-01) | 50 people at once on the production container, 512 MB and 1 CPU, on GitHub | 95% of requests under 13 ms. The goal is 500 ms. |
+| Speed with a full city | 50,000 people, 20,000 workers and 200,000 jobs in a throwaway database on a laptop | The slowest screen, "jobs near you", needed 137 ms. All others needed under 30 ms. No new index was needed. |
+| Speed of the public pages (NF-10) | `scripts/speed.mjs`: a phone four times slower than the laptop, on slow mobile internet, the middle of three runs | Score 93 to 99, main content after 0.8 to 1.1 s, almost no movement, answer to a tap within 80 ms. Before this round: 88 to 95, with movement up to 0.09. |
 | Restore (NF-04) | Encrypted backup of 5,004 people and 10,002 jobs, restored to an empty database | Same counts, 2 seconds |
 | Logs (NF-06) | Read the live API logs after a full run | Only method, path, status and time. No phone numbers, codes, tokens or messages. |
 | Security | CodeQL, secret scan of the full history, package audit and review, server image scan | The new scans found 36 holes in tools inside the image, and one package. All are fixed, and nothing at high level is left. |
@@ -82,7 +85,7 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 
 - Email: only the listed test addresses can sign in until you add the Brevo key (B13). No real email has been sent yet.
 - Google: built and tested up to Google's own page. Nobody has signed in with it on the live site (B14).
-- Payments: a stand-in approves them, and declines numbers ending in 9. On 26 December 2026 the owner ran `scripts/momo-sandbox.mjs` and MTN's sandbox approved a test payment. The same day the live API took its first payment through MTN's sandbox: 3,500 RWF for a monthly plan, recorded as `momo` and paid. Real payments still need a merchant account (B2).
+- Payments: the live site uses MTN's sandbox, which moves no real money. A refused payment was tested with our stand-in only, not with MTN. On 26 December 2026 the owner ran `scripts/momo-sandbox.mjs` and MTN's sandbox approved a test payment. The same day the live API took its first payment through MTN's sandbox: 3,500 RWF for a monthly plan, recorded as `momo` and paid. Real payments still need a merchant account (B2).
 - Photos and voice notes are kept in the database until you add the two keys for the bucket (B3).
 - Job drafts and the help assistant use built-in rules. No AI model is connected. Read D52 before you set `AI_PROVIDER`, `AI_API_KEY` and `AI_MODEL`.
 

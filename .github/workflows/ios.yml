@@ -35,15 +35,31 @@ jobs:
       - name: Open it on a simulator
         working-directory: apps/mobile/ios
         run: |
+          set -o pipefail
           app=build/Build/Products/Release-iphonesimulator/PointMe.app
-          plutil -p $app/PrivacyInfo.xcprivacy | head -5
+          plutil -p $app/PrivacyInfo.xcprivacy
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw $app/Info.plist)" = false
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
           xcrun simctl install "$id" $app
           curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
-          mkdir -p shots; cd shots; "$HOME/.maestro/bin/maestro" test "$GITHUB_WORKSPACE/apps/mobile/e2e/iphone.yaml"
+          mkdir -p shots; cd shots
+          # On a busy Mac the test tool sometimes never connects to the simulator, before it has touched the app.
+          # Only then is the simulator restarted. A step of the test that fails ends the job at once.
+          for try in 1 2 3; do
+            if "$HOME/.maestro/bin/maestro" test "$GITHUB_WORKSPACE/apps/mobile/e2e/iphone.yaml" 2>&1 | tee maestro.log; then break; fi
+            if [ "$try" = 3 ] || ! grep -q "iOS driver not ready in time" maestro.log; then exit 1; fi
+            xcrun simctl shutdown "$id"; xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
+          done
           find "$HOME/.maestro" -name iphone-start.png -exec cp {} . \;
+      - name: Keep what the simulator showed
+        if: failure()
+        working-directory: apps/mobile/ios
+        run: |
+          mkdir -p shots; cd shots
+          xcrun simctl io booted screenshot last.png || true
+          xcrun simctl spawn booted log show --last 5m --style compact --predicate 'process == "PointMe"' > app.log || true
+          cp "$HOME"/Library/Logs/DiagnosticReports/PointMe* . 2>/dev/null || echo "No crash report"
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: iphone-screens, path: apps/mobile/ios/shots, retention-days: 7 }
