@@ -14,6 +14,7 @@ for _ in 1 2 3 4 5 6; do
 done
 mkdir -p shots; bad=0
 api="${API_URL:-https://pointme-api-staging.onrender.com}"
+API_URL="$api" SANDBOX_CODE="$CODE" node scripts/test-client.mjs || exit 1
 # Name, file, language, dark or light, network. The end of the journey runs in each language, and in Kinyarwanda on a slow connection.
 while read -r flow file language night network <&3; do
   adb shell cmd uimode night "$night" > /dev/null
@@ -29,6 +30,7 @@ client client English no full
 match match English no full
 worker worker English no full
 voice voice English no full
+language language Français no full
 signin signin English no full
 end-en end English yes full
 end-fr end Français no full

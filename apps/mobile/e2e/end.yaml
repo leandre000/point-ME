@@ -40,8 +40,11 @@ appId: rw.pointme.app
 - waitForAnimationToEnd
 - tapOn: { below: "Your message|Ubutumwa bwawe|Votre message" }
 - inputText: "Phone journey, please ignore"
-- tapOn: "Your message|Ubutumwa bwawe|Votre message"
-- scrollUntilVisible: { element: "Send|Ohereza|Envoyer" }
+- retry: # The tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
+    maxRetries: 2
+    commands:
+      - tapOn: "Your message|Ubutumwa bwawe|Votre message"
+      - scrollUntilVisible: { element: "Send|Ohereza|Envoyer" }
 - waitForAnimationToEnd
 - tapOn: "Send|Ohereza|Envoyer"
 - extendedWaitUntil: { visible: ".*PM-[0-9]+.*", timeout: 60000 }

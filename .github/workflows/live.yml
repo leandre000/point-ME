@@ -54,6 +54,12 @@ jobs:
         env:
           SANDBOX_CODE: ${{ secrets.STAGING_SANDBOX_CODE }}
           WEB_URL: ${{ vars.WEB_URL || 'https://pointme-web-pi.vercel.app' }}
+      # The journey deletes the shared client, and the phone tests need it.
+      - if: always()
+        run: node scripts/test-client.mjs
+        env:
+          SANDBOX_CODE: ${{ secrets.STAGING_SANDBOX_CODE }}
+          API_URL: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
       # Only the pictures: the page details of a failure could hold the shared test code.
       - if: always()
         uses: actions/upload-artifact@v5

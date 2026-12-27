@@ -40,6 +40,8 @@ var steps = {
   },
   clientPosts: function () {
     output.client = signIn('client@pointme.test');
+    // A new account has no number yet, and posting needs one.
+    if (!call(output.client, 'GET', '/me').contactPhone) call(output.client, 'PATCH', '/me', { contactPhone: '0780000002' });
     // A run that was cut off leaves its job behind.
     call(output.client, 'GET', '/jobs/mine').forEach(function (j) {
       if (j.role === 'client' && [KITCHEN, TAP, AGAIN, VOICE].indexOf(j.title) >= 0 && (j.status === 'open' || j.status === 'matched')) call(output.client, 'POST', '/jobs/' + j.id + '/cancel', {});
