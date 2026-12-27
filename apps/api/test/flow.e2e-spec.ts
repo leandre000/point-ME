@@ -444,7 +444,7 @@ describe('help requests', () => {
     const twice = ask(); const both = await Promise.all([1, 2].map(() => api().post('/v1/support').send(twice).expect(201))); expect(both[0]!.body.id).toBe(both[1]!.body.id);
     await sent();
     expect(mails).toHaveLength(2); expect(mails[0]).toMatchObject({ to: 'iamshemaleandre@gmail.com' });
-    expect(mails[0]!.text).toContain('The worker did not come'); expect(mails[0]!.text).not.toMatch(/788|asker@/);
+    expect(mails[0]!.text).toContain('The worker did not come'); expect(mails[0]!.text.replace(/id=\S+/, '')).not.toMatch(/788|asker@/); // A random id can hold any digits.
   });
   it('keeps the request when the email fails, and sends it later', async () => {
     works = false;
