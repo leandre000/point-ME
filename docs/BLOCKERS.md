@@ -6,17 +6,46 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 |---|---|---|---|
 | B1 | SMS provider account (paid). Not needed now (D33) | People sign in by email or Google | Only if you want phone sign-in later: open an Africa's Talking live app for Rwanda, set `AT_USERNAME` and `AT_API_KEY` in Render, then `SMS_PROVIDER=africastalking`. The screens for it would have to be put back. |
 | B2 | MTN MoMo merchant account | Sandbox payment adapter, labelled on screen | See [MTN MoMo, step by step](#mtn-momo-step-by-step) below. |
-| B3 | Two keys for the photo bucket, which exists already | Photos and voice notes are kept in the database | See [Photo storage, step by step](#photo-storage-step-by-step). |
 | B4 | Expo account token and Firebase project for push alerts | Alerts are stored and shown inside the apps | 1. Run `npx eas-cli init` in `apps/mobile`. 2. Add `EXPO_TOKEN` to GitHub secrets. 3. Upload an FCM V1 key with `npx eas-cli credentials`. |
 | B5 | Always-on hosting (paid) for NF-02 and NF-03 | Free Render service, which sleeps after 15 minutes | Move the Render service to Starter and Vercel to a plan that allows business use before real users. |
 | B6 | Native Kinyarwanda speaker (FR-08) | Every string exists as a first draft | See [Kinyarwanda, step by step](#kinyarwanda-step-by-step). |
 | B7 | Two low-cost Android phones (NF-02) | See HANDOVER for what was run | Install the APK and time the first usable screen. |
 | B8 | Data protection registration and lawyer review | Pages are marked as drafts | See your legal starter pack. |
-| B10 | Keys for the backup bucket, which exists already (NF-04) | The whole night is tested on GitHub with a local bucket. Neon keeps 6 hours of history. | See [Backups, step by step](#backups-step-by-step). |
+| B15 | Finish securing GitHub and change the secrets | The code is clean and guarded | See [Change the secrets, step by step](#change-the-secrets-step-by-step). |
+| B16 | Decide who checks an electrician's papers | Electrical jobs ask for a checked ID, not for a licence | Ask the regulator (RURA) what the law wants, then tell me the rule. |
 | B11 | Google Play account (one-time fee) | The APK can be downloaded from the website | See [google-play.md](store/google-play.md). A new personal account needs 12 testers for 14 days first. |
 | B12 | Apple Developer account (yearly fee) | iPhone users can add the website to their home screen | See [app-store.md](store/app-store.md). |
-| B13 | Email provider for sign-in codes. **Needed before anyone outside the test accounts can sign in** | Listed test addresses sign in with the shared code | See [Email, step by step](#email-step-by-step). |
-| B14 | Google sign-in client | The Google button is hidden | See [Google, step by step](#google-step-by-step). |
+| B14 | Publish the Google sign-in app | Only the test users you listed can use Google. Email works for everyone | In Google Cloud: **Audience**, **Publish app**. For production, add its address under the client first. |
+
+## Done already
+
+Email codes, Google sign-in, photo storage and nightly backups work on the test site since 26 December 2026. Their steps stay below, because production needs its own.
+
+## Change the secrets, step by step
+
+On 26 December 2026 someone used your GitHub access and ran hidden code on the test server ([THREATS](THREATS.md)). Treat every secret it could read as known.
+
+First close the door. On GitHub, open **Settings** of your account:
+
+1. **Password and authentication**: turn on two-factor authentication.
+2. **Developer settings**, **Personal access tokens**: delete every token you do not know. **Applications**: remove what you do not use. **SSH and GPG keys**: delete unknown keys.
+3. **Security log**: look at 26 December, 22:36 UTC. It names the way in.
+4. Check your other repositories for scrambled code in files named `init` or in `postcss.config.mjs`.
+
+Then change these, one at a time. Never send a value in a chat. After each, the test site must still answer.
+
+| Secret | Where to make a new one | Where it goes |
+|---|---|---|
+| Database password | Neon, `pointme-staging`, **Roles**, reset | Render `DATABASE_URL`, GitHub `BACKUP_DATABASE_URL` |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Neon, **Credentials**. Delete the old one | Render |
+| `BREVO_API_KEY` | Brevo, **API keys**. Delete the old one | Render |
+| `GOOGLE_CLIENT_SECRET` | Google Cloud, **Clients**, add a secret, then delete the old one | Render |
+| `MOMO_` keys | Run `scripts/momo-sandbox.mjs` again | Render |
+| `JWT_SECRET`, `OTP_PEPPER` | Any long random text, made by your password manager. Everybody signs in again | Render |
+| `WEB_PROXY_SECRET` | The same | Render and Vercel, the same value |
+| `SANDBOX_CODE` | Six new digits | Render, and GitHub `STAGING_SANDBOX_CODE` |
+
+The backup keys and passphrase were only in GitHub. Change those too if step 3 shows that someone opened the settings.
 
 ## Kinyarwanda, step by step
 
@@ -104,5 +133,5 @@ If the API does not start, its log names the missing setting. To go back, set `P
 1. Ask MTN Rwanda for a MoMo business (merchant) account and access to the live Collections API. They will want your business papers. Ask them for the live address, the target environment name for Rwanda, and access to the Partner Portal. I could not confirm those values from public pages.
 2. In the Partner Portal, create the live API user and API key. The script above works for the sandbox only.
 3. Set `MOMO_BASE_URL`, `MOMO_SUBSCRIPTION_KEY`, `MOMO_API_USER`, `MOMO_API_KEY` and `MOMO_TARGET_ENV` in Render to the live values. The API asks for RWF as soon as the target is not `sandbox`.
-4. Set `APP_ENV=production` in Render, and `NEXT_PUBLIC_LIVE=true` in Vercel, which removes the "Test site" bar. The API then refuses to start with any test setting, so email (B13) must be ready first.
+4. Do all of this on the new production server, never on the test site. There, `APP_ENV` is `production` already. Set `NEXT_PUBLIC_LIVE=true` for its website, which removes the "Test site" bar. The API then refuses to start with any test setting, so email must be ready first.
 5. Buy one weekly plan yourself with your own phone. Check that the money arrives in the merchant account and the plan becomes active.

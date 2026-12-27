@@ -18,7 +18,7 @@ What would make PointMe stronger, in the order I would do it. The first table is
 
 | Idea | What it takes | Cost |
 |---|---|---|
-| Real email codes | Free Brevo account (B13) | Free up to 300 a day |
+| Real email codes | Done, with Brevo | Free up to 300 a day |
 | MTN MoMo for worker plans | Merchant account (B2) | MTN's fees |
 | Push alerts while the app is closed | Free Expo and Firebase accounts (B4) | Free |
 | A Kinyarwanda speaker reads every text | A few evenings with `docs/kinyarwanda-review.csv` (B6) | Free or small |
