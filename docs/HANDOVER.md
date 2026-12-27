@@ -43,7 +43,7 @@ You are the super admin: sign in with your own address, then open the staff page
 - **App:** three themes in light and dark, a bottom bar, and a job page that shows the next step first.
 - **Help and support:** searchable help, requests with a number, and an inbox for staff.
 - **Roles:** super admin, admin, support and reviewer. Every staff action that matters asks for a reason and is written down for good.
-- **Security, logs and pipeline:** errors are collected without personal data, a System page, a check for hidden code, and a live check after every merge.
+- **Security, logs and pipeline:** errors are collected without personal data, a System page, a check for hidden code, and a live check after every merge. `main` accepts only commits with green checks, from everyone, and cannot be rewritten.
 - **Launch:** plans can be made free (`PLANS_FREE`, off), and production is prepared as a file and a workflow. Nothing was created.
 
 What I recommend next, and which paid plans to take when, is in the [roadmap](ROADMAP.md).
@@ -56,8 +56,10 @@ What I recommend next, and which paid plans to take when, is in the [roadmap](RO
 | API with a real PostgreSQL | 98 tests: every role on every staff route, every route with an ID as a stranger, sign-in, limits, two accepts at once, payments, erasure | All passed |
 | Web app in Chromium | 19 journeys at 360 and 1280 px, with axe (WCAG 2.2 AA) on every screen they stop on | All passed |
 | The whole journey on the test site, three languages, light, dark and a slow connection | `apps/web/e2e-live` | All three passed on 27 December 2026 |
-| Android 14 emulator against the test site | Both roles from job to review, voice note, themes. In three languages: sign up, support request and its answer, report, data, delete | Not finished yet |
+| Android 14 emulator against the test site | Both roles from job to review, voice note, themes. In three languages: sign up, support request and its answer, report, data, delete | All nine passed on 27 December 2026 |
 | Live API and website | `scripts/smoke.mjs` after every merge | All passed |
+| Paying for a plan on the test site | A worker buys the weekly plan through MTN's sandbox, inside the live journey | Paid on 27 December 2026. No real money moved |
+| Common attacks on the test site, from outside | `scripts/attack.mjs` after every merge: 39 checks, among them made-up tokens, forms on other websites, hidden files, broken input and guessing codes | All passed on 27 December 2026. Guessing stopped after 48 tries |
 | iPhone app | Release build on a simulator: first start, language, answer from the API, typing | All passed |
 | Speed | 90 points or more on a slowed-down phone, on every pull request. 95% of API requests under 500 ms with 50 people at once | All passed |
 | Backup and restore | The backup of 26 December, restored to an empty database the same night | 6 people and 314 jobs before, the same after |
