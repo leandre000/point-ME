@@ -56,7 +56,7 @@ What I recommend next, and which paid plans to take when, is in the [roadmap](RO
 | API with a real PostgreSQL | 98 tests: every role on every staff route, every route with an ID as a stranger, sign-in, limits, two accepts at once, payments, erasure | All passed |
 | Web app in Chromium | 19 journeys at 360 and 1280 px, with axe (WCAG 2.2 AA) on every screen they stop on | All passed |
 | The whole journey on the test site, three languages, light, dark and a slow connection | `apps/web/e2e-live` | All three passed on 27 December 2026 |
-| Android 14 emulator against the test site | Both roles from job to review, voice note, themes. In three languages: sign up, support request and its answer, report, data, delete | ANDROID_RESULT |
+| Android 14 emulator against the test site | Both roles from job to review, voice note, themes. In three languages: sign up, support request and its answer, report, data, delete | Not finished yet |
 | Live API and website | `scripts/smoke.mjs` after every merge | All passed |
 | iPhone app | Release build on a simulator: first start, language, answer from the API, typing | All passed |
 | Speed | 90 points or more on a slowed-down phone, on every pull request. 95% of API requests under 500 ms with 50 people at once | All passed |

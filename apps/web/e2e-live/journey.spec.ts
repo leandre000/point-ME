@@ -115,7 +115,8 @@ for (const run of RUNS) test(`${run.l}, ${run.dark ? 'dark' : 'light'}${run.slow
   await staff.getByRole('button', { name: 'Mark as solved' }).click();
   await see(staff, `${mark}-staff-support`);
   await client.goto('/app/account/requests');
-  await expect(client.getByText('This is a test answer.')).toBeVisible();
+  // An earlier run that was cut off may have left its own requests on this account.
+  await expect(client.getByRole('main').getByRole('listitem').filter({ hasText: words }).filter({ hasText: 'This is a test answer.' })).toBeVisible();
   await see(client, `${mark}-requests`);
 
   await client.goto('/app/account/privacy');
