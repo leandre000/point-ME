@@ -14,7 +14,8 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
   const path = `/${(await params).path.map(encodeURIComponent).join('/')}`;
   const write = req.method !== 'GET';
   // Cross-site request check, on top of SameSite cookies.
-  if (write && req.headers.get('origin') !== null && new URL(req.headers.get('origin')!).host !== req.headers.get('host')) return json(403, 'BAD_ORIGIN', 'Request blocked.');
+  const origin = req.headers.get('origin');
+  if (write && origin !== null && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get('host'))) return json(403, 'BAD_ORIGIN', 'Request blocked.');
   const jar = await cookies();
   const voice = /^\/jobs\/[^/]+\/voice$/.test(path);
   const photo = /^\/(jobs|people)\/[^/]+\/photos?\//.test(path);

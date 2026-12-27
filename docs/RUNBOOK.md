@@ -23,6 +23,8 @@ SANDBOX_CODE=... WEB_URL=https://pointme-web-pi.vercel.app node scripts/smoke.mj
 SANDBOX_CODE=... API_URL=https://pointme-api-staging.onrender.com node scripts/smoke.mjs
 ```
 
+`scripts/attack.mjs` tries common attacks on both, from outside. It takes both addresses and no code. After it, your own address cannot sign in for ten minutes.
+
 ## Release to production
 
 There is no production yet. Once there is one ([LAUNCH](LAUNCH.md)):

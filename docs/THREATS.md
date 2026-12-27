@@ -21,6 +21,15 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 | A file that is not what it says | Only JPEG, WAV and M4A, checked by content, with a size limit and a limit for each job | API: photos, voice. Unit: jpeg, voice |
 | A script inside a message | React writes text as text, and the website allows scripts only from itself | Browser: security rules |
 
+## The website and the API from outside
+
+| Threat | What stops it | Test |
+|---|---|---|
+| A form on another website acts for a visitor | Cookies stay on this website, and the server refuses other origins | Browser: refusals. Live: `scripts/attack.mjs` |
+| A made-up or unsigned token | Signatures are checked, and the role is read from the database | API: changed signature. Live: `scripts/attack.mjs` |
+| A sign-in link that leads to another website | Only paths of this website are followed | Live: `scripts/attack.mjs` |
+| Hidden files, database text or broken input | Nothing extra is served, and refusals say nothing from inside | Live: `scripts/attack.mjs` |
+
 ## Payments
 
 | Threat | What stops it | Test |
