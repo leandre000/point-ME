@@ -16,6 +16,7 @@ import { useSession } from '@/lib/session';
 const REASON: Record<ReportReason, MessageKey> = { safety: 'reasonSafety', identity: 'reasonIdentity', no_show: 'reasonNoShow', price: 'reasonPrice', other: 'reasonOther' };
 
 function Safety({ jobId, onSent }: { jobId: string; onSent: () => Promise<void> }) {
+  const router = useRouter();
   const { t } = useSession();
   const { busy, error, run } = useAction();
   const [open, setOpen] = useState(false);
@@ -27,6 +28,7 @@ function Safety({ jobId, onSent }: { jobId: string; onSent: () => Promise<void> 
       <T v="strong">{t('whatHappened')}</T><View style={{ gap: space.sm, alignItems: 'flex-start' }}>{REPORT_REASONS.map((r) => <Chip key={r} label={t(REASON[r])} on={reason === r} onPress={() => setReason(r)} />)}</View>
       <Field label={`${t('comment')} (${t('optional')})`} value={details} onChangeText={setDetails} multiline maxLength={1000} /><T v="small">{t('reportEffect')}</T><ErrorNote code={error} />
       <Button title={t('sendReport')} busy={busy} onPress={() => void run(async () => { await api('POST', '/reports', { jobId, reason, details }); setOpen(false); await onSent(); })} /><Button title={t('goBack')} tone="line" onPress={() => setOpen(false)} />
+      <Button title={t('contactSupport')} icon="chat" tone="line" onPress={() => router.push({ pathname: '/contact', params: { job: jobId } })} />
     </Card>
   );
 }

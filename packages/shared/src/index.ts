@@ -9,3 +9,4 @@ export * from './sessions.js';
 export * from './icons.js';
 export * from './voice.js';
 export * from './slow.js';
+export * from './support.js';

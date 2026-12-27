@@ -3,14 +3,14 @@
     "name": "PointMe",
     "slug": "pointme",
     "owner": "leandre000",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "orientation": "portrait",
     "scheme": "pointme",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "runtimeVersion": { "policy": "appVersion" },
     "ios": {
-      "bundleIdentifier": "rw.pointme.app", "supportsTablet": false, "buildNumber": "7",
+      "bundleIdentifier": "rw.pointme.app", "supportsTablet": false, "buildNumber": "8",
       "config": { "usesNonExemptEncryption": false },
       "infoPlist": { "CFBundleLocalizations": ["en", "fr", "rw"], "LSApplicationQueriesSchemes": ["maps", "tel", "mailto"] },
       "privacyManifests": {
@@ -32,7 +32,7 @@
         ]
       }
     },
-    "android": { "package": "rw.pointme.app", "versionCode": 7, "blockedPermissions": ["android.permission.CAMERA", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW"], "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#0B3B2E" } },
+    "android": { "package": "rw.pointme.app", "versionCode": 8, "blockedPermissions": ["android.permission.CAMERA", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW"], "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#0B3B2E" } },
     "plugins": [
       "expo-router", "expo-secure-store", "expo-font", "expo-system-ui", "expo-notifications", ["expo-image-picker", { "photosPermission": "PointMe lets you add photos of the problem to a job, and a photo to your profile.", "cameraPermission": false, "microphonePermission": "PointMe records a voice note only when you press Record, so you can say what needs fixing." }],
       ["expo-audio", { "microphonePermission": "PointMe records a voice note only when you press Record, so you can say what needs fixing.", "enableBackgroundPlayback": false }], "@maplibre/maplibre-react-native",

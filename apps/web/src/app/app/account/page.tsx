@@ -19,6 +19,7 @@ export default function Account() {
     ...(me.worker ? [['/plan', 'wallet', t('plan'), me.plan ? t('planActive', { date: date(me.plan.endsAt) }) : t('freeLeft', { n: me.freeJobsLeft })] as [string, IconName, string, string]] : []),
     ['/app/account/settings', 'settings', t('settings'), LOCALE_NAMES[locale]],
     ['/app/account/privacy', 'shield', t('privacyData'), ''],
+    ['/app/account/requests', 'chat', t('myRequests'), ''],
     ['/help', 'help', t('help'), ''],
   ];
   return (

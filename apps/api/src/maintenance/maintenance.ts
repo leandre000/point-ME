@@ -1,11 +1,12 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import { KEEP_MESSAGE_DAYS, KEEP_PLACE_DAYS } from '@pointme/shared';
+import { KEEP_MESSAGE_DAYS, KEEP_PLACE_DAYS, KEEP_TICKET_DAYS } from '@pointme/shared';
 import { DataSource, In } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { config } from '../config.js';
 import { JobPhoto, JobVoice } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
+import { SupportService } from '../support/support.js';
 import { WaitsService } from '../users/waits.js';
 
 const EVERY = 10 * 60_000;
@@ -18,7 +19,7 @@ const EVERY = 10 * 60_000;
 export class MaintenanceService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly log = new Logger('Maintenance');
   private timer?: NodeJS.Timeout;
-  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly billing: BillingService, private readonly storage: StorageService, private readonly waits: WaitsService) {}
+  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly billing: BillingService, private readonly storage: StorageService, private readonly waits: WaitsService, private readonly support: SupportService) {}
 
   onApplicationBootstrap() {
     if (config().NODE_ENV === 'test') return;
@@ -30,7 +31,7 @@ export class MaintenanceService implements OnApplicationBootstrap, OnApplication
   onApplicationShutdown() { clearInterval(this.timer); }
 
   async run(): Promise<void> {
-    for (const [name, step] of Object.entries({ expire: () => this.expireJobs(), reminders: () => this.remind(), payments: () => this.billing.settlePending(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), waits: () => this.waits.forgetOld(), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
+    for (const [name, step] of Object.entries({ expire: () => this.expireJobs(), reminders: () => this.remind(), payments: () => this.billing.settlePending(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), waits: () => this.waits.forgetOld(), support: () => this.support.sendWaiting(), requests: () => this.support.forgetOld(KEEP_TICKET_DAYS), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
       try { const n = await step(); if (n) this.log.log(JSON.stringify({ step: name, rows: n })); } catch (e) { this.log.error(JSON.stringify({ step: name, error: e instanceof Error ? e.message : 'failed' })); }
     }
   }

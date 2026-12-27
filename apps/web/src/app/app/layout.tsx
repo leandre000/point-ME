@@ -46,6 +46,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </form>
             : joined ? <Welcome onChoose={() => setJoined(false)} /> : children}
         </main>
+        <footer className="pb-8 text-center"><Link href="/contact" className="inline-flex min-h-11 items-center px-3 text-sm text-quiet underline underline-offset-4">{t('contactSupport')}</Link></footer>
       </div>
     </MeContext>
   );

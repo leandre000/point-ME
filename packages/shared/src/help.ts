@@ -97,6 +97,12 @@ export const FIRST_TOPICS = ['post', 'price', 'address', 'start', 'wrong', 'code
 
 const tidy = (s: string) => plain(s).replace(/[?!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** The answers whose question, answer or usual words hold every word typed. Nothing typed: all of them. */
+export function topicsFor(text: string): Topic[] {
+  const words = tidy(text).split(' ').filter(Boolean);
+  return TOPICS.filter((x) => { const all = tidy([...x.q, ...x.a, ...x.words].join(' ')); return words.every((w) => all.includes(w)); });
+}
+
 /** `danger` goes first, whatever else matches. Nothing found means: say so, and give the support address. */
 export interface Answer { danger: boolean; topic: Topic | null; service: CategoryId | null }
 export function answerHelp(question: string): Answer {

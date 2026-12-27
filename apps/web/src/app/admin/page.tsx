@@ -35,7 +35,7 @@ export default function Admin() {
   const { busy, error, run } = useAction();
   const refresh = () => Promise.all([stats.reload(), pending.reload(), reports.reload(), matches.reload(), audit.reload()]);
   return (
-    <div lang="en"><SandboxBar /><main className="mx-auto grid max-w-5xl gap-10 px-5 py-8"><div><Link href="/app" aria-label="Home"><Logo /></Link><h1 className="mt-8 text-4xl">Operations</h1></div>
+    <div lang="en"><SandboxBar /><main className="mx-auto grid max-w-5xl gap-10 px-5 py-8"><div><Link href="/app" aria-label="Home"><Logo /></Link><div className="mt-8 flex flex-wrap items-center justify-between gap-4"><h1 className="text-4xl">Operations</h1><Link href="/admin/support" className="btn btn-dark">Support inbox</Link></div></div>
       {!stats.data ? <Waiting error={stats.error} retry={stats.reload} /> : <>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">{([['People', 'users'], ['Workers', 'workers'], ['Open jobs', 'open'], ['Completed jobs', 'completed']] as const).map(([label, k]) => <div key={k} className="card"><dt className="text-quiet">{label}</dt><dd className="font-display text-3xl font-bold">{stats.data![k]}</dd></div>)}</dl>
         <section><h2 className="text-2xl">Reports to resolve</h2>{reports.data ? <ErrorNote code={reports.error} /> : <Waiting error={reports.error} retry={reports.reload} />}{reports.data?.length === 0 && <p className="mt-2 text-quiet">None open.</p>}<ul className="mt-3 grid gap-3">{reports.data?.map((r) => <ReportCard key={r.id} r={r} onDone={refresh} />)}</ul></section>

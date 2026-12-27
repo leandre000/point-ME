@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepea
 import { faceSource, photoSource } from '@/lib/api';
 import { useColors } from '@/lib/look';
 import { useSession } from '@/lib/session';
+import { useRouter } from 'expo-router';
 import { Icon, IconTile } from './icon';
 
 export const font = { display: 'BricolageGrotesque_700Bold', body: 'Figtree_400Regular', bold: 'Figtree_600SemiBold' };
@@ -111,6 +112,14 @@ export function Face({ id, name, photo, size = 46 }: { id: string; name: string;
   return photo ? <Image source={faceSource(id, photo)} accessible={false} style={[round, { backgroundColor: c.line }]} />
     : <View style={[s.avatar, round, { backgroundColor: c.action }]}><Text style={{ fontFamily: font.display, fontSize: size * 0.4, color: c.onAction }}>{name.slice(0, 1)}</Text></View>;
 }
+/** The way to a person, at the top of every screen. */
+export function SupportMark() {
+  const c = useColors();
+  const router = useRouter();
+  const { t } = useSession();
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('contactSupport')} hitSlop={6} onPress={() => router.push('/contact')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" color={c.quiet} /></Pressable>;
+}
+export const Heading = ({ children }: { children: string }) => <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}><T v="title" style={{ flex: 1 }}>{children}</T><SupportMark /></View>;
 /** One line of a list that opens a screen. */
 export function Row({ icon, label, hint, onPress }: { icon: IconName; label: string; hint?: string; onPress: () => void }) {
   const c = useColors();

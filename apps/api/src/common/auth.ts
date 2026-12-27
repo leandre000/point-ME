@@ -8,6 +8,8 @@ import { RefreshToken, User } from '../db/entities.js';
 import { AppError } from './http.js';
 
 export const Public = () => SetMetadata('public', true);
+/** Works signed out too. The person is known when they are signed in. */
+export const Open = () => SetMetadata('open', true);
 export const AdminOnly = () => SetMetadata('admin', true);
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): User => ctx.switchToHttp().getRequest<Request & { user: User }>().user);
 
@@ -25,8 +27,11 @@ export class AuthGuard implements CanActivate {
     if (meta('public')) return true;
     const req = ctx.switchToHttp().getRequest<Request & { user: User; sessionId: string | null }>();
     const token = req.headers.authorization?.replace(/^Bearer /, '');
+    if (meta('open') && !token) return true;
     if (!token) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in.');
-    ({ user: req.user, sessionId: req.sessionId } = await this.authenticate(token));
+    try { ({ user: req.user, sessionId: req.sessionId } = await this.authenticate(token)); }
+    // A suspended person may still ask for help, as a visitor.
+    catch (e) { if (meta('open') && e instanceof AppError && e.code === 'SUSPENDED') return true; throw e; }
     if (meta('admin') && !req.user.isAdmin) throw new AppError(403, 'FORBIDDEN', 'You do not have access to this.');
     return true;
   }

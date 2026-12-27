@@ -423,6 +423,101 @@ describe('alerts', () => {
   });
 });
 
+describe('help requests', () => {
+  const words = { topic: 'job', message: 'The worker did not come. Call me on +250 788 123 456.', email: 'asker@example.com', locale: 'en' };
+  const ask = (b: object = {}) => ({ ...words, requestKey: randomUUID(), ...b });
+  const staffer = async (name: string) => { const s = await login(name); await db.query('UPDATE users SET "isAdmin" = true WHERE id = $1', [s.id]); return s; };
+  const mails: Array<{ to: string; subject: string; text: string }> = [];
+  let works = true;
+  const support = async () => { const { SupportService } = await import('../src/support/support.js'); return app.get(SupportService); };
+  /** Sending starts by itself after each request, so the tests wait until nothing is left. */
+  const sent = async () => { await vi.waitFor(async () => expect((await db.query('SELECT (SELECT count(*) FROM support_tickets WHERE "mailTries" = 0) + (SELECT count(*) FROM support_messages WHERE "mailTries" = 0 AND "staffId" IS NOT NULL AND NOT "private") AS n'))[0].n).toBe('0')); await new Promise((r) => setTimeout(r, 100)); };
+  beforeAll(() => { const mail = app.get(EmailService); vi.spyOn(mail, 'send').mockImplementation(async (to: string, subject: string, text: string) => { if (works) mails.push({ to, subject, text }); return works; }); });
+  beforeEach(async () => { works = true; mails.length = 0; await db.query('DELETE FROM email_counts'); });
+
+  it('takes a request from someone who is not signed in, once, and emails it without the number', async () => {
+    const b = ask();
+    const { body } = await api().post('/v1/support').send(b).expect(201);
+    expect(body).toMatchObject({ topic: 'job', status: 'new', messages: [{ from: 'person' }] }); expect(body.number).toBeGreaterThan(0);
+    expect((await api().post('/v1/support').send(b).expect(201)).body.id).toBe(body.id);
+    const twice = ask(); const both = await Promise.all([1, 2].map(() => api().post('/v1/support').send(twice).expect(201))); expect(both[0]!.body.id).toBe(both[1]!.body.id);
+    await sent();
+    expect(mails).toHaveLength(2); expect(mails[0]).toMatchObject({ to: 'iamshemaleandre@gmail.com' });
+    expect(mails[0]!.text).toContain('The worker did not come'); expect(mails[0]!.text).not.toMatch(/788|asker@/);
+  });
+  it('keeps the request when the email fails, and sends it later', async () => {
+    works = false;
+    const { body } = await api().post('/v1/support').send(ask()).expect(201); await sent();
+    expect((await db.query('SELECT "mailedAt" FROM support_tickets WHERE id = $1', [body.id]))[0].mailedAt).toBeNull();
+    works = true; await (await support()).sendWaiting(); expect(mails).toHaveLength(0); // Not at once: it waits first.
+    await db.query('UPDATE support_tickets SET "mailAfter" = now() WHERE id = $1', [body.id]); await (await support()).sendWaiting();
+    expect(mails).toHaveLength(1); expect((await db.query('SELECT "mailedAt" FROM support_tickets WHERE id = $1', [body.id]))[0].mailedAt).not.toBeNull();
+  });
+  it('leaves half of the emails of the day to sign-in codes', async () => {
+    const { EmailBudget } = await import('../src/integrations/email-budget.js'); const budget = app.get(EmailBudget);
+    await budget.count(); await db.query('UPDATE email_counts SET sent = 150');
+    const { body } = await api().post('/v1/support').send(ask()).expect(201); await sent();
+    expect(mails).toHaveLength(0); expect((await db.query('SELECT "mailedAt" FROM support_tickets WHERE id = $1', [body.id]))[0].mailedAt).toBeNull();
+    await api().post('/v1/auth/otp').send({ email: 'still-in@example.com' }).expect(200);
+  });
+  it('limits requests from one address, and refuses empty, hidden or oversized text', async () => {
+    for (let i = 0; i < 5; i++) await api().post('/v1/support').send(ask({ email: 'spam@example.com' })).expect(201);
+    expect((await api().post('/v1/support').send(ask({ email: 'spam@example.com' })).expect(429)).body.code).toBe('SUPPORT_LIMIT');
+    await api().post('/v1/support').send(ask({ message: '\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b' })).expect(422);
+    await api().post('/v1/support').send(ask({ message: 'x'.repeat(2001) })).expect(422);
+    await api().post('/v1/support').send(ask({ topic: 'money' })).expect(422);
+  });
+  it('links only a job of the person who asks', async () => {
+    const [c, w, other] = [await login('Ticket C'), await worker('Ticket W'), await login('Ticket Other')]; const id = await matched(c, w);
+    await c.post('/support', ask({ jobId: id })).expect(201); await w.post('/support', ask({ jobId: id })).expect(201);
+    await other.post('/support', ask({ jobId: id })).expect(404); await api().post('/v1/support').send(ask({ jobId: id })).expect(404);
+  });
+  it('gives a person their own requests and answers, never a private note or someone else\'s request', async () => {
+    const [me, other, staff] = [await login('Mine'), await login('Not Mine'), await staffer('Helper')];
+    const { body: x } = await me.post('/support', ask({ email: me.email.replace('person', 'mailbox') })).expect(201);
+    await staff.post(`/admin/support/${x.id}/note`, { body: 'Looks angry, be kind' }).expect(204);
+    await staff.post(`/admin/support/${x.id}/reply`, { body: 'Sorry. We called the worker on 0788 999 111.' }).expect(204); await sent();
+    const [mine] = (await me.get('/support/mine').expect(200)).body;
+    expect(mine).toMatchObject({ id: x.id, status: 'open' }); expect(mine.messages.map((m: { from: string }) => m.from)).toEqual(['person', 'staff']);
+    expect(JSON.stringify(mine)).not.toMatch(/angry|Helper/);
+    expect((await me.get('/alerts')).body[0]).toMatchObject({ key: 'alertSupport' });
+    expect((await as(me.tokens.accessToken, '3').get('/alerts')).body.map((a: { key: string }) => a.key)).not.toContain('alertSupport');
+    const mail = mails.find((m) => m.to.startsWith('mailbox'))!; expect(mail.text).toContain('Sorry. We called'); expect(mail.text).not.toContain('0788');
+    expect((await other.get('/support/mine')).body).toEqual([]);
+    await other.post(`/support/${x.id}/messages`, { body: 'Let me in' }).expect(404);
+    await staff.post(`/admin/support/${x.id}/status`, { status: 'solved' }).expect(204);
+    expect((await me.post(`/support/${x.id}/messages`, { body: 'It happened again' }).expect(201)).body.status).toBe('open');
+    expect(JSON.stringify((await me.get('/me/export')).body.requests)).toMatch(/It happened again/); expect(JSON.stringify((await me.get('/me/export')).body)).not.toContain('angry');
+  });
+  it('opens the inbox to staff only, and writes every change in the record without the text', async () => {
+    const [me, staff] = [await login('Outsider'), await staffer('Inbox Staff')];
+    const { body: x } = await me.post('/support', ask()).expect(201);
+    await me.get('/admin/support').expect(403); await me.get(`/admin/support/${x.id}`).expect(403);
+    for (const [act, b] of [['reply', { body: 'no' }], ['note', { body: 'no' }], ['assign', { to: null }], ['status', { status: 'solved' }]] as const) await me.post(`/admin/support/${x.id}/${act}`, b).expect(403);
+    await api().get('/v1/admin/support').expect(401); await me.get('/admin/support/staff').expect(403);
+    expect((await staff.get('/admin/support/staff').expect(200)).body).toContainEqual({ id: staff.id, name: 'Inbox Staff' });
+    expect((await staff.get('/admin/support?status=new').expect(200)).body.map((r: { id: string }) => r.id)).toContain(x.id);
+    await staff.post(`/admin/support/${x.id}/assign`, { to: me.id }).expect(422);
+    await staff.post(`/admin/support/${x.id}/assign`, { to: staff.id }).expect(204);
+    await staff.post(`/admin/support/${x.id}/note`, { body: 'secret words' }).expect(204);
+    expect((await staff.get(`/admin/support/${x.id}`).expect(200)).body).toMatchObject({ status: 'open', assignee: { name: 'Inbox Staff' }, messages: [{ private: false }, { private: true, name: 'Inbox Staff' }] });
+    const rows = await db.query('SELECT action, data FROM audit_logs WHERE "targetId" = $1', [x.id]);
+    expect(rows.map((r: { action: string }) => r.action).sort()).toEqual(['support.assigned', 'support.note']); expect(JSON.stringify(rows)).not.toContain('secret words');
+  });
+  it('lets a suspended person ask for help, as a visitor', async () => {
+    const u = await login('Suspended Asker'); await db.query('UPDATE users SET "suspendedAt" = now() WHERE id = $1', [u.id]);
+    const { body } = await u.post('/support', ask()).expect(201);
+    expect((await db.query('SELECT "userId" FROM support_tickets WHERE id = $1', [body.id]))[0].userId).toBeNull();
+  });
+  it('forgets requests with the account, and half a year after they are solved', async () => {
+    const u = await login('Leaver'); const { body: x } = await u.post('/support', ask()).expect(201);
+    const { body: old } = await api().post('/v1/support').send(ask()).expect(201); const { body: fresh } = await api().post('/v1/support').send(ask()).expect(201);
+    await u.del('/me').expect(204); await db.query(`UPDATE support_tickets SET status = 'solved', "solvedAt" = now() - interval '181 days' WHERE id = $1`, [old.id]);
+    await (await support()).forgetOld(180);
+    const left = (await db.query('SELECT id FROM support_tickets WHERE id = ANY($1)', [[x.id, old.id, fresh.id]])).map((r: { id: string }) => r.id); expect(left).toEqual([fresh.id]);
+  });
+});
+
 describe('housekeeping', () => {
   it('expires old jobs, tells the client once, and refuses late offers', async () => {
     const { MaintenanceService } = await import('../src/maintenance/maintenance.js');

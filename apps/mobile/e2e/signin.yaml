@@ -25,6 +25,20 @@ appId: rw.pointme.app
 - waitForAnimationToEnd
 - runFlow: { when: { visible: "Call 112" }, commands: [back] }
 - extendedWaitUntil: { visible: "Email address", timeout: 20000 }
+# Writing to support works before anyone signs in, from the top of the help screen. Nothing is sent from here.
+- scrollUntilVisible: { element: "Ask a question" }
+- tapOn: "Ask a question"
+- extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
+- tapOn: { text: "Contact support", index: 0 }
+- extendedWaitUntil: { visible: "What is it about?", timeout: 20000 }
+- waitForAnimationToEnd
+- assertVisible: "Call 112"
+- tapOn: "Signing in"
+- takeScreenshot: 41-contact
+- back
+- extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
+- back
+- extendedWaitUntil: { visible: "Email address", timeout: 20000 }
 - tapOn: { below: "Email address" }
 - inputText: "client@pointme.test"
 - tapOn: "Email address"

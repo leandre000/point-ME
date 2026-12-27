@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approximate, canTransition, CATALOG_VERSION, CATEGORIES, CATEGORY_IDS, checkNeeded, GROUPS, knownTo, searchServices, createJobSchema, createOfferSchema, dateText, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, hoursText, ICONS, inServiceArea, JOB_STATUSES, jobStep, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, monthText, needsPlan, priceParts, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
+import { approximate, canTransition, CATALOG_VERSION, CATEGORIES, CATEGORY_IDS, checkNeeded, GROUPS, knownTo, searchServices, createJobSchema, supportReplySchema, createOfferSchema, dateText, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, hoursText, ICONS, inServiceArea, JOB_STATUSES, jobStep, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, monthText, needsPlan, priceParts, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
 
 describe('paywall rule', () => {
   const now = new Date('2027-04-01');
@@ -96,4 +96,12 @@ describe('hoursText', () => {
 describe('progress line', () => {
   it('follows the real job states', () => { expect([jobStep({ status: 'open', offerCount: 0 }), jobStep({ status: 'open', offerCount: 2 }), jobStep({ status: 'matched', offerCount: 2 }), jobStep({ status: 'completed', offerCount: 2 })]).toEqual([0, 1, 2, 3]); });
   it('shows nothing for a job that ended another way', () => { for (const status of ['cancelled', 'expired', 'disputed'] as const) expect(jobStep({ status, offerCount: 1 })).toBeNull(); });
+});
+
+describe('support texts', () => {
+  const body = (text: string) => { const r = supportReplySchema.safeParse({ body: text }); return r.success ? r.data.body : null; };
+  it('drops characters that hide text or turn it around, and keeps lines, accents and joined emoji', () => {
+    expect(body('one\u0000two\u202ethree')).toBe('one two three'); expect(body('\u200b\ufeff ')).toBeNull();
+    expect(body('Murakoze\r\nÉric 👨‍👩‍👧')).toBe('Murakoze\nÉric 👨‍👩‍👧');
+  });
 });

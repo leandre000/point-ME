@@ -7,7 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
-import { Button, Pim, T } from '@/components/ui';
+import { Button, Pim, SupportMark, T } from '@/components/ui';
 import { LookProvider, useLook } from '@/lib/look';
 import { SessionProvider, useSession } from '@/lib/session';
 
@@ -34,13 +34,13 @@ function Screens() {
   if (!show) return fonts && slow ? <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }} live>{t('waking')}</T></View> : null;
   if (start === 'offline') return <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }}>{t('error.NETWORK')}</T><Button title={t('retry')} tone="main" onPress={() => void begin()} /></View>;
   return (
-    <Stack screenOptions={{ headerShadowVisible: false, headerTitle: '', headerTintColor: c.text, headerStyle: { backgroundColor: c.background }, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.background } }}>
+    <Stack screenOptions={{ headerShadowVisible: false, headerTitle: '', headerTintColor: c.text, headerStyle: { backgroundColor: c.background }, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.background }, headerRight: () => <SupportMark /> }}>
       {/* Without redirectTo the router picks the first open screen by its own order, and that was Help. */}
       <Stack.Protected guard={!signedIn} redirectTo="(tabs)"><Stack.Screen name="login" options={{ headerShown: false }} /></Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="login">
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="new" /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="worker" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="new" /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="worker" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" />
       </Stack.Protected>
-      <Stack.Screen name="help" />
+      <Stack.Screen name="help" /><Stack.Screen name="contact" options={{ headerRight: undefined }} />
       <Stack.Screen name="google" options={{ headerShown: false }} />
     </Stack>
   );

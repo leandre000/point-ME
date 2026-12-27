@@ -8,6 +8,7 @@ import { ContactNumber1798300000000 } from './migrations/1798300000000-ContactNu
 import { FileRemovals1798310000000 } from './migrations/1798310000000-FileRemovals.js';
 import { Services1798320000000 } from './migrations/1798320000000-Services.js';
 import { Account1798330000000 } from './migrations/1798330000000-Account.js';
+import { Support1798340000000 } from './migrations/1798340000000-Support.js';
 
 /** Add every new migration here, oldest first. */
-export const MIGRATIONS = [Init1798093792453, SrsGaps1798230000000, HireAgain1798250000000, Materials1798270000000, Voice1798280000000, SignIn1798290000000, ContactNumber1798300000000, FileRemovals1798310000000, Services1798320000000, Account1798330000000];
+export const MIGRATIONS = [Init1798093792453, SrsGaps1798230000000, HireAgain1798250000000, Materials1798270000000, Voice1798280000000, SignIn1798290000000, ContactNumber1798300000000, FileRemovals1798310000000, Services1798320000000, Account1798330000000, Support1798340000000];

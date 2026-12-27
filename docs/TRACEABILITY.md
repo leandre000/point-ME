@@ -128,3 +128,8 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-85 | Should | Done | `shared/src/help.ts`, `web/src/components/help`, `mobile/src/app/help.tsx` | Shared: help assistant. Browser: help assistant. Emulator: signin |
 | FR-86 | Must | Done | `shared/src/help.ts`, `api/src/integrations` `helpTopic` | Shared: no amounts. API: refuses an answer that is not ours, off by default |
 | FR-87 | Must | Done | `scripts/kinyarwanda.mjs`, `docs/kinyarwanda-review.csv` | Script tests: missing text, lost names, refused corrections. CI: check |
+| FR-88 | Must | Done | `api/src/support/support.ts`, `web/src/app/contact`, `mobile/src/app/contact.tsx` | API: help requests. Browser: support. Emulator: signin opens the form |
+| FR-89 | Must | Done | `support.ts` `sendWaiting`, `email-budget.ts` `roomForSupport` | API: keeps the request when the email fails, leaves half of the emails |
+| FR-90 | Must | Done | `api/src/support/email-text.ts` | Unit: emailText. API: email without the number |
+| FR-91 | Must | Done | `web/src/app/app/account/requests`, `mobile/src/app/requests.tsx` | API: own requests only. Browser: support |
+| FR-92 | Must | Done | `web/src/app/admin/support` | API: inbox for staff only. Browser: support |

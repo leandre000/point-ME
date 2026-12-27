@@ -1,5 +1,5 @@
-import type { CategoryId, JobStatus, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
-import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import type { CategoryId, JobStatus, SupportStatus, SupportTopic, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
+import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 const TZ = 'timestamptz' as const;
 
@@ -328,4 +328,52 @@ export class FileRemoval {
   @Column({ type: TZ, default: () => 'now()' }) after: Date;
 }
 
-export const ENTITIES = [User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];
+/** Someone asks PointMe for help, signed in or not. See support.ts. */
+@Entity('support_tickets')
+@Index('IDX_support_tickets_status', ['status', 'updatedAt'])
+@Unique('UQ_support_tickets_request', ['requestKey'])
+export class SupportTicket {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_support_tickets' }) id: string;
+  /** The short number people see. It gives no access to anything. */
+  @Column({ type: 'int', generated: 'increment' }) number: number;
+  @Index('IDX_support_tickets_user') @Column({ type: 'uuid', nullable: true }) userId: string | null;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_support_tickets_user' }) user: User | null;
+  @Column({ type: 'varchar', length: 12 }) topic: SupportTopic;
+  /** Where the answer goes. Typed, not proven, so it never links the request to an account. */
+  @Column({ type: 'varchar', length: 254 }) email: string;
+  @Column({ type: 'varchar', length: 2 }) locale: Locale;
+  @Column({ type: 'uuid', nullable: true }) jobId: string | null;
+  @ManyToOne(() => Job, { onDelete: 'SET NULL' }) @JoinColumn({ name: 'jobId', foreignKeyConstraintName: 'FK_support_tickets_job' }) job: Job | null;
+  @Column({ type: 'varchar', length: 8, default: 'new' }) status: SupportStatus;
+  @Column({ type: 'uuid', nullable: true }) assigneeId: string | null;
+  @ManyToOne(() => User, { onDelete: 'SET NULL' }) @JoinColumn({ name: 'assigneeId', foreignKeyConstraintName: 'FK_support_tickets_assignee' }) assignee: User | null;
+  /** Set by the sender, so pressing Send twice makes one request. */
+  @Column('uuid') requestKey: string;
+  /** When staff were told by email about the newest message. Empty: still to send. */
+  @Column({ type: TZ, nullable: true }) mailedAt: Date | null;
+  @Column({ type: 'int', default: 0 }) mailTries: number;
+  @Column({ type: TZ, default: () => 'now()' }) mailAfter: Date;
+  @Column({ type: TZ, nullable: true }) solvedAt: Date | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+  @UpdateDateColumn({ type: TZ }) updatedAt: Date;
+  @OneToMany('SupportMessage', 'ticket') messages: SupportMessage[];
+}
+
+@Entity('support_messages')
+@Index('IDX_support_messages_ticket', ['ticketId', 'createdAt'])
+export class SupportMessage {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_support_messages' }) id: string;
+  @Column('uuid') ticketId: string;
+  @ManyToOne(() => SupportTicket, (x) => x.messages, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'ticketId', foreignKeyConstraintName: 'FK_support_messages_ticket' }) ticket: SupportTicket;
+  /** Empty when the person wrote it. */
+  @Column({ type: 'uuid', nullable: true }) staffId: string | null;
+  /** A note between staff. The person never sees it. */
+  @Column({ type: 'boolean', default: false }) private: boolean;
+  @Column({ type: 'varchar', length: 2000 }) body: string;
+  @Column({ type: TZ, nullable: true }) mailedAt: Date | null;
+  @Column({ type: 'int', default: 0 }) mailTries: number;
+  @Column({ type: TZ, default: () => 'now()' }) mailAfter: Date;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+export const ENTITIES = [SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];
