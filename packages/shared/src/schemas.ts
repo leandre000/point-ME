@@ -99,7 +99,7 @@ export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
 export const SUPPORT_STATUSES = ['new', 'open', 'solved'] as const;
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
 /** Drops characters nobody types, which could hide text or change its direction. Line breaks stay. */
-const plainText = (max: number, min = 1) => z.string().max(max * 2).transform((v) => v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').trim()).pipe(z.string().min(min).max(max));
+const plainText = (max: number, min = 1) => z.string().max(max * 2).transform((v) => v.replace(/\r\n?/g, '\n').replace(/(?![\n\u200c\u200d])[\p{Cc}\p{Cf}]/gu, ' ').trim()).pipe(z.string().min(min).max(max));
 export const supportSchema = z.object({ topic: z.enum(SUPPORT_TOPICS), message: plainText(2000, 10), email: emailSchema, locale, jobId: z.uuid().optional(), /** Made once for each form, so sending twice makes one request. */ requestKey: z.uuid() });
 export type SupportInput = z.infer<typeof supportSchema>;
 export const supportReplySchema = z.object({ body: plainText(2000) });
