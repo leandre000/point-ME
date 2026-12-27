@@ -49,8 +49,8 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 1 | Every alert opens the right place, also from a locked phone | Built. The tap on a real locked phone is tested in phase 10 |
 | 1 | Read when opened, "Mark all as read", Today and Earlier, a kind word when the job is gone | Built |
 | 1 | No "Ask a question" before signing in. "Contact support" stays | Built |
-| 2 | One floating button "Ask Pim", never in the way | Open |
-| 2 | Panel with greeting, suggestions for the page, and "Talk to a person" | Open |
+| 2 | One floating button "Ask Pim", never in the way | Built |
+| 2 | Panel with greeting, suggestions for the page, and "Talk to a person" | Built |
 | 3 | Card "Earned" with days, periods and the list of finished jobs | Open |
 | 3 | Card "Your level" with a checklist, and one next step when all is zero | Open |
 | 4 | "Get verified" page and booking a time and place | Open |

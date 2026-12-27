@@ -2,6 +2,7 @@ import { hasDanger } from './domain.js';
 import { searchServices, plain, type CategoryId } from './catalog.js';
 import type { Locale } from './i18n.js';
 import type { MessageKey } from './i18n.js';
+import type { SupportTopic } from './schemas.js';
 
 /**
  * Every help answer, in one place. The Help page shows them all, and the assistant in both apps picks one.
@@ -74,7 +75,7 @@ export const TOPICS: readonly Topic[] = [
   { id: 'block', group: 'safety', to: 'settings', words: ['block someone', 'block a', 'block him', 'block her', 'annoying', 'stop someone', 'guhagarika umuntu', 'bloquer'],
     q: ['How do I block someone?', 'Nahagarika umuntu nte?', 'Comment bloquer quelqu’un ?'],
     a: ['Open their profile and press Block. You no longer see each other’s jobs or offers, and we do not tell them. Your list is in Settings.', 'Fungura umwirondoro we ukande Hagarika. Ntimuzongera kubonana akazi cyangwa ibiciro, kandi ntitubimubwira. Urutonde rwawe ruri mu Igenamiterere.', 'Ouvrez son profil et touchez Bloquer. Vous ne voyez plus vos demandes ni vos offres respectives, et nous ne le lui disons pas. Votre liste est dans Réglages.'] },
-  { id: 'code', group: 'safety', to: 'signIn', words: ['code', 'sign in', 'log in', 'login', 'password', 'email did not', 'kwinjira', 'kode', 'ijambo banga', 'connexion', 'connecter', 'mot de passe'],
+  { id: 'code', group: 'safety', to: 'signIn', words: ['code', 'code did not', 'sign in', 'log in', 'login', 'password', 'email did not', 'kwinjira', 'kode', 'ijambo banga', 'connexion', 'connecter', 'mot de passe'],
     q: ['The sign-in code did not arrive', 'Kode yo kwinjira ntiyaje', 'Le code de connexion n’est pas arrivé'],
     a: ['Look in your spam folder and check the address you typed. You can ask for a new code after a minute. Never share a code: PointMe will never ask for it.', 'Reba mu butumwa bwa spam, urebe niba imeyili wanditse ari yo. Ushobora gusaba kode nshya nyuma y’umunota. Ntugahe undi kode: PointMe ntizayikubaza.', 'Regardez dans vos courriers indésirables et vérifiez l’adresse. Vous pouvez demander un nouveau code après une minute. Ne partagez jamais un code : PointMe ne vous le demandera jamais.'] },
   { id: 'lost', group: 'safety', to: 'settings', words: ['lost my phone', 'lost phone', 'stolen phone', 'phone was stolen', 'sign out everywhere', 'hacked', 'natakaje telefone', 'telefone yibwe', 'telephone perdu', 'telephone vole', 'perdu mon telephone', 'pirate'],
@@ -83,6 +84,21 @@ export const TOPICS: readonly Topic[] = [
   { id: 'data', group: 'safety', to: 'privacy', words: ['my data', 'download my', 'privacy', 'amakuru yanjye', 'ubuzima bwite', 'mes donnees', 'confidentialite'],
     q: ['What do you know about me?', 'Muzi iki kuri njye?', 'Que savez-vous de moi ?'],
     a: ['Privacy and data shows who sees what, and lets you download everything we hold about you.', 'Ubuzima bwite n’amakuru herekana ubona iki, kandi ushobora kuhakurura amakuru yose tukubitseho.', 'Confidentialité et données montre qui voit quoi, et permet de télécharger tout ce que nous avons sur vous.'] },
+  { id: 'done', group: 'client', to: 'jobs', words: ['finish a job', 'mark as done', 'job is finished', 'close a job', 'pay the worker', 'kurangiza akazi', 'akazi karangiye', 'kwishyura umukozi', 'terminer un travail', 'travail termine', 'payer l artisan', 'payer l\'artisan'],
+    q: ['How do I finish and pay for a job?', 'Akazi karangira gute, kandi nishyura nte?', 'Comment terminer et payer un travail ?'],
+    a: ['When the work is done, pay the worker directly, in cash or with Mobile Money. Then both of you open the job and press Mark as done. After that you can each leave a review.', 'Akazi karangiye, ishyura umukozi mu ntoki cyangwa kuri Mobile Money. Hanyuma mwembi mufungure akazi mukande “Emeza ko byarangiye”. Nyuma yaho buri wese ashobora gutanga igitekerezo.', 'Une fois le travail fini, payez l’artisan directement, en espèces ou par Mobile Money. Ensuite, ouvrez tous les deux la demande et touchez Marquer comme terminé. Chacun peut alors laisser un avis.'] },
+  { id: 'review', group: 'client', to: 'jobs', words: ['review', 'rating', 'stars', 'gutanga igitekerezo', 'inyenyeri', 'avis', 'noter', 'etoiles'],
+    q: ['How do reviews work?', 'Ibitekerezo bikora bite?', 'Comment fonctionnent les avis ?'],
+    a: ['Only two people who finished a job together can review each other, once for each job. That is why every review on PointMe comes from real work.', 'Abantu babiri barangije akazi ni bo bonyine batanga igitekerezo umwe ku wundi, rimwe kuri buri kazi. Ni yo mpamvu buri gitekerezo kuri PointMe gituruka ku kazi nyako.', 'Seules deux personnes ayant terminé un travail ensemble peuvent s’évaluer, une fois par travail. Chaque avis sur PointMe vient donc d’un vrai travail.'] },
+  { id: 'alerts', group: 'safety', to: 'settings', words: ['notification', 'alerts', 'turn off alerts', 'too many messages', 'imenyesha', 'kumenyeshwa', 'notifications', 'alertes'],
+    q: ['How do I change my alerts?', 'Nahindura imenyesha nte?', 'Comment régler mes alertes ?'],
+    a: ['Open Settings and choose which alerts reach your phone. The others still wait for you under Alerts. News about a job you agreed always reaches you.', 'Fungura Igenamiterere uhitemo imenyesha rigera kuri telefone yawe. Irindi rigutegereza ahanditse Imenyesha. Amakuru y’akazi mwumvikanyeho akugeraho buri gihe.', 'Ouvrez Réglages et choisissez les alertes que reçoit votre téléphone. Les autres vous attendent dans Alertes. Les nouvelles d’un travail convenu vous parviennent toujours.'] },
+  { id: 'language', group: 'safety', to: 'settings', words: ['change language', 'language', 'kinyarwanda', 'english', 'french', 'ururimi', 'icyongereza', 'igifaransa', 'langue', 'francais', 'anglais'],
+    q: ['How do I change the language?', 'Nahindura ururimi nte?', 'Comment changer de langue ?'],
+    a: ['Open Settings and choose English, Kinyarwanda or French. Your alerts follow the same language.', 'Fungura Igenamiterere uhitemo Ikinyarwanda, Icyongereza cyangwa Igifaransa. N’imenyesha riza muri urwo rurimi.', 'Ouvrez Réglages et choisissez français, kinyarwanda ou anglais. Vos alertes suivent la même langue.'] },
+  { id: 'where', group: 'client', words: ['which city', 'where do you work', 'outside kigali', 'kigali', 'musanze', 'huye', 'rubavu', 'other towns', 'mukorera he', 'umujyi', 'quelle ville', 'hors de kigali'],
+    q: ['Where does PointMe work?', 'PointMe ikorera he?', 'Où PointMe est-il disponible ?'],
+    a: ['Only in Kigali for now.', 'Muri Kigali gusa muri iki gihe.', 'Seulement à Kigali pour le moment.'] },
   { id: 'delete', group: 'safety', to: 'privacy', words: ['delete', 'close my account', 'remove my account', 'gusiba konti', 'siba konti', 'supprimer', 'fermer mon compte'],
     q: ['How do I delete my account?', 'Nasiba konti nte?', 'Comment supprimer mon compte ?'],
     a: ['Open Privacy and data and press Delete account. Your name, phone number, messages, photos, voice notes and places are removed at once. I cannot do it for you.', 'Fungura Ubuzima bwite n’amakuru ukande Siba konti. Izina, telefone, ubutumwa, amafoto, amajwi n’ahantu bihita bisibwa. Sinshobora kubigukorera.', 'Ouvrez Confidentialité et données et touchez Supprimer le compte. Nom, téléphone, messages, photos, notes vocales et lieux sont effacés aussitôt. Je ne peux pas le faire à votre place.'] },
@@ -104,17 +120,62 @@ export function topicsFor(text: string): Topic[] {
 }
 
 /** `danger` goes first, whatever else matches. Nothing found means: say so, and give the support address. */
-export interface Answer { danger: boolean; topic: Topic | null; service: CategoryId | null }
+export interface Answer { danger: boolean; topic: Topic | null; service: CategoryId | null; /** Small talk, or the wish to speak to a person. */ talk?: Talk }
+export type Talk = 'hello' | 'thanks' | 'who' | 'person';
+const TALK: ReadonlyArray<readonly [Talk, readonly string[]]> = [
+  ['who', ['who are you', 'what are you', 'are you a', 'are you human', 'are you real', 'robot', 'uri nde', 'uri umuntu', 'qui es tu', 'qui etes vous', 'es tu humain', 'etes vous humain']],
+  ['person', ['to a person', 'real person', 'a human', 'an agent', 'customer care', 'to someone', 'call you', 'contact you', 'contact support', 'kuvugana n', 'vugana n umuntu', 'umuntu nyawe', 'parler a quelqu', 'parler a une personne', 'vous contacter', 'un conseiller']],
+  ['thanks', ['thanks', 'thank you', 'murakoze', 'urakoze', 'merci']],
+  ['hello', ['hello', 'hi', 'hey', 'good morning', 'good evening', 'muraho', 'mwaramutse', 'mwiriwe', 'amakuru yawe', 'bonjour', 'bonsoir', 'salut']],
+];
+const talkOf = (text: string): Talk | undefined => { const flat = ` ${text.replaceAll('\'', ' ').replaceAll('’', ' ').replace(/\s+/g, ' ')} `; return TALK.find(([, words]) => words.some((w) => flat.includes(` ${w}${w.endsWith(' n') || w.endsWith('quelqu') ? '' : ' '}`)))?.[0]; };
+/** One letter missing, added, changed or swapped, as happens on a small keyboard. */
+function nearly(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return a === b;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  let j = 0; while (j < Math.min(a.length, b.length) - i && a.at(-1 - j) === b.at(-1 - j)) j++;
+  const [x, y] = [a.slice(i, a.length - j), b.slice(i, b.length - j)];
+  return x.length + y.length <= 2 || (x.length === 2 && x === `${y[1]}${y[0]}`);
+}
 export function answerHelp(question: string): Answer {
   const text = tidy(question);
   const words = text.split(' ');
   // A phrase says most, then a whole word. A word that only starts the same ("blocked drain") says least, so a kind of work wins over it.
-  const points = (w: string) => (w.includes(' ') ? (text.includes(w) ? 3 : 0) : words.includes(w) ? 2 : w.length > 3 && words.some((o) => o.startsWith(w)) ? 1 : 0);
+  const points = (w: string) => (w.includes(' ') ? (text.includes(w) ? 3 : 0) : words.includes(w) ? 2 : w.length > 3 && words.some((o) => o.startsWith(w) || (w.length > 5 && o[0] === w[0] && nearly(o, w))) ? 1 : 0);
   let best: Topic | null = null; let most = 0;
   for (const x of TOPICS) {
     const n = x.q.some((q) => tidy(q) === text) ? 99 : x.words.reduce((sum, w) => sum + points(w), 0);
     if (n > most) { best = x; most = n; }
   }
   const service = most < 2 ? searchServices(text).find((c) => c.id !== 'other')?.id ?? null : null;
-  return { danger: hasDanger(question), topic: service ? null : best, service };
+  const said = talkOf(text);
+  // Asking for a person is clear, even beside a word that also belongs to a topic.
+  const talk = said === 'person' && most < 3 ? said : most < 2 && !service ? said : undefined;
+  return { danger: hasDanger(question), topic: service || talk ? null : best, service: talk ? null : service, ...(talk ? { talk } : {}) };
+}
+
+/** Three questions that fit the page someone is on. */
+export type HelpPage = 'client' | 'findWork' | 'work' | 'new' | 'job' | 'offer' | 'workerProfile' | 'alerts' | 'account' | 'settings' | 'privacy' | 'person' | 'requests';
+const FOR_PAGE: Record<HelpPage, readonly [string, string, string]> = {
+  client: ['post', 'price', 'silence'], findWork: ['start', 'id', 'where'], work: ['id', 'level', 'plan'], new: ['price', 'day', 'address'], job: ['silence', 'done', 'wrong'], offer: ['id', 'address', 'done'],
+  workerProfile: ['start', 'id', 'level'], alerts: ['alerts', 'silence', 'again'], account: ['data', 'lost', 'language'], settings: ['alerts', 'block', 'lost'], privacy: ['address', 'data', 'delete'], person: ['again', 'review', 'block'], requests: ['wrong', 'data', 'lost'],
+};
+export const suggestFor = (page: HelpPage): Topic[] => FOR_PAGE[page].map((id) => topic(id)!);
+/** Two more questions of the same kind, that were not asked yet. */
+export const relatedTo = (x: Topic, asked: readonly string[]): Topic[] => TOPICS.filter((o) => o.group === x.group && o.id !== x.id && !asked.includes(o.id)).slice(0, 2);
+
+/** What was said, for our team, when the person agrees to send it. The newest part, so it always fits in one request. */
+export function conversationText(locale: Locale, turns: ReadonlyArray<{ asked: string; answer: Answer }>, max = 1200): string {
+  const lines = turns.map(({ asked, answer }) => `- ${asked}\n  Pim: ${answer.topic ? say(locale, answer.topic.q) : answer.service ?? answer.talk ?? (answer.danger ? '112' : '?')}`);
+  while (lines.length > 1 && lines.join('\n').length > max) lines.shift();
+  return lines.join('\n').slice(-max);
+}
+/** What the request is about, from the last thing that was asked. */
+export function supportTopicOf(turns: ReadonlyArray<{ answer: Answer }>): SupportTopic {
+  if (turns.some((x) => x.answer.danger)) return 'safety';
+  const id = turns.flatMap((x) => x.answer.topic?.id ?? []).at(-1) ?? '';
+  if (id === 'code') return 'signin';
+  if (id === 'plan' || id === 'planEnds') return 'payment';
+  if (['lost', 'data', 'delete', 'language', 'alerts', 'id'].includes(id)) return 'account';
+  return ['wrong', 'silence', 'cancel', 'done', 'again', 'review'].includes(id) ? 'job' : 'other';
 }

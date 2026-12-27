@@ -74,13 +74,22 @@ appId: rw.pointme.app
 - takeScreenshot: 33-devices
 - scrollUntilVisible: { element: "Version 1.*" }
 - takeScreenshot: 34-about
-# Danger comes first in the help assistant.
+# Danger comes first when Pim is asked. The button is on every tab.
 - back
-- scrollUntilVisible: { element: "Help" }
-- tapOn: "Help"
+- extendedWaitUntil: { visible: "Alerts.*", timeout: 20000 }
+- tapOn: "Alerts.*"
+- extendedWaitUntil: { visible: "Ask Pim", timeout: 20000 }
+- takeScreenshot: 35-ask-pim
+- tapOn: "Ask Pim"
 - extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
 - tapOn: "Ask a question"
 - inputText: "there is smoke from the socket"
 - tapOn: "Send"
 - extendedWaitUntil: { visible: "Call 112", timeout: 20000 }
-- takeScreenshot: 35-help
+- takeScreenshot: 36-help
+# A person is one tap away, and the conversation goes along only on a yes.
+- hideKeyboard
+- scrollUntilVisible: { element: "Talk to a person" }
+- tapOn: "Talk to a person"
+- extendedWaitUntil: { visible: "Send this conversation too", timeout: 20000 }
+- takeScreenshot: 37-person

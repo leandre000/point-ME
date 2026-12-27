@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { useAction, useApi, useLive } from '@/lib/hooks';
 import { pickPhoto } from '@/lib/photo';
 import { useColors } from '@/lib/look';
+import { usePimAway } from '@/lib/pim';
 import { useSession } from '@/lib/session';
 
 const REASON: Record<ReportReason, MessageKey> = { safety: 'reasonSafety', identity: 'reasonIdentity', no_show: 'reasonNoShow', price: 'reasonPrice', other: 'reasonOther' };
@@ -85,6 +86,7 @@ export default function Job() {
   const here = Boolean(job && (part !== 'chat' || chat.data || !live));
   // Photos and messages settle first, or the page would move away again.
   useEffect(() => { if (!here || !part) return; const wait = setTimeout(() => goTo(part), 500); return () => clearTimeout(wait); }, [here, part]);
+  usePimAway(Boolean(job && (live || (job.status === 'open' && job.role !== 'client') || (job.status === 'completed' && !job.reviewedByMe))));
   if (!job && loadError === 'NOT_FOUND') return <Gone />;
   if (!job) return <View style={{ padding: space.lg }}><Waiting error={loadError} retry={reload} /></View>;
   const client = job.role === 'client';

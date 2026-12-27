@@ -143,3 +143,5 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-100 | Should | Done, off | `api/src/config.ts` `PLANS_FREE`, `api/src/billing/billing.ts`, `web/src/app/plan` | API: plans are free. Unit: config |
 | FR-101 | Should | Done | `shared/src/themes.ts`, `web/src/lib/look.ts`, `mobile/src/lib/look.tsx` | Shared: contrast and earlier choices. Browser: appearance. Phone: `signin.yaml` |
 | FR-102 | Must | Done | `shared/src/alerts.ts`, `api/src/alerts/alerts.ts`, `web/src/lib/alert-link.ts`, `mobile/src/lib/alert-open.ts` | Shared: where an alert leads. API: marks one alert as read. Browser: client, worker and staff |
+| FR-103 | Should | Done | `web/src/components/help/ask-pim.tsx`, `mobile/src/components/ask-pim.tsx`, `mobile/src/lib/pim.ts` | Browser: ask Pim. Phone: `signin.yaml` |
+| FR-104 | Should | Done | `shared/src/help.ts`, `web/src/components/help/person.tsx`, `mobile/src/app/help.tsx` | Shared: help assistant. Browser: ask Pim. Phone: `signin.yaml` |
