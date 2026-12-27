@@ -25,10 +25,12 @@ function Screens() {
   if (start === 'offline') return <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: colors.mist }}><Pim /><T v="h2" style={{ textAlign: 'center' }}>{t('error.NETWORK')}</T><Button title={t('retry')} tone="main" onPress={() => void begin()} /></View>;
   return (
     <Stack screenOptions={{ headerShadowVisible: false, headerTitle: '', headerTintColor: colors.pine, headerStyle: { backgroundColor: colors.mist }, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: colors.mist } }}>
-      <Stack.Protected guard={!signedIn}><Stack.Screen name="login" options={{ headerShown: false }} /></Stack.Protected>
-      <Stack.Protected guard={signedIn}>
+      {/* Without redirectTo the router picks the first open screen by its own order, and that was Help. */}
+      <Stack.Protected guard={!signedIn} redirectTo="index"><Stack.Screen name="login" options={{ headerShown: false }} /></Stack.Protected>
+      <Stack.Protected guard={signedIn} redirectTo="login">
         <Stack.Screen name="index" options={{ headerShown: false }} /><Stack.Screen name="new" /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="worker" /><Stack.Screen name="alerts" /><Stack.Screen name="profile" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" />
       </Stack.Protected>
+      <Stack.Screen name="help" />
       <Stack.Screen name="google" options={{ headerShown: false }} />
     </Stack>
   );

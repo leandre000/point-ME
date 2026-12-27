@@ -1,5 +1,5 @@
 import { colors, LOCALE_NAMES, LOCALES, space, type MeView } from '@pointme/shared';
-import type { Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ export default function Login() {
   const { me, setMe, locale, setLocale, t } = useSession();
   const { busy, error, run } = useAction();
   const site = useSite();
+  const router = useRouter();
   const [name, setName] = useState('');
   const [sent, setSent] = useState(false);
   // The account is ready, and one question is left.
@@ -32,10 +33,12 @@ export default function Login() {
       <Image source={require('../../assets/icon.png') as number} style={{ width: 72, height: 72, borderRadius: 18 }} accessibilityLabel="PointMe" />
       <View style={{ gap: space.sm }}><T v="title">{t(me ? 'askName' : sent ? 'enterCode' : 'tagline')}</T>{first ? <><T>{t('intro')}</T><T v="small">{t('signInHint')}</T></> : null}</View>
       {me || !sent ? <View accessibilityLabel={t('language')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{LOCALES.map((l) => <Chip key={l} label={LOCALE_NAMES[l]} on={locale === l} onPress={() => setLocale(l)} />)}</View> : null}
+      {/* Before the first box, so it is read before anyone types. */}
+      {site.sandbox ? <Notice tone="info">{t('sandbox')}</Notice> : null}
       {me ? <><Field label={t('yourName')} value={name} onChangeText={setName} autoComplete="name" maxLength={60} /><ErrorNote code={error} /><Button title={t('getStarted')} tone="main" busy={busy} disabled={name.trim().length < 2} onPress={() => void run(async () => setJoined(await api<MeView>('PATCH', '/me', { name, locale })))} /></> : <>
         <CodeForm onSent={setSent} />
         {first && site.google ? <><T v="small" style={{ textAlign: 'center' }}>{t('or')}</T><GoogleButton mode="in" /></> : null}</>}
-      {site.sandbox ? <Notice tone="info">{t('sandbox')}</Notice> : null}
+      <Button title={t('askQuestion')} icon="chat" tone="line" onPress={() => router.push('/help')} />
     </Form></SafeAreaView>
   );
 }

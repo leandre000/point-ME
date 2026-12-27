@@ -1,4 +1,4 @@
-import { formatRwf, fromKigali, getCategory, MAX_PHOTOS, radius, space, toKigali, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
+import { formatRwf, fromKigali, getCategory, isCategory, MAX_PHOTOS, radius, space, toKigali, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -23,7 +23,9 @@ export default function Page() { return <NeedsContact><NewJob /></NeedsContact>;
 
 function NewJob() {
   const router = useRouter();
-  const { ask } = useLocalSearchParams<{ ask?: string }>();
+  const { ask, kind } = useLocalSearchParams<{ ask?: string; kind?: string }>();
+  // Named in the help assistant. The person still says what they need in their own words.
+  const named = kind && isCategory(kind) ? getCategory(kind) : undefined;
   const { t, locale, date } = useSession();
   const asked = useApi<ProfileView>(ask ? `/people/${ask}` : null).data;
   const [day, setDay] = useState('');
@@ -46,10 +48,10 @@ function NewJob() {
   const near = useApi<WorkerNearView[]>(draft && spot ? `/workers/nearby?lat=${spot.lat}&lng=${spot.lng}&radiusKm=5&category=${draft.category}` : null).data;
   // The same key goes out when "Send" is pressed again after a dropped connection, so the job is made once.
   const requestKey = useRef('');
-  const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', onlyVoice ? { category: spoken } : { text: words }); setDraft(onlyVoice ? { ...d, title: voiceTitle(d.category) } : d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
+  const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', onlyVoice ? { category: spoken } : { text: words, ...(named ? { category: named.id } : {}) }); setDraft(onlyVoice ? { ...d, title: voiceTitle(d.category) } : d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
   if (!draft) return (
     <Form key="ask" contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-      <T v="title">{t('describe')}</T>{asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}<Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder={t('describeHint')} autoFocus />
+      <T v="title">{t('describe')}</T>{asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}{named ? <Notice tone="info">{named.label[locale]}</Notice> : null}<Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder={t('describeHint')} autoFocus />
       {/* While someone types, this would push Continue under the keyboard. It returns when the keyboard closes. */}
       {typing && words && !voice ? null : <View style={{ gap: space.sm }}><T v="strong">{t('orSayIt')}</T><VoiceRecorder value={voice} onChange={setVoice} /></View>}
       {onlyVoice ? <View style={{ gap: space.sm }}><T v="strong">{t('chooseKind')}</T><ServicePicker chosen={spoken ? [spoken] : []} onPick={setSpoken} /></View> : null}

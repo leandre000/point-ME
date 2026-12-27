@@ -25,3 +25,4 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Privacy and data | `/app/account/privacy` | `privacy` | Button waits | Cannot happen | Yes | File downloads |
 | Plan | `/plan` | Status only (FR-46) | Yes | Cannot happen | Yes | "Plan active until" |
 | Google return | `/login/google/done` | `google` | Spinner | Cannot happen | Says it did not finish | Opens the app |
+| Help assistant | Button in the header, Help page and sign-in | `help` | Its code loads on the first tap | Greeting and six questions | Opens the Help page | An answer with one button |

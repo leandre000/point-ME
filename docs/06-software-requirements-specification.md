@@ -155,6 +155,8 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-82 | A person can choose which alerts reach the phone, except news about an agreed job | Should | Tested |
 | FR-83 | Both people are reminded once before a booked job | Should | Tested |
 | FR-84 | One screen says who sees what, and holds the data download and account deletion | Must | Tested |
+| FR-85 | A person can ask a question and get an answer from the Help pages in three languages, or an honest "I am not sure" with a way to write to us. Danger shows 112 first | Should | Tested |
+| FR-86 | The assistant never promises a price, shows personal details or changes an account or job | Must | Tested |
 
 ## 4. Quality requirements
 

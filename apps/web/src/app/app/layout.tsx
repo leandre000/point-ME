@@ -3,6 +3,7 @@ import type { IconName, MeView } from '@pointme/shared';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { HelpButton } from '@/components/help/button';
 import { Icon } from '@/components/icon';
 import { ErrorNote, Logo, OfflineBar, Pim, SandboxBar, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -30,7 +31,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="min-h-dvh bg-mist">
         <OfflineBar /><SandboxBar />
         <header className="border-b border-line bg-white">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-5 py-3"><Link href="/app" aria-label={t('home')}><Logo /></Link><LanguagePicker /></div>
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-5 py-3"><Link href="/app" aria-label={t('home')}><Logo /></Link><div className="flex items-center gap-2"><HelpButton round signedIn /><LanguagePicker /></div></div>
           {me?.name && <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-3" aria-label="PointMe">
             {links.map(([href, label, icon, active]) => { const here = href === '/app/account' ? path.startsWith(href) : path === href; return <Link key={href} href={href} aria-current={here ? 'page' : undefined} className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-b-4 px-1 py-1 text-center text-xs font-semibold sm:min-h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${here ? 'border-pine text-pine' : 'border-transparent text-slate hover:text-ink'}`}><Icon name={here ? active : icon} />{label}{href === '/app/alerts' && me.unreadAlerts > 0 && <span className="rounded-full bg-signal-ink px-1.5 text-xs text-white max-sm:absolute max-sm:top-0.5 max-sm:left-[calc(50%+4px)]">{me.unreadAlerts}</span>}</Link>; })}
             {me.isAdmin && <Link href="/admin" className="flex min-h-12 shrink-0 items-center px-3 text-sm font-semibold text-slate">Admin</Link>}

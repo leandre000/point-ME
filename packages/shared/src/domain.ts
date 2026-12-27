@@ -119,6 +119,10 @@ export function draftJob(text: string, chosen?: CategoryId): JobDraft {
   };
 }
 
+/** Someone hurt, threatened or afraid. The other words are about fire, gas, water and electricity. */
+const HARM = ['danger', 'attack', 'threat', 'bleeding', 'unsafe', 'violen', 'raped', 'beating me', 'knife', 'agress', 'menac', 'saigne', 'blesse', 'blessé', 'couteau', 'mu kaga', 'akaga', 'arankubita', 'yankubise', 'ihohoter', 'amaraso', 'icyuma cyo kwica', 'aranteye ubwoba'];
+export const hasDanger = (text: string): boolean => [...DANGER, ...HARM].some((w) => hasWord(text, w));
+
 /** The two parts of a price, or null when the worker did not split it. */
 export const priceParts = (o?: { price: number; materials: number }): { labour: string; materials: string } | null => (o?.materials ? { labour: formatRwf(o.price - o.materials), materials: formatRwf(o.materials) } : null);
 export const formatRwf = (n: number) => `RWF ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;

@@ -82,7 +82,7 @@ export function getCategory(id: string): Category {
 export const knownTo = (id: CategoryId, version: number): CategoryId => (getCategory(id).since > version ? 'other' : id);
 
 /** "Électricité" and "electricite" are the same search. */
-const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replaceAll('’', "'").toLowerCase().trim();
+export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replaceAll('’', "'").toLowerCase().trim();
 /** Finds services by their name or by a word people use for them, in any of the three languages. The best match comes first. */
 export function searchServices(query: string): Category[] {
   const words = plain(query).split(/\s+/).filter((w, _, all) => w.length > 2 || all.length === 1).filter(Boolean);

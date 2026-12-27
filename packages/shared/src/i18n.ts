@@ -76,6 +76,19 @@ const text = {
   noJobsYet: ['Nothing here yet', 'Nta kirimo kugeza ubu', 'Rien pour le moment'],
   noJobsYetHint: ['Say what you need done, and people nearby will answer.', 'Vuga icyo ukeneye gukorerwa, abantu bari hafi bagusubize.', 'Dites ce qu’il vous faut, et des personnes proches vous répondront.'],
   getHelpNow: ['Get help', 'Saba ubufasha', 'Demander de l’aide'],
+  // Help assistant
+  postJob: ['Post a job', 'Tanga akazi', 'Publier une demande'],
+  workerProfile: ['Worker profile', 'Umwirondoro w’umukozi', 'Profil d’artisan'],
+  askQuestion: ['Ask a question', 'Baza ikibazo', 'Poser une question'],
+  helpHello: ['Hello, I am Pim. What would you like to know?', 'Muraho, ndi Pim. Wifuza kumenya iki?', 'Bonjour, je suis Pim. Que voulez-vous savoir ?'],
+  helpLimits: ['I answer from our Help pages. I cannot see your account or change anything, and your question stays on this device.', 'Nsubiza nkoresheje impapuro zacu z’ubufasha. Sinshobora kureba konti yawe cyangwa kugira icyo mpindura, kandi ikibazo cyawe kiguma kuri iki gikoresho.', 'Je réponds à partir de nos pages d’aide. Je ne vois pas votre compte, je ne change rien, et votre question reste sur cet appareil.'],
+  helpLimitsAi: ['I answer from our Help pages. I cannot see your account or change anything. If I do not know, an outside AI service reads your question, without your name.', 'Nsubiza nkoresheje impapuro zacu z’ubufasha. Sinshobora kureba konti yawe cyangwa kugira icyo mpindura. Iyo ntabizi, serivisi ya AI yo hanze isoma ikibazo cyawe, hatarimo izina ryawe.', 'Je réponds à partir de nos pages d’aide. Je ne vois pas votre compte et je ne change rien. Si je ne sais pas, un service d’IA externe lit votre question, sans votre nom.'],
+  helpUnsure: ['I am not sure about that. Try one of these, or write to us.', 'Simbizi neza. Gerageza kimwe muri ibi, cyangwa utwandikire.', 'Je n’en suis pas sûr. Essayez une de ces questions, ou écrivez-nous.'],
+  helpDanger: ['If anyone is in danger, move away and call 112 first.', 'Niba hari uri mu kaga, mwigireyo maze ubanze uhamagare 112.', 'Si quelqu’un est en danger, éloignez-vous et appelez d’abord le 112.'],
+  helpService: ['That sounds like this kind of work: {service}. Shall we ask people nearby?', 'Ibi birasa n’aka kazi: {service}. Tubaze abantu bari hafi?', 'Cela ressemble à ce travail : {service}. On demande aux personnes proches ?'],
+  writeToUs: ['Write to us', 'Twandikire', 'Nous écrire'],
+  allHelp: ['All help answers', 'Ibisubizo byose', 'Toutes les réponses'],
+
   // Post a job
   sayIt: ['Say it your way', 'Bivuge uko ubyumva', 'Dites-le à votre façon'],
   ownWords: ['Describe it in your own words', 'Bisobanure mu magambo yawe', 'Décrivez avec vos mots'],
