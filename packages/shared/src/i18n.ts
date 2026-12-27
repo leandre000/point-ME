@@ -274,10 +274,32 @@ const text = {
   levelPro: ['Pro', 'Inzobere', 'Pro'],
   levelMaster: ['Master', 'Impuguke', 'Maître'],
   nextLevel: ['Next level: {level}', 'Urwego rukurikira: {level}', 'Niveau suivant : {level}'],
-  levelProgress: ['{n} of {goal} jobs', 'Imirimo {n} kuri {goal}', '{n} travaux sur {goal}'],
-  levelNeeds: ['Needs an ID check and a rating of {rating}.', 'Bisaba indangamuntu yarebwe n’amanota {rating}.', 'Demande une identité vérifiée et une note de {rating}.'],
   daysOff: ['Days off do not cost you. Your level comes from finished jobs and reviews.', 'Iminsi y’ikiruhuko ntacyo igutwara. Urwego rwawe ruva ku mirimo warangije n’ibitekerezo.', 'Vos jours de repos ne coûtent rien. Votre niveau vient des travaux terminés et des avis.'],
+  earned: ['Earned', 'Wakoreye', 'Gagné'],
   thisWeek: ['Last 7 days', 'Iminsi 7 ishize', '7 derniers jours'],
+  days7: ['7 days', 'Iminsi 7', '7 jours'],
+  days30: ['30 days', 'Iminsi 30', '30 jours'],
+  last30: ['Last 30 days', 'Iminsi 30 ishize', '30 derniers jours'],
+  allTimeLong: ['Since you started', 'Kuva watangira', 'Depuis vos débuts'],
+  howLevelsText: ['There are four levels: New, Trusted, Pro and Master. Each asks for more finished jobs, a checked ID and good reviews. Clients see your level on your profile.', 'Hari inzego enye: Mushya, Uwizewe, Inzobere n’Impuguke. Buri rwego rusaba imirimo myinshi yarangiye, indangamuntu yarebwe n’ibitekerezo byiza. Abakiriya babona urwego rwawe ku mwirondoro.', 'Il y a quatre niveaux : Nouveau, De confiance, Pro et Maître. Chacun demande plus de travaux terminés, une identité vérifiée et de bons avis. Les clients voient votre niveau sur votre profil.'],
+  allTime: ['All', 'Byose', 'Tout'],
+  period: ['Period', 'Igihe', 'Période'],
+  paidDirect: ['Paid to you directly by clients.', 'Wishyuwe n’abakiriya ubwabo.', 'Payé directement par vos clients.'],
+  finishedJobs: ['Finished jobs: {n}', 'Imirimo yarangiye: {n}', 'Travaux terminés : {n}'],
+  noneFinished: ['No finished job in this time.', 'Nta kazi karangiye muri iki gihe.', 'Aucun travail terminé pendant cette période.'],
+  yourLevel: ['Your level', 'Urwego rwawe', 'Votre niveau'],
+  topLevel: ['You reached the highest level.', 'Wageze ku rwego rwo hejuru.', 'Vous êtes au niveau le plus haut.'],
+  stepJobs: ['Finished jobs: {n} of {goal}', 'Imirimo yarangiye: {n} kuri {goal}', 'Travaux terminés : {n} sur {goal}'],
+  stepId: ['ID check', 'Kureba indangamuntu', 'Vérification d’identité'],
+  stepRating: ['Rating of {rating} or more', 'Amanota {rating} cyangwa arenga', 'Note de {rating} ou plus'],
+  howLevels: ['How levels work', 'Uko inzego zikora', 'Comment marchent les niveaux'],
+  startTitle: ['Your first job starts here', 'Akazi kawe ka mbere gatangirira hano', 'Votre premier travail commence ici'],
+  startAvailable: ['Show that you are available, so people nearby can ask you.', 'Erekana ko uhari, abantu bari hafi bagusabe akazi.', 'Montrez que vous êtes disponible, pour que vos voisins vous demandent.'],
+  startPhoto: ['Add a photo of yourself. People like to see who is coming.', 'Shyiraho ifoto yawe. Abantu bakunda kubona uza.', 'Ajoutez votre photo. On aime voir qui va venir.'],
+  startId: ['Get your ID checked. More people will trust you, and more kinds of work open.', 'Rebesha indangamuntu yawe. Abantu benshi bazakwizera, kandi ubone n’indi mirimo.', 'Faites vérifier votre identité. On vous fera plus confiance, et d’autres travaux s’ouvriront.'],
+  startJobs: ['You are ready. Send your price for a job near you.', 'Uriteguye. Ohereza igiciro ku kazi kari hafi yawe.', 'Vous êtes prêt. Envoyez votre prix pour un travail proche.'],
+  goAvailable: ['I am available', 'Ndahari', 'Je suis disponible'],
+  goId: ['See how', 'Reba uko bikorwa', 'Voir comment'],
   // Plan
   plan: ['Plan', 'Ifatabuguzi', 'Forfait'],
   planFreeTitle: ['Plans are free for now.', 'Ubu ifatabuguzi ni ubuntu.', 'Les forfaits sont gratuits pour le moment.'],
@@ -556,3 +578,5 @@ export const dateText = (locale: Locale, iso: string): string => { const d = kig
 /** A chosen day and time, always in Kigali time. */
 export const momentText = (locale: Locale, iso: string): string => { const d = kigali(iso); const day = dayName(locale, d.getUTCDay() || 7); return `${locale === 'en' ? day : day.toLowerCase()} ${dateText(locale, iso)}, ${d.toISOString().slice(11, 16)}`; };
 export const monthText = (locale: Locale, month: string): string => `${MONTHS[locale][Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+/** The name of one bar: a day, or a month when all time is shown. */
+export const barText = (locale: Locale, from: string, period: 'week' | 'month' | 'all'): string => period === 'all' ? monthText(locale, from.slice(0, 7)) : dateText(locale, `${from}T10:00:00Z`);

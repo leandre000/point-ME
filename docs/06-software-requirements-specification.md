@@ -175,6 +175,8 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-102 | Opening an alert, in the list or from the phone, leads to what it is about and marks it as read. All can be marked as read at once | Must | Tested |
 | FR-103 | After signing in, one button "Ask Pim" opens help from every screen. It is hidden in chats and forms, and never covers a button, the keyboard or the bottom bar | Should | Tested |
 | FR-104 | Pim suggests three questions that fit the screen, and offers a person. The conversation goes to our team only when the person agrees | Should | Tested |
+| FR-105 | A worker sees what clients paid for finished jobs in the last 7 days, 30 days or since the start, by day, with the list of jobs. It is never called a balance | Should | Tested |
+| FR-106 | A worker sees their level, the next one, and a checklist whose open items lead to the next step. Before the first finished job there is one next step instead | Should | Tested |
 
 ## 4. Quality requirements
 

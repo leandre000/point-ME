@@ -92,3 +92,6 @@ Choices made while building without the owner present. Newest last.
 | D86 | "Ask Pim" replaces the "?" button. It hides when a chat or form is open, and when it would lie on a button | One place for help on every screen, and nothing important is ever under it. |
 | D87 | Pim has 25 written answers, forgives a small typing mistake, and answers a greeting. The word "AI" is not used while no AI model is on | People write quickly on a small keyboard. A name must be true. |
 | D88 | A conversation is kept in memory only, for the person who had it. It joins a support request only when they tick the box, and only its newest 1,200 characters or less | Nobody sends more about themselves than they meant to. |
+| D89 | Earnings count whole days in Kigali, today included. "All" counts everything and draws the last 12 months | The bars and the amount above them always agree. |
+| D90 | "Earned" always says that clients paid directly, and is never called a balance | PointMe holds no money, so the word would be false. |
+| D91 | New API tests go in their own files and share `apps/api/test/kit.ts` | Each file can run at the same time on its own database. |

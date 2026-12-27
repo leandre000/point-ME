@@ -68,6 +68,9 @@ export const createJobSchema = z.object({
   if (j.urgency !== 'flexible' || hours < 1 || hours > MAX_DAYS_AHEAD * 24) ctx.addIssue({ code: 'custom', path: ['startsAt'], message: `Choose a time from one hour to ${MAX_DAYS_AHEAD} days from now.` });
 });
 export const nearbySchema = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180), radiusKm: z.coerce.number().min(1).max(20).default(5), category: z.enum(CATEGORY_IDS).optional() });
+export const EARNING_PERIODS = ['week', 'month', 'all'] as const;
+export type EarningPeriod = (typeof EARNING_PERIODS)[number];
+export const earningsSchema = z.object({ period: z.enum(EARNING_PERIODS).default('week') });
 export const createOfferSchema = z.object({
   /** The whole price, materials included. */
   price: z.number().int().min(1000).max(2_000_000),

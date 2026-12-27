@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approximate, canTransition, CATALOG_VERSION, CATEGORIES, CATEGORY_IDS, checkNeeded, GROUPS, knownTo, searchServices, createJobSchema, supportReplySchema, createOfferSchema, dateText, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, hoursText, ICONS, inServiceArea, JOB_STATUSES, jobStep, KIGALI, LOCALES, MESSAGE_KEYS, minutesUntil, momentText, monthText, needsPlan, priceParts, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
+import { approximate, canTransition, CATALOG_VERSION, CATEGORIES, CATEGORY_IDS, checkNeeded, GROUPS, knownTo, searchServices, createJobSchema, supportReplySchema, createOfferSchema, dateText, distanceKm, draftJob, errorText, etaText, formatRwf, fromKigali, hoursText, ICONS, inServiceArea, JOB_STATUSES, jobStep, KIGALI, LOCALES, MESSAGE_KEYS, firstStep, levelSteps, minutesUntil, momentText, monthText, needsPlan, priceParts, nextLevel, phoneSchema, t, toKigali, trustLevel } from './index.js';
 
 describe('paywall rule', () => {
   const now = new Date('2027-04-01');
@@ -30,6 +30,14 @@ describe('location', () => {
 });
 it('levels need ID verification', () => { expect(trustLevel({ jobsCompleted: 60, ratingAvg: 5, idVerified: false })).toBe('new'); expect(trustLevel({ jobsCompleted: 60, ratingAvg: 4.8, idVerified: true })).toBe('master'); });
 it('names the next level', () => { expect(nextLevel('new')?.level).toBe('trusted'); expect(nextLevel('pro')?.jobs).toBe(50); expect(nextLevel('master')).toBeNull(); });
+it('lists what the next level asks for, and one first step for someone new', () => {
+  const w = { jobsCompleted: 1, ratingAvg: 4.6, idVerified: false, trustLevel: 'new' as const };
+  expect(levelSteps(w)).toEqual([{ kind: 'jobs', done: false, have: 1, goal: 3 }, { kind: 'id', done: false }, { kind: 'rating', done: true, have: 4.6, goal: 4 }]);
+  expect(levelSteps({ jobsCompleted: 70, ratingAvg: 5, idVerified: true, trustLevel: 'master' })).toEqual([]);
+  // All ticks always means the next level is reached.
+  for (const jobsCompleted of [0, 3, 15, 50]) for (const ratingAvg of [0, 4, 4.5, 4.7]) for (const idVerified of [true, false]) { const p = { jobsCompleted, ratingAvg, idVerified }; const steps = levelSteps({ ...p, trustLevel: trustLevel(p) }); expect(steps.length > 0 && steps.every((s) => s.done)).toBe(false); }
+  expect([firstStep({ isAvailable: false, photo: null, idVerified: false }), firstStep({ isAvailable: true, photo: null, idVerified: false }), firstStep({ isAvailable: true, photo: 'x', idVerified: false }), firstStep({ isAvailable: true, photo: 'x', idVerified: true })]).toEqual(['available', 'photo', 'id', 'jobs']);
+});
 describe('text', () => {
   it('has every sentence in three languages, with the same values in each', () => {
     const slots = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).toSorted();

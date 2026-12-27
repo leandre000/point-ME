@@ -75,6 +75,22 @@ export function nextLevel(current: TrustLevel): (typeof LEVELS)[number] | null {
   return LEVELS[LEVELS.findIndex((l) => l.level === current) + 1] ?? null;
 }
 
+export interface Progress { jobsCompleted: number; ratingAvg: number; idVerified: boolean; trustLevel: TrustLevel }
+export type LevelStep = { kind: 'jobs' | 'rating'; done: boolean; have: number; goal: number } | { kind: 'id'; done: boolean };
+/** What the next level asks for, and what is already there. Empty at the top. */
+export function levelSteps(w: Progress): LevelStep[] {
+  const next = nextLevel(w.trustLevel);
+  if (!next) return [];
+  return [
+    { kind: 'jobs', done: w.jobsCompleted >= next.jobs, have: Math.min(w.jobsCompleted, next.jobs), goal: next.jobs },
+    { kind: 'id', done: w.idVerified },
+    { kind: 'rating', done: w.ratingAvg >= next.rating, have: w.ratingAvg, goal: next.rating },
+  ];
+}
+export type FirstStep = 'available' | 'photo' | 'id' | 'jobs';
+/** The one thing that helps most before the first finished job. */
+export const firstStep = (w: { isAvailable: boolean; photo: string | null; idVerified: boolean }): FirstStep => !w.isAvailable ? 'available' : !w.photo ? 'photo' : !w.idVerified ? 'id' : 'jobs';
+
 export const JOB_LIFETIME_HOURS = { now: 2, today: 12, flexible: 72 } as const;
 /** How far ahead a client can choose a day. */
 export const MAX_DAYS_AHEAD = 7;
