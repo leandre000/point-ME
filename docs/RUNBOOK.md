@@ -43,7 +43,7 @@ WEB_URL=https://pointme-web-pi.vercel.app SANDBOX_CODE=... pnpm exec playwright 
 ## Roll back
 
 1. Render: open the service, choose the last good deploy, and select "Rollback".
-2. Vercel: open the project, choose the last good deployment, and select "Instant Rollback".
+2. Vercel: open the project, choose the last good deployment, and select "Instant Rollback". To go forward again, choose the newest deployment and select "Promote". Until then Vercel does not put new releases online by itself.
 3. Leave the database as it is. Migrations only add things, so the older version keeps working.
 4. Revert the change on `main`, or the next merge deploys it again.
 

@@ -8,12 +8,12 @@
 
 | What | How we know |
 |---|---|
-| The whole journey: sign up, post, offer, accept, chat, finish, review, report, ask for help, get an answer, download the data, delete the account | LIVE_RESULT |
+| The whole journey: sign up, post, offer, accept, chat, finish, review, report, ask for help, get an answer, download the data, delete the account | Run on the test site on 27 December 2026: Kinyarwanda in light on a slow connection, English in dark, French in light. All three passed |
 | The same on Android | Two people on an Android 14 emulator against the test site, after every change to the app |
 | Sign-in with an email code and with Google | One real sign-in each on 26 December 2026, seen in the server log |
 | Who may do what | A test calls every staff route with every role, and every route with an ID as a stranger |
-| Backup and restore | RESTORE_RESULT |
-| Going back one release | ROLLBACK_RESULT |
+| Backup and restore | The real backup of 26 December 2026, restored to an empty database: 6 people and 314 jobs before, the same after |
+| Going back one release | Website: put back one release on the test site and forward again on 27 December 2026, each in under a minute. Server: the release before, run on the newest database on a test computer, passed all 41 checks. The button in Render was not tried |
 | Speed of the public pages | Checked on every pull request on a slowed-down phone: 90 points or more, main content within 2.5 seconds |
 | Accessibility | axe (WCAG 2.2 AA) on every screen the browser tests stop on, and a contrast test for every theme |
 | Errors reach us | System page, and an email when errors rise |
