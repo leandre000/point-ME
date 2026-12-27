@@ -327,6 +327,7 @@ test('refusals: signed out, unknown address, wrong code, not staff', async ({ pa
 });
 
 test('client, worker and staff: from request to review, then a report', async ({ browser }) => {
+  test.setTimeout(120_000);
   test.setTimeout(150_000);
   const client = await person(browser, '0780000002', 'Aline Client');
   const worker = await person(browser, '0780000003', 'Eric Plumber');
@@ -396,7 +397,6 @@ test('client, worker and staff: from request to review, then a report', async ({
   await expect(staff.getByRole('button', { name: 'Resolve', exact: true })).toBeVisible();
   await look(staff, 'staff-desktop');
   await staff.getByLabel('What did you find and do?').fill('Called both people');
-  staff.once('dialog', (d) => void d.accept()); // Closing a report cannot be changed later, so the page asks once more.
   await staff.getByRole('button', { name: 'Resolve', exact: true }).click();
   await expect(staff.getByText('None open.')).toBeVisible();
   await client.reload();
