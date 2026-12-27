@@ -41,8 +41,11 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Email address", timeout: 20000 }
 - tapOn: { below: "Email address" }
 - inputText: "client@pointme.test"
-- tapOn: "Email address"
-- tapOn: "Send code"
+- retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
+    maxRetries: 2
+    commands:
+      - tapOn: "Email address"
+      - tapOn: "Send code"
 - extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
 - assertVisible: "You can ask for a new code in .*"
 - takeScreenshot: 32-code
