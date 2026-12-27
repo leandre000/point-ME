@@ -140,3 +140,4 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-97 | Must | Done | `api/src/admin/staff.ts` | API: shows staff what they need |
 | FR-98 | Must | Done | `api/src/problems`, `api/src/common/error-filter.ts`, `web/src/lib/problem.ts`, `mobile/src/lib/problem.ts`, `web/src/app/admin/system` | API: errors. Browser: an error on a page reaches staff |
 | FR-99 | Must | Done | `api/src/problems/problems.ts` `watch` | API: warns once an hour |
+| FR-100 | Should | Done, off | `api/src/config.ts` `PLANS_FREE`, `api/src/billing/billing.ts`, `web/src/app/plan` | API: plans are free. Unit: config |

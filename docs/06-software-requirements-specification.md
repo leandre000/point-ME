@@ -170,6 +170,7 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-97 | Staff never see a private chat, an exact place or a code, and cannot mark a payment as paid | Must | Tested |
 | FR-98 | Staff see recent errors of the server, website and app with their request ID, and the state of emails, files, backup and release | Must | Tested |
 | FR-99 | The super admin gets an email when errors rise suddenly, at most once an hour | Must | Tested |
+| FR-100 | The owner can make plans free for a time. Then every worker may send offers, and no payment is taken | Should | Tested, off |
 
 ## 4. Quality requirements
 
