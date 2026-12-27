@@ -1,24 +1,30 @@
 import { Camera, Map, Marker } from '@maplibre/maplibre-react-native';
-import { colors, formatRwf, getCategory, KIGALI, mayOffer, radius, space, type JobView, type PersonView, type WorkerNearView } from '@pointme/shared';
+import { CATEGORIES, formatRwf, getCategory, KIGALI, mayOffer, radius, space, type JobView, type PersonView, type WorkerNearView } from '@pointme/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { OfferBox } from '@/components/offer-box';
-import { MAP_STYLE } from '@/components/place';
-import { Button, Card, Chip, Empty, ErrorNote, Face, font, JobCard, Notice, Person, PhotoStrip, T, URGENCY, Waiting } from '@/components/ui';
+import { useMapStyle } from '@/components/place';
+import { Button, Card, Empty, ErrorNote, font, JobCard, Notice, Person, PhotoStrip, ServiceTile, Switcher, T, URGENCY, Waiting } from '@/components/ui';
 import { JobVoice } from '@/components/voice';
 import { locate } from '@/lib/device';
 import { takeFirst } from '@/lib/first';
 import { useApi, useLive } from '@/lib/hooks';
+import { useColors } from '@/lib/look';
 import { useSession } from '@/lib/session';
 import { useSandbox } from '@/lib/site';
+
+/** The six most asked for. Every other service is one tap further. */
+const TILES = CATEGORIES.filter((x) => x.common).slice(0, 6);
 
 export default function Home() {
   const router = useRouter();
   const { me, t, locale, moment, reload: reloadMe } = useSession();
   const sandbox = useSandbox();
+  const c = useColors();
+  const mapStyle = useMapStyle();
   const w = me?.worker;
   const [working, setWorking] = useState(Boolean(w));
   const [here, setHere] = useState<{ lat: number; lng: number }>(KIGALI);
@@ -42,18 +48,16 @@ export default function Home() {
   const top = fresh[0];
   const pins = working ? fresh.map((j) => ({ id: j.id, lat: j.lat, lng: j.lng, label: formatRwf(j.suggestedPrice).replace('RWF ', '') })) : (workers.data ?? []).map((x) => ({ id: x.id, lat: x.lat, lng: x.lng, label: x.name.split(' ')[0] ?? '' }));
   const open = (id: string) => router.push({ pathname: '/job/[id]', params: { id } });
+  const map = <View style={{ height: 200, borderRadius: radius.md, overflow: 'hidden', backgroundColor: c.line }}>
+    <Map style={{ flex: 1 }} mapStyle={mapStyle} logo={false} attributionPosition={{ bottom: 8, right: 8 }}>
+      <Camera center={[from.lng, from.lat]} zoom={13} />
+      {pins.map((p) => <Marker key={p.id} id={p.id} lngLat={[p.lng, p.lat]} onPress={() => { if (working) open(p.id); else router.push({ pathname: '/person/[id]', params: { id: p.id } }); }}><View style={{ backgroundColor: c.main, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 2, borderColor: c.surface }}><Text style={{ fontFamily: font.bold, color: c.onMain }}>{p.label}</Text></View></Marker>)}
+    </Map>
+  </View>;
   return (
-    <View style={{ flex: 1 }}>
-      <Map style={{ height: '38%' }} mapStyle={MAP_STYLE} logo={false} attributionPosition={{ bottom: radius.lg + 8, right: 8 }}>
-        <Camera center={[from.lng, from.lat]} zoom={13} />
-        {pins.map((p) => <Marker key={p.id} id={p.id} lngLat={[p.lng, p.lat]} onPress={() => { if (working) open(p.id); else router.push({ pathname: '/person/[id]', params: { id: p.id } }); }}><View style={s.pin}><Text style={{ fontFamily: font.bold, color: colors.pineDeep }}>{p.label}</Text></View></Marker>)}
-      </Map>
-      <SafeAreaView style={s.top} edges={['top']}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, flex: 1 }}><Chip label={t('needHelp')} on={!working} onPress={() => setWorking(false)} /><Chip label={t('offerHelp')} on={working} onPress={() => (w ? setWorking(true) : router.push('/worker'))} /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${t('alerts')}: ${me?.unreadAlerts ?? 0}`} onPress={() => router.push('/alerts')} style={[s.round, { backgroundColor: colors.white }]}><Icon name={me?.unreadAlerts ? 'bellFill' : 'bell'} size={24} />{me?.unreadAlerts ? <View style={s.count}><Text style={{ fontFamily: font.bold, fontSize: 12, lineHeight: 16, color: colors.white }}>{me.unreadAlerts > 99 ? '99+' : me.unreadAlerts}</Text></View> : null}</Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('account')} onPress={() => router.push('/profile')} style={s.round}>{me ? <Face id={me.id} name={me.name} photo={me.photo} /> : null}</Pressable>
-      </SafeAreaView>
-      <ScrollView style={s.sheet} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.md, padding: space.md, paddingBottom: space.xl }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.md, padding: space.md, paddingBottom: space.xl }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
+        <Switcher value={working ? 'offer' : 'need'} options={[['need', t('needHelp')], ['offer', t('offerHelp')]]} onChange={(k) => { if (k === 'need') setWorking(false); else if (w) setWorking(true); else router.push('/worker'); }} />
         {sandbox ? <Notice tone="info">{t('sandbox')}</Notice> : null}
         {working ? <>
           {active.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}
@@ -64,29 +68,23 @@ export default function Home() {
           {w && !w.isAvailable ? <><T>{t('unavailable')}</T><Button title={t('editWorker')} tone="line" onPress={() => router.push('/worker')} /></> : null}
           {w?.isAvailable && !feed.data ? <Waiting error={feed.error} retry={feed.reload} /> : <ErrorNote code={feed.error} />}
           {top ? <Card key={top.id} style={{ gap: space.md }}>
-            <View style={{ gap: space.xs }}>{top.askedForMe ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="starFill" size={18} color={colors.moss} /><T v="strong">{t('askedYou')}</T></View> : null}<T v="small">{getCategory(top.category).label[locale]}. {top.area}{top.distanceKm === null ? '' : `, ${t('kmAway', { km: top.distanceKm })}`}</T><T v="title">{top.title}</T><T v="strong">{top.startsAt ? t('startsOn', { when: moment(top.startsAt) }) : t(URGENCY[top.urgency])}</T><T v="price" style={{ fontSize: 34, lineHeight: 40 }}>{formatRwf(top.suggestedPrice)}</T>{top.description && top.description !== top.title ? <T>{top.description}</T> : null}</View>
+            <View style={{ gap: space.xs }}>{top.askedForMe ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="starFill" size="sm" color={c.accent} /><T v="strong">{t('askedYou')}</T></View> : null}<T v="small">{getCategory(top.category).label[locale]}. {top.area}{top.distanceKm === null ? '' : `, ${t('kmAway', { km: top.distanceKm })}`}</T><T v="title">{top.title}</T><T v="strong">{top.startsAt ? t('startsOn', { when: moment(top.startsAt) }) : t(URGENCY[top.urgency])}</T><T v="price" style={{ fontSize: 34, lineHeight: 40 }}>{formatRwf(top.suggestedPrice)}</T>{top.description && top.description !== top.title ? <T>{top.description}</T> : null}</View>
             <JobVoice key={top.id} job={top} />
             <PhotoStrip jobId={top.id} photos={top.photos} />
             {me?.needsPlan ? <Button title={t('skip')} tone="line" onPress={() => setSkipped([...skipped, top.id])} /> : <OfferBox job={top} onSent={() => void feed.reload()} onSkip={() => setSkipped([...skipped, top.id])} />}
           </Card> : feed.data ? <Empty title={t('noJobs')}>{t('noJobsHint')}</Empty> : null}
+          {map}
           {waiting.length ? <><T v="h2">{t('yourOffer')}</T>{waiting.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}</> : null}
         </> : <>
-          <T v="h2">{t('describe')}</T>
-          <T v="small">{workers.data?.length ? t('peopleNear', { n: workers.data.length }) : t('sayIt')}</T>
-          <Button title={t('getHelpNow')} tone="main" onPress={() => router.push('/new')} />
-          {mine.data ? <ErrorNote code={mine.error} /> : <Waiting error={mine.error} retry={mine.reload} />}
           {active.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}
-          {mine.data && !active.length ? <Empty title={t('noJobsYet')}>{t('noJobsYetHint')}</Empty> : null}
+          {mine.data || !mine.error ? <ErrorNote code={mine.error} /> : <Waiting error={mine.error} retry={mine.reload} />}
+          <T v="title">{t('describe')}</T>
+          <Button title={t('getHelpNow')} tone="main" onPress={() => router.push('/new')} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{TILES.map((x) => <ServiceTile key={x.id} label={x.label[locale]} icon={x.id} onPress={() => router.push({ pathname: '/new', params: { kind: x.id } })} />)}</View>
+          {workers.data?.length ? <T v="h2">{t('peopleNear', { n: workers.data.length })}</T> : null}{map}
           {saved.data?.length ? <><T v="h2">{t('savedWorkers')}</T>{saved.data.map((p) => <Card key={p.id}><Person p={p} onPress={() => router.push({ pathname: '/person/[id]', params: { id: p.id } })} /><Button title={t('askAgain', { name: p.name })} tone="line" onPress={() => router.push({ pathname: '/new', params: { ask: p.id } })} /></Card>)}</> : null}
         </>}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
-const s = StyleSheet.create({
-  top: { position: 'absolute', left: space.md, right: space.md, top: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  round: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center' },
-  count: { position: 'absolute', top: -2, right: -4, minWidth: 20, borderRadius: 10, paddingHorizontal: 5, paddingVertical: 2, alignItems: 'center', backgroundColor: colors.signalInk },
-  sheet: { flex: 1, marginTop: -radius.lg, backgroundColor: colors.mist, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
-  pin: { backgroundColor: colors.hivis, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 2, borderColor: colors.white },
-});

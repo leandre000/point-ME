@@ -11,7 +11,7 @@ export function SiteHeader({ l, dark = false }: { l: Locale; dark?: boolean }) {
     <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-5 py-4 sm:py-5">
       <Link href="/" aria-label={t(l, 'home')}><Logo light={dark} /></Link>
       <nav className="flex min-w-0 items-center sm:gap-3" aria-label={t(l, 'menu')}>
-        <Link href="/get" aria-label={t(l, 'getApp')} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full font-medium sm:px-4 ${dark ? 'hover:bg-white/10' : 'hover:bg-mist'}`}><Icon name="download" className="sm:hidden" /><span className="max-sm:hidden">{t(l, 'getApp')}</span></Link>
+        <Link href="/get" aria-label={t(l, 'getApp')} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full font-medium sm:px-4 ${dark ? 'hover:bg-white/10' : 'hover:bg-background'}`}><Icon name="download" className="sm:hidden" /><span className="max-sm:hidden">{t(l, 'getApp')}</span></Link>
         <LanguagePicker light={dark} refresh compact />
         <Link href="/login" className={`btn min-h-11 whitespace-nowrap px-4 max-sm:px-2.5 max-sm:text-sm ${dark ? 'border border-white/40 hover:bg-white/10' : 'btn-line'}`}>{t(l, 'signIn')}</Link>
       </nav>
@@ -20,7 +20,7 @@ export function SiteHeader({ l, dark = false }: { l: Locale; dark?: boolean }) {
 }
 
 export function PhoneShot({ src, alt, className = '' }: { src: StaticImageData; alt: string; className?: string }) {
-  return <div className={`relative aspect-[1080/2340] w-full overflow-hidden rounded-[2.4rem] border-[9px] border-pine-deep bg-mist ${className}`}><div className="absolute inset-x-0 top-3 bottom-0"><Image src={src} alt={alt} fill sizes="270px" className="object-cover object-top" /></div></div>;
+  return <div className={`relative aspect-[1080/2340] w-full overflow-hidden rounded-[2.4rem] border-[9px] border-pine-deep bg-background ${className}`}><div className="absolute inset-x-0 top-3 bottom-0"><Image src={src} alt={alt} fill sizes="270px" className="object-cover object-top" /></div></div>;
 }
 
 /** A real file, so the browser downloads it straight away. */

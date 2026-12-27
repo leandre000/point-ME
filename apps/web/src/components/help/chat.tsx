@@ -29,22 +29,22 @@ export default function Chat({ onClose, signedIn }: { onClose: () => void; signe
     if (answer.topic || answer.service || answer.danger || !ai) { add(asked, answer); return; }
     void api<{ topic: string | null }>('POST', '/ai/help', { text: asked }).then((r) => topic(r.topic ?? '') ?? null, () => null).then((found) => add(asked, { ...answer, topic: found }));
   };
-  const choices = <ul className="flex flex-wrap gap-2">{FIRST_TOPICS.filter((id) => !signedIn || id !== 'code').map((id) => topic(id)!).map((x) => <li key={x.id}><button type="button" className="min-h-11 rounded-2xl border border-slate/50 bg-white px-4 py-2 text-left text-sm font-medium hover:bg-mist" onClick={() => add(say(locale, x.q), { danger: false, topic: x, service: null })}>{say(locale, x.q)}</button></li>)}</ul>;
+  const choices = <ul className="flex flex-wrap gap-2">{FIRST_TOPICS.filter((id) => !signedIn || id !== 'code').map((id) => topic(id)!).map((x) => <li key={x.id}><button type="button" className="min-h-11 rounded-2xl border border-edge bg-surface px-4 py-2 text-left text-sm font-medium hover:bg-background" onClick={() => add(say(locale, x.q), { danger: false, topic: x, service: null })}>{say(locale, x.q)}</button></li>)}</ul>;
   const write = <a className="btn btn-line" href={`mailto:${SUPPORT_EMAIL}`}>{t('writeToUs')}</a>;
   const reply = ({ danger, topic: x, service }: Answer) => <>
-    {danger && <div className="grid gap-3 rounded-2xl bg-signal-soft p-4 text-signal-ink"><p className="font-semibold">{t('helpDanger')}</p><a href="tel:112" className="btn bg-signal-ink text-white"><Icon name="phone" />{t('call112')}</a></div>}
+    {danger && <div className="grid gap-3 rounded-2xl bg-urgent-soft p-4 text-urgent"><p className="font-semibold">{t('helpDanger')}</p><a href="tel:112" className="btn bg-urgent text-surface"><Icon name="phone" />{t('call112')}</a></div>}
     {x && <><p>{say(locale, x.a)}</p>{x.to && !(signedIn && x.to === 'signIn') && <Link href={ADDRESS[x.to]} onClick={onClose} className="btn btn-main justify-self-start">{t(PLACE_LABEL[x.to])}</Link>}</>}
     {service && <><p>{t('helpService', { service: getCategory(service).label[locale] })}</p><Link href={`/app/new?kind=${service}`} onClick={onClose} className="btn btn-main justify-self-start">{t('postJob')}</Link></>}
     {!x && !service && (danger ? write : <><p>{t('helpUnsure')}</p>{choices}{write}</>)}
   </>;
   return (
-    <dialog ref={box} onClose={onClose} aria-labelledby="help-title" className="fixed inset-x-0 top-auto bottom-0 m-0 h-[85dvh] w-full max-w-none overflow-hidden rounded-t-3xl bg-white p-0 text-ink backdrop:bg-ink/50 sm:left-auto sm:right-5 sm:bottom-5 sm:h-[min(640px,85dvh)] sm:w-[420px] sm:rounded-3xl">
+    <dialog ref={box} onClose={onClose} aria-labelledby="help-title" className="fixed inset-x-0 top-auto bottom-0 m-0 h-[85dvh] w-full max-w-none overflow-hidden rounded-t-3xl bg-surface p-0 text-ink backdrop:bg-black/60 sm:left-auto sm:right-5 sm:bottom-5 sm:h-[min(640px,85dvh)] sm:w-[420px] sm:rounded-3xl">
       <div className="flex h-full flex-col">
-        <header className="flex items-center justify-between gap-3 border-b border-line py-2 pr-2 pl-5"><h2 id="help-title" className="text-xl">{t('help')}</h2><button type="button" onClick={() => box.current?.close()} aria-label={t('close')} className="grid size-11 place-items-center rounded-full hover:bg-mist"><Icon name="close" /></button></header>
+        <header className="flex items-center justify-between gap-3 border-b border-line py-2 pr-2 pl-5"><h2 id="help-title" className="text-xl">{t('help')}</h2><button type="button" onClick={() => box.current?.close()} aria-label={t('close')} className="grid size-11 place-items-center rounded-full hover:bg-background"><Icon name="close" /></button></header>
         <div className="flex-1 overflow-y-auto p-5" tabIndex={0} role="log" aria-label={t('help')}>
-          <div className="grid gap-4"><Pim mood="happy" /><p className="text-lg font-semibold">{t('helpHello')}</p><p className="text-sm text-slate">{t(ai ? 'helpLimitsAi' : 'helpLimits')}</p>{!turns.length && choices}</div>
-          {turns.map((x) => <div key={x.id} ref={x.id === turns.length - 1 ? last : undefined} className="grid gap-3 pt-5"><p className="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-pine px-4 py-3 break-words text-white">{x.asked}</p><div className="grid gap-3 rounded-2xl rounded-bl-md bg-mist p-4">{reply(x.answer)}</div></div>)}
-          <Link href="/help" onClick={onClose} className="mt-5 inline-block py-3 text-sm font-medium text-moss underline underline-offset-4">{t('allHelp')}</Link>
+          <div className="grid gap-4"><Pim mood="happy" /><p className="text-lg font-semibold">{t('helpHello')}</p><p className="text-sm text-quiet">{t(ai ? 'helpLimitsAi' : 'helpLimits')}</p>{!turns.length && choices}</div>
+          {turns.map((x) => <div key={x.id} ref={x.id === turns.length - 1 ? last : undefined} className="grid gap-3 pt-5"><p className="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-action px-4 py-3 break-words text-on-action">{x.asked}</p><div className="grid gap-3 rounded-2xl rounded-bl-md bg-background p-4">{reply(x.answer)}</div></div>)}
+          <Link href="/help" onClick={onClose} className="mt-5 inline-block py-3 text-sm font-medium text-accent underline underline-offset-4">{t('allHelp')}</Link>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); ask(); }} className="flex gap-2 border-t border-line p-3"><input className="field min-w-0 flex-1" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} aria-label={t('askQuestion')} placeholder={t('askQuestion')} autoComplete="off" /><button className="btn btn-dark px-4" aria-label={t('send')}><Icon name="send" /></button></form>
       </div>

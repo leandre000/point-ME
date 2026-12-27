@@ -18,5 +18,5 @@ for flow in client match worker voice signin; do
   if ! grep -q "$CODE" "$RUNNER_TEMP/last.xml"; then adb exec-out screencap -p > "shots/$flow-last.png"; grep -oE 'text="[^"]+"' "$RUNNER_TEMP/last.xml" | head -40; fi
 done
 # Only the named pictures, for the same reason.
-find . "$RUNNER_TEMP" -name '[0-3][0-9]-*.png' -not -path './node_modules/*' -exec cp -n {} shots/ \;
+find . "$RUNNER_TEMP" -name '[0-4][0-9]-*.png' -not -path './node_modules/*' -exec cp -n {} shots/ \;
 exit $bad

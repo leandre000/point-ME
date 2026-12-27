@@ -1,4 +1,4 @@
-import { colors, dayName, MAX_SKILLS, mayOffer, space, type CategoryId, type HoursView, type MeView } from '@pointme/shared';
+import { dayName, MAX_SKILLS, mayOffer, space, type CategoryId, type HoursView, type MeView } from '@pointme/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
@@ -10,6 +10,7 @@ import { Button, Chip, ErrorNote, Form, Field, Notice, T } from '@/components/ui
 import { api } from '@/lib/api';
 import { enablePush } from '@/lib/device';
 import { useAction } from '@/lib/hooks';
+import { useColors } from '@/lib/look';
 import { useSession } from '@/lib/session';
 
 export default function Page() { return <NeedsContact><WorkerSetup /></NeedsContact>; }
@@ -43,11 +44,12 @@ function WorkerSetup() {
 
 const USUAL: HoursView = { days: [1, 2, 3, 4, 5, 6], opensAt: '08:00', closesAt: '18:00' };
 function WorkingHours({ value: h, onChange }: { value: HoursView | null; onChange: (h: HoursView | null) => void }) {
+  const c = useColors();
   const { t, locale } = useSession();
   const day = (d: number) => { const days = h!.days.includes(d) ? h!.days.filter((x) => x !== d) : [...h!.days, d]; if (days.length) onChange({ ...h!, days: days.toSorted((a, b) => a - b) }); };
   return (
     <View style={{ gap: space.sm }}><T v="strong">{t('workingHours')} ({t('optional')})</T>
-      <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.md }}><T style={{ flex: 1 }}>{t('showHours')}</T><Switch accessibilityLabel={t('showHours')} value={Boolean(h)} trackColor={{ false: colors.slate, true: colors.moss }} thumbColor={colors.white} onValueChange={(on) => onChange(on ? USUAL : null)} /></View>
+      <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.md }}><T style={{ flex: 1 }}>{t('showHours')}</T><Switch accessibilityLabel={t('showHours')} value={Boolean(h)} trackColor={{ false: c.edge, true: c.accent }} thumbColor={c.surface} onValueChange={(on) => onChange(on ? USUAL : null)} /></View>
       {h ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{[1, 2, 3, 4, 5, 6, 7].map((d) => <Chip key={d} label={dayName(locale, d)} on={h.days.includes(d)} onPress={() => day(d)} />)}</View>
         <Clock label={t('opensAt')} value={h.opensAt} onChange={(opensAt) => onChange({ ...h, opensAt })} /><Clock label={t('closesAt')} value={h.closesAt} onChange={(closesAt) => onChange({ ...h, closesAt })} /></> : null}
       <T v="small">{t('hoursHint')}</T></View>
@@ -55,8 +57,9 @@ function WorkingHours({ value: h, onChange }: { value: HoursView | null; onChang
 }
 /** Half an hour at a time, from 00:00 to 23:30. Easier with a thumb than typing, and it cannot hold a wrong time. */
 function Clock({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const c = useColors();
   const at = Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
   const step = (by: number) => { const m = Math.min(1410, Math.max(0, at + by)); onChange(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); };
-  const button = (icon: 'minus' | 'plus', by: number) => <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value}: ${by > 0 ? '+' : ''}${by}`} onPress={() => step(by)} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.line, backgroundColor: pressed ? colors.mist : colors.white, alignItems: 'center', justifyContent: 'center' })}><Icon name={icon} /></Pressable>;
+  const button = (icon: 'minus' | 'plus', by: number) => <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value}: ${by > 0 ? '+' : ''}${by}`} onPress={() => step(by)} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: c.edge, backgroundColor: pressed ? c.tint : c.surface, alignItems: 'center', justifyContent: 'center' })}><Icon name={icon} /></Pressable>;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><T v="strong" style={{ flex: 1 }}>{label}</T>{button('minus', -30)}<T v="h2" live>{value}</T>{button('plus', 30)}</View>;
 }

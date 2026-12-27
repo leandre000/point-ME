@@ -23,8 +23,8 @@ export default function Account() {
   ];
   return (
     <div className="mx-auto grid max-w-xl gap-6"><h1 className="text-4xl">{t('account')}</h1>
-      <div className="flex flex-wrap items-center gap-4"><Face id={me.id} name={me.name} photo={me.photo} big /><div className="min-w-0"><p className="font-display text-2xl font-bold break-words">{me.name}</p><p className="text-sm break-words text-slate">{me.loginEmail}</p></div></div>
-      <ul className="card divide-y divide-line p-0">{rows.map(([href, icon, label, hint]) => <li key={href}><Link href={href} className="flex min-h-16 items-center gap-4 px-5 py-3 hover:bg-mist"><Icon name={icon} className="text-moss" /><span className="min-w-0 grow"><span className="block font-semibold">{label}</span>{hint && <span className="block text-sm break-words text-slate">{hint}</span>}</span><Icon name="caret" size={18} className="text-slate" /></Link></li>)}</ul>
+      <div className="flex flex-wrap items-center gap-4"><Face id={me.id} name={me.name} photo={me.photo} big /><div className="min-w-0"><p className="font-display text-2xl font-bold break-words">{me.name}</p><p className="text-sm break-words text-quiet">{me.loginEmail}</p></div></div>
+      <ul className="card divide-y divide-line p-0">{rows.map(([href, icon, label, hint]) => <li key={href}><Link href={href} className="flex min-h-16 items-center gap-4 px-5 py-3 hover:bg-background"><Icon name={icon} className="text-accent" /><span className="min-w-0 grow"><span className="block font-semibold">{label}</span>{hint && <span className="block text-sm break-words text-quiet">{hint}</span>}</span><Icon name="caret" size={18} className="text-quiet" /></Link></li>)}</ul>
       <ErrorNote code={error} />
       <button className="btn btn-line" disabled={busy} onClick={() => void leave()}><Icon name="signOut" />{t('signOut')}</button>
     </div>

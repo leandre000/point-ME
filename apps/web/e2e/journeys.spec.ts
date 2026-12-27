@@ -547,3 +547,27 @@ test('account: profile, photo, alerts, devices, blocking, privacy and my data', 
   await me.getByRole('button', { name: 'Delete account' }).click();
   await expect(me).toHaveURL('http://localhost:3000/');
 });
+
+test('appearance: three themes in light and dark, readable everywhere, and right from the first byte', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const me = await person(browser, '0780000000', 'Keza Account');
+  await me.goto('/app/account/settings');
+  await me.getByRole('button', { name: 'Lake' }).click();
+  await me.getByRole('button', { name: 'Dark', exact: true }).click();
+  const paint = () => me.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await expect.poll(paint).toBe('rgb(21, 32, 46)');
+  // The colours come inside the page, so nothing has to run before they are right.
+  const html = await (await me.request.get('/app')).text();
+  expect(html).toContain('--c-surface:#15202E');
+  await me.getByRole('button', { name: 'Follow my phone' }).click();
+  await expect.poll(paint).toBe('rgb(255, 255, 255)');
+  await me.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(paint).toBe('rgb(21, 32, 46)');
+  // A cookie somebody edited changes nothing else on the page.
+  await me.context().addCookies([{ name: 'pm_look', value: 'x}body{display:none', url: 'http://localhost:3000' }]);
+  expect(await (await me.request.get('/')).text()).not.toContain('display:none}');
+  for (const theme of ['pine', 'lake', 'clay']) for (const mode of ['light', 'dark']) {
+    await me.context().addCookies([{ name: 'pm_look', value: `${theme}.${mode}`, url: 'http://localhost:3000' }]);
+    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings']) { await me.goto(path); await look(me, `look-${theme}-${mode}${path.replaceAll('/', '-')}`); }
+  }
+});

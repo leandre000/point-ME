@@ -17,6 +17,12 @@ export function canTransition(from: JobStatus, to: JobStatus): boolean {
   return TRANSITIONS[from].includes(to);
 }
 
+/** How far a job is, for the progress line: sent, choosing, in progress, done. Null when it ended another way. */
+export function jobStep(job: { status: JobStatus; offerCount: number }): 0 | 1 | 2 | 3 | null {
+  if (job.status === 'open') return job.offerCount ? 1 : 0;
+  return job.status === 'matched' ? 2 : job.status === 'completed' ? 3 : null;
+}
+
 /** The single paywall rule. It gates new offers only and never blocks a job already in progress. */
 export function needsPlan(jobsCompletedAsWorker: number, planEndsAt: Date | null, now = new Date()): boolean {
   if (jobsCompletedAsWorker < FREE_WORKER_JOBS) return false;

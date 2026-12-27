@@ -58,9 +58,9 @@ export function VoiceRecorder({ value, onChange }: { value: Blob | null; onChang
   return (
     <div className="grid justify-items-start gap-3">
       {value ? <div className="flex flex-wrap items-start gap-3"><VoicePlayer from={value} seconds={blobSeconds(value)} /><button type="button" className="btn btn-line" onClick={() => onChange(null)}><Icon name="trash" />{t('remove')}</button></div>
-        : recording ? <><p role="timer" className="flex items-center gap-2 font-semibold"><span aria-hidden="true" className="size-3 animate-pulse rounded-full bg-signal-ink" />{t('recording', { time: voiceTime(seconds) })}</p><button type="button" className="btn btn-dark" onClick={() => void stop()}><Icon name="stop" />{t('stopRecording')}</button></>
+        : recording ? <><p role="timer" className="flex items-center gap-2 font-semibold"><span aria-hidden="true" className="size-3 animate-pulse rounded-full bg-urgent" />{t('recording', { time: voiceTime(seconds) })}</p><button type="button" className="btn btn-dark" onClick={() => void stop()}><Icon name="stop" />{t('stopRecording')}</button></>
           : <button type="button" className="btn btn-line" disabled={busy} onClick={() => void start()}><Icon name="microphone" />{t('recordVoice')}</button>}
-      <p className="text-sm text-slate">{t('voiceHint')}</p>
+      <p className="text-sm text-quiet">{t('voiceHint')}</p>
       <ErrorNote code={error} />
     </div>
   );

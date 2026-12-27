@@ -17,7 +17,8 @@ export function MapPicker({ value, onChange, label }: { value: Spot | null; onCh
     void import('maplibre-gl').then((gl) => {
       if (gone || !box.current) return;
       gl.setWorkerUrl(`/map-worker.mjs?v=${gl.getVersion()}`); // Copied there by scripts/map-worker.mjs.
-      const map = new gl.Map({ container: box.current, style: 'https://tiles.openfreemap.org/styles/positron', center: [KIGALI.lng, KIGALI.lat], zoom: 12 });
+      const night = getComputedStyle(document.documentElement).colorScheme === 'dark';
+      const map = new gl.Map({ container: box.current, style: `https://tiles.openfreemap.org/styles/${night ? 'dark' : 'positron'}`, center: [KIGALI.lng, KIGALI.lat], zoom: 12 });
       map.addControl(new gl.NavigationControl({ showCompass: false }));
       const pin = new gl.Marker({ color: '#FF6A3D' });
       place.current = (s) => { pin.setLngLat([s.lng, s.lat]).addTo(map); map.easeTo({ center: [s.lng, s.lat], zoom: Math.max(map.getZoom(), 15) }); };
@@ -32,5 +33,5 @@ export function MapPicker({ value, onChange, label }: { value: Spot | null; onCh
     return () => { gone = true; stop(); };
   }, []);
   useEffect(() => { first.current = value; if (value) place.current(value); }, [value]);
-  return <div ref={box} className="h-64 w-full overflow-hidden rounded-2xl bg-mist" role="application" aria-label={label} />;
+  return <div ref={box} className="h-64 w-full overflow-hidden rounded-2xl bg-background" role="application" aria-label={label} />;
 }

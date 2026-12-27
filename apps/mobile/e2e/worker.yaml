@@ -36,7 +36,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "All done!", timeout: 30000 }
 - takeScreenshot: 14-worker-finished
 - back
-- tapOn: "Your account"
+- tapOn: "Account.*"
 - extendedWaitUntil: { visible: "Plan active until.*|Free jobs left.*", timeout: 30000 }
 - assertNotVisible: "Choose a plan.*"
 - takeScreenshot: 12-worker-account

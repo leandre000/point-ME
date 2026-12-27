@@ -93,4 +93,4 @@ Write Kinyarwanda first with a native speaker, then English and French. The curr
 
 ## Files
 
-The brand folder holds the logo in SVG and PNG, the app icon, Pim in three moods and this board. Colours and sizes also live in the code, in packages/shared/src/tokens.ts. Change them there and in the website's globals.css.
+The brand folder holds the logo in SVG and PNG, the app icon, Pim in three moods and this board. Colours and sizes also live in the code: the brand colours in packages/shared/src/tokens.ts, and the colours of the screens, in three themes, in packages/shared/src/themes.ts. Change them there and in the website's globals.css.

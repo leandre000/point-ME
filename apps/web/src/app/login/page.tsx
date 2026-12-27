@@ -17,11 +17,11 @@ export default function Login() {
     <><SandboxBar /><WakingNote />
       <main className="mx-auto grid min-h-[90dvh] max-w-sm content-center gap-6 px-5 py-8">
         <div className="flex items-center justify-between"><Logo /><LanguagePicker /></div>
-        <div><h1 className="text-4xl">{t(sent ? 'enterCode' : 'signInTitle')}</h1>{!sent && <p className="mt-2 text-slate">{t('signInHint')}</p>}</div>
+        <div><h1 className="text-4xl">{t(sent ? 'enterCode' : 'signInTitle')}</h1>{!sent && <p className="mt-2 text-quiet">{t('signInHint')}</p>}</div>
         {!sent && <ErrorNote code={q.error} />}
         <CodeForm onSent={setSent} onDone={() => router.push(q.next)} />
-        {!sent && site.google && <><div className="flex items-center gap-3 text-sm text-slate before:h-px before:grow before:bg-line after:h-px after:grow after:bg-line">{t('or')}</div><GoogleLink href={`/login/google?${new URLSearchParams({ next: q.next })}`}>{t('withGoogle')}</GoogleLink></>}
-        <HelpButton className="flex min-h-11 items-center gap-2 justify-self-center text-sm font-medium text-moss" />
+        {!sent && site.google && <><div className="flex items-center gap-3 text-sm text-quiet before:h-px before:grow before:bg-line after:h-px after:grow after:bg-line">{t('or')}</div><GoogleLink href={`/login/google?${new URLSearchParams({ next: q.next })}`}>{t('withGoogle')}</GoogleLink></>}
+        <HelpButton className="flex min-h-11 items-center gap-2 justify-self-center text-sm font-medium text-accent" />
       </main></>
   );
 }

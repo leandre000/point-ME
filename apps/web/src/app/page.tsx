@@ -33,12 +33,12 @@ export default async function Home() {
       <main>
         <section className="mx-auto grid max-w-6xl items-center gap-x-16 gap-y-10 px-5 py-14 md:grid-cols-[1.4fr_1fr] lg:py-20">
           <div><h2 className="text-4xl sm:text-5xl">{s.stepsTitle}</h2>
-            <ol className="mt-8 grid gap-8">{s.steps.map(([title, text], i) => <li key={title} className="flex gap-5"><span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-hivis font-display text-lg font-bold text-pine-deep">{i + 1}</span><div><h3 className="text-2xl">{title}</h3><p className="mt-1 text-lg text-slate">{text}</p></div></li>)}</ol></div>
+            <ol className="mt-8 grid gap-8">{s.steps.map(([title, text], i) => <li key={title} className="flex gap-5"><span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-hivis font-display text-lg font-bold text-pine-deep">{i + 1}</span><div><h3 className="text-2xl">{title}</h3><p className="mt-1 text-lg text-quiet">{text}</p></div></li>)}</ol></div>
           <PhoneShot src={ask} alt={s.screen} className="mx-auto max-w-[230px] md:max-w-[270px]" />
         </section>
-        <section className="bg-mist"><div className="mx-auto grid max-w-6xl gap-x-16 gap-y-14 px-5 py-14 md:grid-cols-2 lg:py-20">
-          <div><h2 className="text-3xl sm:text-4xl">{s.safeTitle}</h2><ul className="mt-6 grid gap-5">{s.safe.map((text, i) => <li key={text} className="flex items-start gap-4 text-lg"><Icon name={SAFE[i]!} size={28} className="text-moss" /><span>{text}</span></li>)}</ul></div>
-          <div><h2 className="text-3xl sm:text-4xl">{s.workTitle}</h2><p className="mt-6 text-lg text-slate">{s.workText}</p><Link href="/app/work" className="btn btn-dark mt-7">{s.work}</Link></div>
+        <section className="bg-background"><div className="mx-auto grid max-w-6xl gap-x-16 gap-y-14 px-5 py-14 md:grid-cols-2 lg:py-20">
+          <div><h2 className="text-3xl sm:text-4xl">{s.safeTitle}</h2><ul className="mt-6 grid gap-5">{s.safe.map((text, i) => <li key={text} className="flex items-start gap-4 text-lg"><Icon name={SAFE[i]!} size={28} className="text-accent" /><span>{text}</span></li>)}</ul></div>
+          <div><h2 className="text-3xl sm:text-4xl">{s.workTitle}</h2><p className="mt-6 text-lg text-quiet">{s.workText}</p><Link href="/app/work" className="btn btn-dark mt-7">{s.work}</Link></div>
         </div></section>
       </main>
       <SiteFooter l={l} />
