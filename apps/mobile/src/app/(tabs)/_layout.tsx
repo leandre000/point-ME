@@ -19,7 +19,7 @@ export default function TabBar() {
     }}>
       <Tabs.Screen name="index" options={{ title: t('home'), tabBarIcon: ICONS.home }} />
       <Tabs.Screen name="jobs" options={{ title: t('tabJobs'), tabBarIcon: ICONS.jobs }} />
-      <Tabs.Screen name="alerts" options={{ title: t('alerts'), tabBarIcon: ICONS.alerts, tabBarBadge: n ? (n > 99 ? '99+' : n) : undefined, tabBarAccessibilityLabel: `${t('alerts')}: ${n}` }} />
+      <Tabs.Screen name="alerts" options={{ title: t('alerts'), tabBarIcon: ICONS.alerts, tabBarBadge: n ? (n > 9 ? '9+' : n) : undefined, tabBarAccessibilityLabel: `${t('alerts')}: ${n}` }} />
       <Tabs.Screen name="profile" options={{ title: t('tabAccount'), tabBarIcon: ICONS.account }} />
     </Tabs>
   );
