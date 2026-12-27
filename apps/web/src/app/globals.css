@@ -1,21 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --color-pine: #0B3B2E; --color-pine-deep: #06261D; --color-moss: #1F6B50; --color-hivis: #D8F24A; --color-hivis-soft: #F1FAC4;
-  --color-signal: #FF6A3D; --color-signal-soft: #FFE9E1; --color-signal-ink: #B5390F; --color-sky: #CFE8F5; --color-sky-ink: #14506E;
-  --color-ink: #0E1B17; --color-slate: #52635C; --color-line: #DDE6E1; --color-mist: #F2F6F4;
+  /* The brand itself: the logo, the first screen and the footer look the same in every theme. */
+  --color-pine: #0B3B2E; --color-pine-deep: #06261D; --color-hivis: #D8F24A;
+  /* Everything else is named by its job. The values come from themes in packages/shared, see lib/look.ts. */
+  --color-background: var(--c-background); --color-surface: var(--c-surface); --color-ink: var(--c-text); --color-quiet: var(--c-quiet);
+  --color-line: var(--c-line); --color-edge: var(--c-edge); --color-main: var(--c-main); --color-on-main: var(--c-onMain);
+  --color-action: var(--c-action); --color-on-action: var(--c-onAction); --color-accent: var(--c-accent); --color-tint: var(--c-tint);
+  --color-urgent: var(--c-urgent); --color-urgent-soft: var(--c-urgentSoft); --color-info: var(--c-info); --color-info-soft: var(--c-infoSoft);
   --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
   --font-sans: "Figtree Variable", system-ui, sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 @layer base {
-  body { @apply bg-white font-sans text-ink antialiased; }
+  body { @apply bg-surface font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display font-bold tracking-tight text-balance; }
   html { scroll-behavior: smooth; }
   /* With very large text a long word must break, not push the page sideways. */
   body { overflow-wrap: break-word; }
   .grid > * { min-width: 0; }
-  :focus-visible { outline: 3px solid var(--color-moss); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 }
 /* The icon in the hero's pin when it changes. Without motion it is simply there. */
@@ -23,15 +27,15 @@
 .pin-icon { transform-origin: 100px 100px; animation: swap .28s var(--ease-out); }
 @layer components {
   .btn { @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full max-w-full px-[min(1.5rem,7vw)] font-semibold transition-[background-color,filter,scale] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-main { @apply bg-hivis text-pine-deep hover:brightness-95; }
-  .btn-dark { @apply bg-pine text-white hover:bg-moss; }
-  .btn-line { @apply border border-line bg-white hover:bg-mist; }
-  .field { @apply min-h-12 w-full rounded-xl border border-slate/50 bg-white px-4 py-3 placeholder:text-slate/70; }
-  .card { @apply rounded-2xl border border-line bg-white p-5; }
-  .tag { @apply inline-flex items-center rounded-full bg-mist px-3 py-1 text-sm font-medium; }
+  .btn-main { @apply bg-main text-on-main hover:brightness-95; }
+  .btn-dark { @apply bg-action text-on-action hover:brightness-110; }
+  .btn-line { @apply border border-edge bg-surface hover:bg-tint; }
+  .field { @apply min-h-12 w-full rounded-xl border border-edge bg-surface px-4 py-3 placeholder:text-quiet; }
+  .card { @apply rounded-2xl border border-line bg-surface p-5; }
+  .tag { @apply inline-flex items-center rounded-full bg-tint px-3 py-1 text-sm font-medium; }
 }
 
 progress { appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: var(--color-line); }
 progress::-webkit-progress-bar { background: var(--color-line); }
-progress::-webkit-progress-value { background: var(--color-moss); }
-progress::-moz-progress-bar { background: var(--color-moss); }
+progress::-webkit-progress-value { background: var(--color-accent); }
+progress::-moz-progress-bar { background: var(--color-accent); }

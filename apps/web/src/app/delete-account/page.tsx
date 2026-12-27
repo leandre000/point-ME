@@ -19,8 +19,8 @@ export default async function DeleteAccount() {
     <SitePage l={l} title={site[l].deletion}>
       <ol className="mt-10 grid list-decimal gap-3 pl-6 text-lg marker:font-display marker:font-bold">{c.steps.map((x) => <li key={x} className="pl-2">{x}</li>)}</ol>
       <Link href="/app/account" className="btn btn-main mt-8">{c.open}</Link>
-      <div className="mt-16 grid max-w-3xl gap-10 md:grid-cols-2">{[c.gone, c.kept].map(([h, p]) => <section key={h}><h2 className="text-2xl">{h}</h2><p className="mt-2 text-slate">{p}</p></section>)}</div>
-      <p className="mt-14 max-w-xl text-slate">{c.other} <a className="inline-block py-2 text-moss underline underline-offset-4" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+      <div className="mt-16 grid max-w-3xl gap-10 md:grid-cols-2">{[c.gone, c.kept].map(([h, p]) => <section key={h}><h2 className="text-2xl">{h}</h2><p className="mt-2 text-quiet">{p}</p></section>)}</div>
+      <p className="mt-14 max-w-xl text-quiet">{c.other} <a className="inline-block py-2 text-accent underline underline-offset-4" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
     </SitePage>
   );
 }

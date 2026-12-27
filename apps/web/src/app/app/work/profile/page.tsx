@@ -32,11 +32,11 @@ function WorkerProfile() {
   };
   return (
     <form className="mx-auto grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <div><h1 className="text-4xl">{t(w ? 'editWorker' : 'offerSkills')}</h1>{!w && <p className="mt-2 text-slate">{t('offerSkillsHint')}</p>}</div>
+      <div><h1 className="text-4xl">{t(w ? 'editWorker' : 'offerSkills')}</h1>{!w && <p className="mt-2 text-quiet">{t('offerSkillsHint')}</p>}</div>
       <label className="grid gap-2 font-medium">{t('headline')}<input className="field" value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder={t('headlineHint')} minLength={3} maxLength={80} required /></label>
-      <fieldset><legend className="mb-3 font-medium">{t('skills', { n: MAX_SKILLS })}</legend><ServicePicker needs max={MAX_SKILLS} chosen={skills} onPick={(id) => { setNote(''); setSkills(skills.includes(id) ? skills.filter((x) => x !== id) : [...skills, id]); }} />{skills.some((x) => getCategory(x).needs !== 'open') && <p className="mt-3 flex items-center gap-2 text-sm text-slate"><Icon name="idCard" size={18} />{t('idNeeded')}</p>}</fieldset>
-      <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('base')}</legend><MapPicker label={t('base')} value={spot} onChange={(s) => { setSpot(s); setNote(''); }} /><button type="button" className="btn btn-line" onClick={() => navigator.geolocation.getCurrentPosition((p) => { setSpot({ lat: p.coords.latitude, lng: p.coords.longitude }); setNote(''); }, () => setNote(t('noLocation')), { timeout: 15_000 })}>{t('useMyLocation')}</button><p className="text-sm text-slate">{t('baseHint')}</p></fieldset>
-      <label className="grid gap-2 font-medium">{t('travel')}<span className="flex items-center gap-4"><input type="range" min={1} max={20} value={radiusKm} onChange={(e) => setRadius(Number(e.target.value))} className="h-11 grow accent-pine" /><output className="w-16 font-display text-xl font-bold">{radiusKm} km</output></span></label>
+      <fieldset><legend className="mb-3 font-medium">{t('skills', { n: MAX_SKILLS })}</legend><ServicePicker needs max={MAX_SKILLS} chosen={skills} onPick={(id) => { setNote(''); setSkills(skills.includes(id) ? skills.filter((x) => x !== id) : [...skills, id]); }} />{skills.some((x) => getCategory(x).needs !== 'open') && <p className="mt-3 flex items-center gap-2 text-sm text-quiet"><Icon name="idCard" size={18} />{t('idNeeded')}</p>}</fieldset>
+      <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('base')}</legend><MapPicker label={t('base')} value={spot} onChange={(s) => { setSpot(s); setNote(''); }} /><button type="button" className="btn btn-line" onClick={() => navigator.geolocation.getCurrentPosition((p) => { setSpot({ lat: p.coords.latitude, lng: p.coords.longitude }); setNote(''); }, () => setNote(t('noLocation')), { timeout: 15_000 })}>{t('useMyLocation')}</button><p className="text-sm text-quiet">{t('baseHint')}</p></fieldset>
+      <label className="grid gap-2 font-medium">{t('travel')}<span className="flex items-center gap-4"><input type="range" min={1} max={20} value={radiusKm} onChange={(e) => setRadius(Number(e.target.value))} className="h-11 grow accent-accent" /><output className="w-16 font-display text-xl font-bold">{radiusKm} km</output></span></label>
       <WorkingHours value={hours} onChange={setHours} />
       {note && <Notice>{note}</Notice>}<ErrorNote code={error} />
       <button className="btn btn-main" disabled={busy}>{t('save')}</button>
@@ -49,10 +49,10 @@ function WorkingHours({ value: h, onChange }: { value: HoursView | null; onChang
   const { t, locale } = useT();
   const day = (d: number) => { const days = h!.days.includes(d) ? h!.days.filter((x) => x !== d) : [...h!.days, d]; if (days.length) onChange({ ...h!, days: days.toSorted((a, b) => a - b) }); };
   return (
-    <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('workingHours')} <span className="font-normal text-slate">({t('optional')})</span></legend>
-      <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 accent-pine" checked={Boolean(h)} onChange={(e) => onChange(e.target.checked ? USUAL : null)} />{t('showHours')}</label>
-      {h && <><div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6, 7].map((d) => <button key={d} type="button" aria-pressed={h.days.includes(d)} onClick={() => day(d)} className={`min-h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold ${h.days.includes(d) ? 'border-pine bg-pine text-white' : 'border-slate/50 bg-white'}`}>{dayName(locale, d)}</button>)}</div>
+    <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('workingHours')} <span className="font-normal text-quiet">({t('optional')})</span></legend>
+      <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 accent-accent" checked={Boolean(h)} onChange={(e) => onChange(e.target.checked ? USUAL : null)} />{t('showHours')}</label>
+      {h && <><div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6, 7].map((d) => <button key={d} type="button" aria-pressed={h.days.includes(d)} onClick={() => day(d)} className={`min-h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold ${h.days.includes(d) ? 'border-action bg-action text-on-action' : 'border-edge bg-surface'}`}>{dayName(locale, d)}</button>)}</div>
         <div className="grid grid-cols-2 gap-3"><label className="grid gap-2 font-medium">{t('opensAt')}<input className="field" type="time" required value={h.opensAt} onChange={(e) => onChange({ ...h, opensAt: e.target.value })} /></label><label className="grid gap-2 font-medium">{t('closesAt')}<input className="field" type="time" required value={h.closesAt} onChange={(e) => onChange({ ...h, closesAt: e.target.value })} /></label></div></>}
-      <p className="text-sm text-slate">{t('hoursHint')}</p></fieldset>
+      <p className="text-sm text-quiet">{t('hoursHint')}</p></fieldset>
   );
 }

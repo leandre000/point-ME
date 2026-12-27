@@ -1,10 +1,11 @@
-import { colors, MAX_VOICE_SECONDS, space, VOICE_TYPES, voiceTime, type JobView } from '@pointme/shared';
+import { MAX_VOICE_SECONDS, space, VOICE_TYPES, voiceTime, type JobView } from '@pointme/shared';
 import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, type RecordingOptions } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { api, RequestError, voiceSource } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
+import { useColors } from '@/lib/look';
 import { useSession } from '@/lib/session';
 import { Button, ErrorNote, T } from './ui';
 
@@ -59,6 +60,7 @@ export function JobVoice({ job }: { job: Pick<JobView, 'id' | 'voice'> }) {
 
 /** Record, listen, remove or keep. Nothing leaves the phone here. */
 export function VoiceRecorder({ value, onChange }: { value: Voice | null; onChange: (v: Voice | null) => void }) {
+  const c = useColors();
   const { t } = useSession();
   const { busy, error, run } = useAction();
   const recorder = useAudioRecorder(SPEECH);
@@ -89,7 +91,7 @@ export function VoiceRecorder({ value, onChange }: { value: Voice | null; onChan
   return (
     <View style={{ gap: 12 }}>
       {value ? <><VoicePlayer key={value.uri} seconds={value.seconds} load={() => Promise.resolve(value.uri)} /><Button title={t('remove')} icon="trash" tone="line" onPress={() => { forget(value.uri); onChange(null); }} /></>
-        : since ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.danger }} /><T v="strong">{t('recording', { time: voiceTime(seconds) })}</T></View><Button title={t('stopRecording')} icon="stop" busy={busy} onPress={() => void stop()} /></>
+        : since ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.urgent }} /><T v="strong">{t('recording', { time: voiceTime(seconds) })}</T></View><Button title={t('stopRecording')} icon="stop" busy={busy} onPress={() => void stop()} /></>
           : <Button title={t('recordVoice')} icon="microphone" tone="line" busy={busy} onPress={() => void start()} />}
       <T v="small">{t('voiceHint')}</T><ErrorNote code={error} />
     </View>

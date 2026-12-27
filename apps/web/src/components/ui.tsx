@@ -9,8 +9,8 @@ import { Icon } from './icon';
 export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <svg viewBox="8 5 48 58" className="h-9 w-auto" aria-hidden="true"><path fillRule="evenodd" d="M12 27A20 20 0 1 1 26.5 46.24L15.6 60.1C14.4 61.6 12 60.8 12 58.9ZM32 17.5A9.5 9.5 0 1 0 32 36.5A9.5 9.5 0 1 0 32 17.5Z" fill={light ? '#D8F24A' : '#0B3B2E'} /><circle cx="32" cy="27" r="4.500" fill={light ? '#FFFFFF' : '#FF6A3D'} /></svg>
-      <span className={`font-display text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-pine'}`}>PointMe</span>
+      <svg viewBox="8 5 48 58" className="h-9 w-auto" aria-hidden="true"><path fillRule="evenodd" d="M12 27A20 20 0 1 1 26.5 46.24L15.6 60.1C14.4 61.6 12 60.8 12 58.9ZM32 17.5A9.5 9.5 0 1 0 32 36.5A9.5 9.5 0 1 0 32 17.5Z" style={{ fill: light ? '#D8F24A' : 'var(--c-logo)' }} /><circle cx="32" cy="27" r="4.500" fill={light ? '#FFFFFF' : '#FF6A3D'} /></svg>
+      <span className={`font-display text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-(--c-logo)'}`}>PointMe</span>
     </span>
   );
 }
@@ -45,7 +45,7 @@ export function useAction() {
   return { busy, error, setError, run };
 }
 
-export const Notice = ({ children, tone = 'error' }: { children: ReactNode; tone?: 'error' | 'info' }) => <p role={tone === 'error' ? 'alert' : 'status'} className={`rounded-xl px-4 py-3 text-sm font-medium ${tone === 'error' ? 'bg-signal-soft text-signal-ink' : 'bg-sky text-sky-ink'}`}>{children}</p>;
+export const Notice = ({ children, tone = 'error' }: { children: ReactNode; tone?: 'error' | 'info' }) => <p role={tone === 'error' ? 'alert' : 'status'} className={`rounded-xl px-4 py-3 text-sm font-medium ${tone === 'error' ? 'bg-urgent-soft text-urgent' : 'bg-info-soft text-info'}`}>{children}</p>;
 export function ErrorNote({ code }: { code: string | null }) { const { locale } = useT(); return code ? <Notice>{errorText(locale, code)}</Notice> : null; }
 
 /** What to show while there is no data yet: a placeholder, or an error with a retry. `WakingNote` explains a slow server. */
@@ -59,21 +59,21 @@ export function Waiting({ error, retry }: { error: string | null; retry: () => P
 export function WakingNote() {
   const { t } = useT();
   const slow = useSyncExternalStore(watchSlow, isSlow, () => false);
-  return <div role="status" className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-5">{slow && <p className="rounded-2xl bg-ink px-5 py-3 text-center text-sm font-medium text-white shadow-lg">{t('waking')}</p>}</div>;
+  return <div role="status" className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-5">{slow && <p className="rounded-2xl bg-ink px-5 py-3 text-center text-sm font-medium text-surface shadow-lg">{t('waking')}</p>}</div>;
 }
 
 const watchOnline = (cb: () => void) => { window.addEventListener('online', cb); window.addEventListener('offline', cb); return () => { window.removeEventListener('online', cb); window.removeEventListener('offline', cb); }; };
 export function OfflineBar() {
   const { t } = useT();
   const online = useSyncExternalStore(watchOnline, () => navigator.onLine, () => true);
-  return online ? null : <p role="status" className="bg-ink px-5 py-3 text-center text-sm font-medium text-white">{t('offline')}</p>;
+  return online ? null : <p role="status" className="bg-ink px-5 py-3 text-center text-sm font-medium text-surface">{t('offline')}</p>;
 }
 /** Drawn with the page, so nothing moves when the server answers. A site with real payments sets NEXT_PUBLIC_LIVE=true. */
 export function SandboxBar() {
   const { t } = useT();
   const [on, setOn] = useState(process.env.NEXT_PUBLIC_LIVE !== 'true');
   useEffect(() => { void api<{ sandbox: boolean }>('GET', '/site', undefined, { quiet: true }).then((s) => setOn(s.sandbox)).catch(() => undefined); }, []);
-  return on ? <p className="bg-sky px-5 py-2 text-center text-sm font-medium text-sky-ink">{t('sandbox')}</p> : null;
+  return on ? <p className="bg-info-soft px-5 py-2 text-center text-sm font-medium text-info">{t('sandbox')}</p> : null;
 }
 
 const LEVEL: Record<PersonView['trustLevel'], MessageKey> = { new: 'levelNew', trusted: 'levelTrusted', pro: 'levelPro', master: 'levelMaster' };
@@ -84,8 +84,8 @@ export const STATUS: Record<JobStatus, MessageKey> = { open: 'statusOpen', match
 export function Face({ id, name, photo, big = false }: { id: string; name: string; photo?: string | null; big?: boolean }) {
   const size = big ? 'size-24 text-4xl' : 'size-12 text-lg';
   // eslint-disable-next-line @next/next/no-img-element -- private images behind sign-in cannot go through the public image optimiser
-  if (photo) return <img src={`/api/people/${id}/photo/${photo}`} alt="" width={big ? 96 : 48} height={big ? 96 : 48} className={`${size} shrink-0 rounded-full bg-mist object-cover`} />;
-  return <span className={`${size} grid shrink-0 place-items-center rounded-full bg-pine font-display font-bold text-hivis`} aria-hidden="true">{name.slice(0, 1)}</span>;
+  if (photo) return <img src={`/api/people/${id}/photo/${photo}`} alt="" width={big ? 96 : 48} height={big ? 96 : 48} className={`${size} shrink-0 rounded-full bg-background object-cover`} />;
+  return <span className={`${size} grid shrink-0 place-items-center rounded-full bg-action font-display font-bold text-on-action`} aria-hidden="true">{name.slice(0, 1)}</span>;
 }
 
 export function Person({ p, link = false }: { p: PersonView; link?: boolean }) {
@@ -94,11 +94,11 @@ export function Person({ p, link = false }: { p: PersonView; link?: boolean }) {
     <div className="flex items-center gap-3">
       <Face id={p.id} name={p.name} photo={p.photo} />
       <div className="min-w-0">
-        <p className="truncate font-semibold">{link ? <Link href={`/app/people/${p.id}`} className="inline-block py-2 underline decoration-line underline-offset-4 hover:decoration-moss">{p.name}</Link> : p.name}</p>
-        <p className="flex flex-wrap gap-x-3 text-sm text-slate">
-          <span className="inline-flex items-center gap-1">{p.ratingCount > 0 && <Icon name="starFill" size={14} className="text-moss" />}{p.ratingCount ? t('rating', { avg: p.ratingAvg, n: p.ratingCount }) : t('newHere')}</span>
+        <p className="truncate font-semibold">{link ? <Link href={`/app/people/${p.id}`} className="inline-block py-2 underline decoration-line underline-offset-4 hover:decoration-accent">{p.name}</Link> : p.name}</p>
+        <p className="flex flex-wrap gap-x-3 text-sm text-quiet">
+          <span className="inline-flex items-center gap-1">{p.ratingCount > 0 && <Icon name="starFill" size={14} className="text-accent" />}{p.ratingCount ? t('rating', { avg: p.ratingAvg, n: p.ratingCount }) : t('newHere')}</span>
           {p.trustLevel !== 'new' && <span>{t(LEVEL[p.trustLevel])}</span>}
-          {p.idVerified && <span className="inline-flex items-center gap-1 font-semibold text-moss"><Icon name="shieldFill" size={16} />{t('idChecked')}</span>}
+          {p.idVerified && <span className="inline-flex items-center gap-1 font-semibold text-accent"><Icon name="shieldFill" size={16} />{t('idChecked')}</span>}
         </p>
       </div>
     </div>
@@ -107,11 +107,11 @@ export function Person({ p, link = false }: { p: PersonView; link?: boolean }) {
 
 export function PriceStepper({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
   const step = (by: number) => onChange(Math.min(2_000_000, Math.max(1000, Math.round((value + by) / 500) * 500)));
-  const round = 'grid size-14 shrink-0 cursor-pointer place-items-center rounded-full border border-slate/50 bg-white font-display text-2xl font-bold hover:bg-mist';
+  const round = 'grid size-14 shrink-0 cursor-pointer place-items-center rounded-full border border-edge bg-surface font-display text-2xl font-bold hover:bg-background';
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl bg-mist p-3">
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-background p-3">
       <button type="button" className={round} aria-label={`${label}: -500`} onClick={() => step(-500)}><Icon name="minus" /></button>
-      <label className="grid min-w-0 text-center"><span className="sr-only">{label}</span><span className="text-sm text-slate" aria-hidden="true">RWF</span>
+      <label className="grid min-w-0 text-center"><span className="sr-only">{label}</span><span className="text-sm text-quiet" aria-hidden="true">RWF</span>
         <input className="w-full min-w-0 rounded-xl bg-transparent text-center font-display text-4xl font-bold" inputMode="numeric" pattern="[0-9]*" value={value || ''} onChange={(e) => onChange(Math.min(2_000_000, Number(e.target.value.replace(/\D/g, ''))))} required /></label>
       <button type="button" className={round} aria-label={`${label}: +500`} onClick={() => step(500)}><Icon name="plus" /></button>
     </div>
@@ -121,7 +121,7 @@ export function PriceStepper({ value, onChange, label }: { value: number; onChan
 export function PhotoStrip({ jobId, photos }: { jobId: string; photos: string[] }) {
   const { t } = useT();
   // eslint-disable-next-line @next/next/no-img-element -- private images behind sign-in cannot go through the public image optimiser
-  return photos.length ? <ul className="flex gap-3 overflow-x-auto">{photos.map((id, i) => <li key={id}><a href={`/api/jobs/${jobId}/photos/${id}`} target="_blank" rel="noreferrer"><img src={`/api/jobs/${jobId}/photos/${id}`} alt={`${t('photos')} ${i + 1}`} loading="lazy" width={160} height={120} className="h-30 w-40 rounded-xl bg-mist object-cover" /></a></li>)}</ul> : null;
+  return photos.length ? <ul className="flex gap-3 overflow-x-auto">{photos.map((id, i) => <li key={id}><a href={`/api/jobs/${jobId}/photos/${id}`} target="_blank" rel="noreferrer"><img src={`/api/jobs/${jobId}/photos/${id}`} alt={`${t('photos')} ${i + 1}`} loading="lazy" width={160} height={120} className="h-30 w-40 rounded-xl bg-background object-cover" /></a></li>)}</ul> : null;
 }
 
 /** Pim, the pin. Appears only while waiting, on finishing, and on empty screens. */
@@ -135,4 +135,4 @@ export function Pim({ mood = 'calm' }: { mood?: 'calm' | 'happy' }) {
     </svg>
   );
 }
-export const Empty = ({ title, children }: { title: string; children: ReactNode }) => <div className="card grid justify-items-center gap-3 py-10 text-center"><Pim /><p className="font-display text-2xl font-bold">{title}</p><div className="max-w-sm text-slate">{children}</div></div>;
+export const Empty = ({ title, children }: { title: string; children: ReactNode }) => <div className="card grid justify-items-center gap-3 py-10 text-center"><Pim /><p className="font-display text-2xl font-bold">{title}</p><div className="max-w-sm text-quiet">{children}</div></div>;

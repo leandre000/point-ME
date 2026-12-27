@@ -12,7 +12,7 @@ Every screen of the website app and the phone app, checked for five states. A st
 |---|---|---|---|---|---|---|
 | Sign in | `/login` | `login` | Button waits | Cannot happen | Under the field. The address stays | Opens the app |
 | First question | after the name | `login` | Button waits | Cannot happen | Under the name | Opens the chosen page |
-| Home, my jobs | `/app` | `index` | Yes | "Nothing here yet" | Yes | Live list |
+| Home, my jobs | `/app` | `(tabs)/index`, `(tabs)/jobs` | Yes | "Nothing here yet" | Yes | Live list |
 | Post a job | `/app/new` | `new` | Button waits | "Nobody near you offers this yet", with "Tell me" | Yes, text stays | Opens the job |
 | Job, offers, chat, review | `/app/jobs/[id]` | `job/[id]` | Yes | "Asking people nearby", "Say hello" | Yes, message stays | Status changes |
 | Jobs near me | `/app/work` | `index`, I offer help | Yes | "No jobs nearby right now" | Yes | "Your offer is with the client." |

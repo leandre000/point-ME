@@ -24,10 +24,10 @@ export default function Profile() {
       <Photo />
       <form className="card grid gap-5" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <label className="grid gap-2 font-medium">{t('yourName')}<input className="field" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={60} autoComplete="name" required /></label>
-        <label className="grid gap-2 font-medium"><span>{t('area')} <span className="font-normal text-slate">({t('optional')})</span></span><input className="field" value={area} onChange={(e) => setArea(e.target.value)} maxLength={60} autoComplete="address-level3" /></label>
-        <fieldset><legend className="mb-2 font-medium">{t('spoken')} <span className="font-normal text-slate">({t('optional')})</span></legend><div className="flex flex-wrap gap-2">{SPOKEN_LANGUAGES.map((l) => { const on = languages.includes(l); return <button key={l} type="button" lang={l} aria-pressed={on} onClick={() => setLanguages(on ? languages.filter((x) => x !== l) : [...languages, l])} className={`min-h-11 cursor-pointer rounded-full border px-4 font-semibold ${on ? 'border-pine bg-pine text-white' : 'border-slate/50 bg-white'}`}>{SPOKEN_NAMES[l]}</button>; })}</div></fieldset>
-        <label className="grid gap-2 font-medium">{t('contactNumber')}<input className="field" type="tel" value={number} onChange={(e) => setNumber(e.target.value)} autoComplete="tel" placeholder="078 000 0000" required={Boolean(me.contactPhone)} aria-describedby="contact-hint" /><span id="contact-hint" className="text-sm font-normal text-slate">{t('askContactHint')}</span></label>
-        <label className="grid gap-2 font-medium"><span>{t('email')} <span className="font-normal text-slate">({t('optional')})</span></span><input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
+        <label className="grid gap-2 font-medium"><span>{t('area')} <span className="font-normal text-quiet">({t('optional')})</span></span><input className="field" value={area} onChange={(e) => setArea(e.target.value)} maxLength={60} autoComplete="address-level3" /></label>
+        <fieldset><legend className="mb-2 font-medium">{t('spoken')} <span className="font-normal text-quiet">({t('optional')})</span></legend><div className="flex flex-wrap gap-2">{SPOKEN_LANGUAGES.map((l) => { const on = languages.includes(l); return <button key={l} type="button" lang={l} aria-pressed={on} onClick={() => setLanguages(on ? languages.filter((x) => x !== l) : [...languages, l])} className={`min-h-11 cursor-pointer rounded-full border px-4 font-semibold ${on ? 'border-action bg-action text-on-action' : 'border-edge bg-surface'}`}>{SPOKEN_NAMES[l]}</button>; })}</div></fieldset>
+        <label className="grid gap-2 font-medium">{t('contactNumber')}<input className="field" type="tel" value={number} onChange={(e) => setNumber(e.target.value)} autoComplete="tel" placeholder="078 000 0000" required={Boolean(me.contactPhone)} aria-describedby="contact-hint" /><span id="contact-hint" className="text-sm font-normal text-quiet">{t('askContactHint')}</span></label>
+        <label className="grid gap-2 font-medium"><span>{t('email')} <span className="font-normal text-quiet">({t('optional')})</span></span><input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
         <ErrorNote code={error} />{saved && <Notice tone="info">{t('saved')}</Notice>}<button className="btn btn-main" disabled={busy}>{t('save')}</button>
       </form>
     </div>
@@ -49,7 +49,7 @@ function Photo() {
       <div className="flex flex-wrap items-center gap-4"><Face id={me.id} name={me.name} photo={me.photo} big />
         <div className="grid gap-2"><input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label={t('choosePhoto')} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ''; }} />
           <button className="btn btn-line" disabled={busy} onClick={() => input.current?.click()}>{t(busy ? 'loading' : 'choosePhoto')}</button>
-          {me.photo && <button className="min-h-11 text-sm font-medium text-signal-ink" disabled={busy} onClick={() => void run(async () => { await api('DELETE', '/me/photo'); setMe({ ...me, photo: null }); })}>{t('removePhoto')}</button>}</div></div>
-      <p className="text-sm text-slate">{t('photoSeen')}</p><ErrorNote code={error} /></section>
+          {me.photo && <button className="min-h-11 text-sm font-medium text-urgent" disabled={busy} onClick={() => void run(async () => { await api('DELETE', '/me/photo'); setMe({ ...me, photo: null }); })}>{t('removePhoto')}</button>}</div></div>
+      <p className="text-sm text-quiet">{t('photoSeen')}</p><ErrorNote code={error} /></section>
   );
 }

@@ -23,9 +23,9 @@ export function Hero({ title, lead, label, button, common, services }: { title: 
         <h1 className="text-[2.6rem] leading-none sm:text-6xl">{title}</h1>
         <p className="mt-4 text-lg text-white/85 sm:text-xl">{lead}</p>
         <form action="/app/new" method="get" role="search" className="mt-6 max-w-xl">
-          <div className="flex items-center gap-2 rounded-full bg-white p-1.5 pl-5 text-ink focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-hivis sm:p-2 sm:pl-6">
-            <Icon name="search" className="text-slate max-sm:hidden" />
-            <input name="text" aria-label={label} placeholder={label} value={query} onChange={(e) => { setQuery(e.target.value); setTouched(null); }} maxLength={120} autoComplete="off" enterKeyHint="go" className="min-h-12 min-w-0 grow bg-transparent text-lg text-ellipsis outline-none placeholder:text-slate max-sm:placeholder:text-base sm:min-h-14" />
+          <div className="flex items-center gap-2 rounded-full bg-surface p-1.5 pl-5 text-ink focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-hivis sm:p-2 sm:pl-6">
+            <Icon name="search" className="text-quiet max-sm:hidden" />
+            <input name="text" aria-label={label} placeholder={label} value={query} onChange={(e) => { setQuery(e.target.value); setTouched(null); }} maxLength={120} autoComplete="off" enterKeyHint="go" className="min-h-12 min-w-0 grow bg-transparent text-lg text-ellipsis outline-none placeholder:text-quiet max-sm:placeholder:text-base sm:min-h-14" />
             <button className="btn btn-dark px-5 sm:min-h-14 sm:px-8">{button}</button>
           </div>
           <ul aria-label={common} className="mt-6 flex flex-wrap gap-x-1 gap-y-4 sm:gap-x-3">{shown.map(([id, name]) => (

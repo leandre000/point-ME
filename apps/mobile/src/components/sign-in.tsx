@@ -1,4 +1,4 @@
-import { colors, space, type MeView, type Tokens } from '@pointme/shared';
+import { space, type MeView, type Tokens } from '@pointme/shared';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, View } from 'react-native';
@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { api, saveTokens } from '@/lib/api';
 import { openGoogle } from '@/lib/google';
 import { useAction } from '@/lib/hooks';
+import { useColors } from '@/lib/look';
 import { useSession } from '@/lib/session';
 import { useSite } from '@/lib/site';
 import { Button, Card, ErrorNote, Field, Form, T } from './ui';
@@ -70,17 +71,18 @@ export function NeedsContact({ children }: { children: ReactNode }) {
 
 /** The ways into this account, with a button to add or change each one. */
 export function WaysIn({ me }: { me: MeView }) {
+  const c = useColors();
   const { t } = useSession();
   const site = useSite();
   const [open, setOpen] = useState(false);
   return (
     <Card style={{ gap: space.sm }}><T v="h2">{t('waysIn')}</T>{!(me.loginEmail && me.google) && site.google ? <T v="small">{t('waysInHint')}</T> : null}
-      <View style={{ gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.line }}>
+      <View style={{ gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: c.line }}>
         <View><T v="strong">{t('byEmail')}</T><T v="small">{me.loginEmail ?? t('notAdded')}</T></View>
         {open ? <CodeForm add onDone={() => setOpen(false)} /> : null}
         <Button title={open ? t('goBack') : `${t(me.loginEmail ? 'change' : 'add')}: ${t('byEmail')}`} tone="line" onPress={() => setOpen(!open)} />
       </View>
-      {site.google || me.google ? <View style={{ gap: space.md, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.line }}><View><T v="strong">Google</T><T v="small">{t(me.google ? 'connected' : 'notAdded')}</T></View>{me.google ? null : <GoogleButton mode="add" />}</View> : null}
+      {site.google || me.google ? <View style={{ gap: space.md, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: c.line }}><View><T v="strong">Google</T><T v="small">{t(me.google ? 'connected' : 'notAdded')}</T></View>{me.google ? null : <GoogleButton mode="add" />}</View> : null}
     </Card>
   );
 }

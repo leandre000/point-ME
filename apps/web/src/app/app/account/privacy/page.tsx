@@ -18,12 +18,12 @@ export default function PrivacyAndData() {
   return (
     <div className="mx-auto grid max-w-xl gap-6"><AccountTitle title="privacyData" />
       <section className="card grid gap-3"><h2 className="text-2xl">{t('whoSees')}</h2>
-        <dl className="divide-y divide-line">{WHO_SEES.map(([what, who]) => <div key={what} className="py-3"><dt className="font-medium">{t(what)}</dt><dd className="text-sm text-slate">{t(who)}</dd></div>)}</dl>
-        <p className="text-sm text-slate">{t('seesStaff')}</p><Link href="/privacy" className="py-2 text-sm font-medium text-moss underline">{t('fullNotice')}</Link></section>
-      <section className="card grid gap-2"><h2 className="text-2xl">{t('yourLocation')}</h2><p className="text-slate">{t('locationChoice')}</p></section>
+        <dl className="divide-y divide-line">{WHO_SEES.map(([what, who]) => <div key={what} className="py-3"><dt className="font-medium">{t(what)}</dt><dd className="text-sm text-quiet">{t(who)}</dd></div>)}</dl>
+        <p className="text-sm text-quiet">{t('seesStaff')}</p><Link href="/privacy" className="py-2 text-sm font-medium text-accent underline">{t('fullNotice')}</Link></section>
+      <section className="card grid gap-2"><h2 className="text-2xl">{t('yourLocation')}</h2><p className="text-quiet">{t('locationChoice')}</p></section>
       <ErrorNote code={error} />
       <button className="btn btn-line" disabled={busy} onClick={() => void download()}><Icon name="download" />{t('exportData')}</button>
-      <button className="btn btn-line text-signal-ink" disabled={busy} onClick={remove}><Icon name="trash" />{t('deleteAccount')}</button>
+      <button className="btn btn-line text-urgent" disabled={busy} onClick={remove}><Icon name="trash" />{t('deleteAccount')}</button>
     </div>
   );
 }

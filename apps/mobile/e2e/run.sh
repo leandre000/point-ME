@@ -7,6 +7,11 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 # A real phone reports its position again and again. The emulator only does so when told.
 (while sleep 2; do adb emu geo fix 30.1301 -1.9366; done) > /dev/null 2>&1 &
 trap 'kill $!' EXIT
+# A phone that has just started puts its own home screen over the first app. Wait until ours stays in front.
+for _ in 1 2 3 4 5 6; do
+  adb shell monkey -p rw.pointme.app -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 10
+  adb shell dumpsys window | grep -m1 mCurrentFocus | grep -q rw.pointme.app && break
+done
 mkdir -p shots; bad=0
 api="${API_URL:-https://pointme-api-staging.onrender.com}"
 for flow in client match worker voice signin; do
@@ -18,5 +23,5 @@ for flow in client match worker voice signin; do
   if ! grep -q "$CODE" "$RUNNER_TEMP/last.xml"; then adb exec-out screencap -p > "shots/$flow-last.png"; grep -oE 'text="[^"]+"' "$RUNNER_TEMP/last.xml" | head -40; fi
 done
 # Only the named pictures, for the same reason.
-find . "$RUNNER_TEMP" -name '[0-3][0-9]-*.png' -not -path './node_modules/*' -exec cp -n {} shots/ \;
+find . "$RUNNER_TEMP" -name '[0-4][0-9]-*.png' -not -path './node_modules/*' -exec cp -n {} shots/ \;
 exit $bad
