@@ -7,7 +7,7 @@ import { pageLocale } from '@/lib/language';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
-  title: { default: 'PointMe: good hands, close by', template: '%s | PointMe' },
+  title: { default: 'PointMe: find a good worker near you', template: '%s | PointMe' },
   description: 'Find someone near you in Kigali for any everyday job. Agree the price together. Workers keep everything they earn.',
   openGraph: { siteName: 'PointMe', type: 'website', images: ['/share/en.png'] },
 };

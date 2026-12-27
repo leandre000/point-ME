@@ -1,6 +1,6 @@
 <img src="docs/images/logo-pine.png" alt="PointMe" width="260">
 
-Good hands, close by. PointMe helps people in Kigali find a skilled worker nearby and agree a price together.
+Find a good worker near you. PointMe helps people in Kigali find a skilled worker nearby and agree a price together.
 
 Owner and developer: **Izere Shema Leandre** ([leandre000](https://github.com/leandre000), iamshemaleandre@gmail.com)
 

@@ -8,7 +8,7 @@ import type { HoursView } from './types.js';
  */
 const text = {
   // General
-  tagline: ['Good hands, close by.', 'Amaboko meza, hafi yawe.', 'De bonnes mains, tout près.'],
+  tagline: ['Find a good worker near you.', 'Shaka umukozi mwiza, hafi yawe.', 'Trouvez un bon artisan près de chez vous.'],
   intro: ['Skilled people in your neighbourhood, ready to help at a price you agree together.', 'Abahanga bo mu gace utuyemo biteguye kugufasha ku giciro mwumvikanyeho.', 'Des artisans de votre quartier, prêts à vous aider à un prix fixé ensemble.'],
   getStarted: ['Get started', 'Tangira', 'Commencer'],
   continue: ['Continue', 'Komeza', 'Continuer'],

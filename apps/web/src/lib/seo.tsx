@@ -4,6 +4,9 @@ import type { Metadata } from 'next';
 import { site } from '@/components/site/text';
 import { pageLocale } from './language';
 
+export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+export const JsonLd = ({ data }: { data: object }) => <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replaceAll('<', '\\u003c') }} />;
+
 const OG = { en: 'en_RW', rw: 'rw_RW', fr: 'fr_RW' } as const;
 
 /** Title, description, share image and language links of a public page, in the visitor's language. */
