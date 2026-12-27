@@ -68,7 +68,7 @@ Every bug gets a test that fails first. Every new rule tests the refusal as well
 5. **Buckets.** `pointme-files` in the main Neon project and `pointme-backups` in a second one. A separate key for each: see BLOCKERS.
 6. **Expo.** Run eas init in apps/mobile. Add an EXPO_TOKEN secret in GitHub.
 7. **Backups.** Add the secrets named in backup.yml and set the variable BACKUPS_ENABLED to true.
-8. **First staff account.** Sign in once, then run in the Neon editor: UPDATE users SET "isAdmin" = true WHERE "loginEmail" = 'you@example.com';
+8. **First staff account.** Set `SUPER_ADMIN_EMAIL` on the server, then sign in with that address by email code or Google. That account can give the others their role under Staff.
 
 The test site uses `APP_ENV=staging`, which allows a shared code for listed test addresses and stand-in payments. `APP_ENV=production` refuses both.
 

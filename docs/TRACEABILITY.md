@@ -133,3 +133,8 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-90 | Must | Done | `api/src/support/email-text.ts` | Unit: emailText. API: email without the number |
 | FR-91 | Must | Done | `web/src/app/app/account/requests`, `mobile/src/app/requests.tsx` | API: own requests only. Browser: support |
 | FR-92 | Must | Done | `web/src/app/admin/support` | API: inbox for staff only. Browser: support |
+| FR-93 | Must | Done | `shared/src/roles.ts`, `api/src/common/auth.ts` `Needs`, `api/src/admin/staff.ts`, `web/src/app/admin` | API: a rule for every staff route. Browser: staff pages |
+| FR-94 | Must | Done | `api/src/common/roles.ts`, `auth.ts` `enter` | API: only the named address, always keeps one. Unit: config |
+| FR-95 | Must | Done | `common/auth.ts` `Fresh`, `web/src/components/staff/confirm.tsx` | API: sign-in from the last 30 minutes. Browser: staff pages |
+| FR-96 | Must | Done | `audit_logs` and its trigger | API: audit log unchangeable, roles |
+| FR-97 | Must | Done | `api/src/admin/staff.ts` | API: shows staff what they need |

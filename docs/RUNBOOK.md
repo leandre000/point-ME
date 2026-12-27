@@ -49,11 +49,10 @@ DATABASE_URL=... BACKUP_PASSPHRASE=... sh scripts/backup.sh backup.dump.gpg
 
 ## Make someone staff
 
-They sign in once. Then run this in the Neon SQL editor:
+1. They sign in once with their own email address or Google.
+2. The super admin opens Admin, then People, finds them and presses **Change role**.
 
-```sql
-UPDATE users SET "isAdmin" = true WHERE "loginEmail" = 'you@example.com';
-```
+The super admin is the address in `SUPER_ADMIN_EMAIL` on the server. It gets the role the next time it signs in by email code or Google. If you change the setting, the old super admin keeps the role until the new one takes it away.
 
 ## Common failures
 

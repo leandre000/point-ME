@@ -44,7 +44,7 @@ jobs:
       - run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 pointme-api
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 32
     services:
       db:
         image: postgres:17-alpine
@@ -75,7 +75,7 @@ jobs:
         run: node scripts/speed.mjs
         timeout-minutes: 8
       - run: pnpm --filter @pointme/web test:browser
-        timeout-minutes: 10
+        timeout-minutes: 16
       - if: failure()
         run: for f in api.log web.log; do echo "== $f"; tail -n 40 $f; done
       - if: always()

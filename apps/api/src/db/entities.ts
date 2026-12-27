@@ -1,4 +1,4 @@
-import type { CategoryId, JobStatus, SupportStatus, SupportTopic, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
+import type { CategoryId, JobStatus, Role, SupportStatus, SupportTopic, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 const TZ = 'timestamptz' as const;
@@ -21,6 +21,8 @@ export class User {
   @Column({ type: 'varchar', length: 2, array: true, default: () => "'{}'" }) languages: SpokenLanguage[];
   @Column({ type: 'uuid', nullable: true }) photoId: string | null;
   @Column({ type: 'varchar', length: 10, array: true, default: () => "'{}'" }) mutedAlerts: AlertType[];
+  @Column({ type: 'varchar', length: 10, default: 'member' }) role: Role;
+  /** For the previous release. Read the role with `roleOf` and write both with `asRole`: see common/roles.ts. */
   @Column({ type: 'boolean', default: false }) isAdmin: boolean;
   @Column({ type: TZ, nullable: true }) suspendedAt: Date | null;
   @Column({ type: TZ, nullable: true }) deletedAt: Date | null;
@@ -253,6 +255,8 @@ export class RefreshToken {
   @Column({ type: TZ, nullable: true }) usedAt: Date | null;
   /** Such as "Chrome, Windows". Shown to the owner only. */
   @Column({ type: 'varchar', length: 40, default: '' }) device: string;
+  /** When the person proved who they are. Renewing the token does not change it. Empty: from before this was kept. */
+  @Column({ type: TZ, nullable: true }) signedInAt: Date | null;
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 

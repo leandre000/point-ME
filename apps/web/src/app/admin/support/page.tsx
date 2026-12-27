@@ -1,12 +1,11 @@
 'use client';
 import { SUPPORT_STATUSES, ticketName, type AdminTicketRow, type AdminTicketView, type SupportStatus } from '@pointme/shared';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ErrorNote, Logo, SandboxBar, useAction, useApi, Waiting } from '@/components/ui';
+import { when } from '@/components/staff/frame';
+import { ErrorNote, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const NAME: Record<SupportStatus, string> = { new: 'New', open: 'In progress', solved: 'Solved' };
-const when = (at: string) => new Date(at).toLocaleString('en-GB', { timeZone: 'Africa/Kigali', dateStyle: 'medium', timeStyle: 'short' });
 
 function Ticket({ id, onChange, onClose }: { id: string; onChange: () => Promise<void>; onClose: () => void }) {
   const { data: x, error: loadError, reload } = useApi<AdminTicketView>(`/admin/support/${id}`);
@@ -42,12 +41,11 @@ export default function Inbox() {
   useEffect(() => { setOpen(new URLSearchParams(location.search).get('id')); }, []);
   const show = (id: string | null) => { setOpen(id); history.replaceState(null, '', id ? `?id=${id}` : location.pathname); };
   return (
-    <div lang="en"><SandboxBar /><main className="mx-auto grid max-w-4xl gap-8 px-5 py-8"><div><Link href="/admin" aria-label="Operations"><Logo /></Link><h1 className="mt-8 text-4xl">Support</h1></div>
+    <><h1 className="text-4xl">Support</h1>
       {open ? <Ticket id={open} onChange={reload} onClose={() => show(null)} /> : <>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Show">{SUPPORT_STATUSES.map((s) => <button key={s} aria-pressed={s === status} onClick={() => setStatus(s)} className={`btn ${s === status ? 'btn-dark' : 'btn-line'}`}>{NAME[s]}</button>)}</div>
         {data ? <ErrorNote code={error} /> : <Waiting error={error} retry={reload} />}
         {data?.length === 0 && <p className="text-quiet">Nothing here.</p>}
-        <ul className="grid gap-3">{data?.map((x) => <li key={x.id}><button onClick={() => show(x.id)} className="card grid w-full gap-1 text-left hover:border-accent"><span className="font-semibold">{ticketName(x.number)}: {x.topic}</span><span className="line-clamp-2 break-words">{x.preview}</span><span className="text-sm break-words text-quiet">{x.name || 'Not signed in'}, {when(x.createdAt)}{x.assignee && `, ${x.assignee.name}`}</span></button></li>)}</ul></>}
-    </main></div>
+        <ul className="grid gap-3">{data?.map((x) => <li key={x.id}><button onClick={() => show(x.id)} className="card grid w-full gap-1 text-left hover:border-accent"><span className="font-semibold">{ticketName(x.number)}: {x.topic}</span><span className="line-clamp-2 break-words">{x.preview}</span><span className="text-sm break-words text-quiet">{x.name || 'Not signed in'}, {when(x.createdAt)}{x.assignee && `, ${x.assignee.name}`}</span></button></li>)}</ul></>}</>
   );
 }

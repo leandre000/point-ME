@@ -74,7 +74,7 @@ All routes start with `/v1` and need a token unless marked public. Errors are `{
 | Safety | `POST /reports` |
 | Plans | `GET /billing/plans`, `POST /billing/checkout`, `POST /billing/payments/:id/confirm` |
 | Alerts | `GET /alerts`, `POST /alerts/read` |
-| Staff | `GET /admin/stats`, `/reports`, `/workers/pending`, `/audit`, `POST /admin/reports/:id/resolve`, `/admin/workers/:id/verify` |
+| Staff | `GET /admin/stats`, `/reports`, `/workers/pending`, `/audit`, `POST /admin/reports/:id/resolve`, `/admin/workers/:id/verify`, and in `admin/staff.ts`: people, jobs, payments, services, staff, health. Roles: `common/roles.ts` |
 
 ## Safe to repeat
 

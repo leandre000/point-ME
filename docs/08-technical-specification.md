@@ -118,7 +118,13 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | GET /admin/stats, /admin/reports, /admin/workers/pending | Staff lists |
 | POST /admin/workers/:id/verify | Record an ID check |
 | POST /admin/workers/:id/licences/:service | Record that staff saw the licence for one service |
-| POST /admin/reports/:id/resolve | Close a report |
+| POST /admin/reports/:id/resolve | Close a report. Needs a sign-in from the last 30 minutes |
+| GET /admin/people, /admin/people/:id, /admin/jobs, /admin/services | Search and read. Support and up. No exact place, chat or description |
+| POST /admin/people/:id/suspend, /restore | Admin and up, with a reason and a recent sign-in |
+| GET /admin/payments, /admin/audit, /admin/health | Admin and up. To read only |
+| GET /admin/staff, POST /admin/people/:id/role | Super admin only |
+| POST /support, GET /support/mine, POST /support/:id/messages | Help requests. The first works signed out |
+| GET /admin/support, /admin/support/:id, POST .../reply, /note, /assign, /status | Support inbox. Support and up |
 | GET /health, /health/ready | Is the server up, is the database reachable |
 
 ### Errors

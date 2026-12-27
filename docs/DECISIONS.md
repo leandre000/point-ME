@@ -74,3 +74,8 @@ Choices made while building without the owner present. Newest last.
 | D68 | Phone numbers, codes, links and exact places are cut out of support emails. Staff read the full text on the staff page | Email is copied and kept in places we do not control. |
 | D69 | A request from someone who is not signed in is never linked to the account with that address | The address was only typed, so anyone could have written it. |
 | D70 | Solved requests are deleted after 180 days | Long enough for a follow-up, short enough to keep little. |
+| D71 | Four roles: member, support, admin, super admin. Each may do everything the one before it may | One line of power is easy to check and hard to get wrong. |
+| D72 | `isAdmin` stays and is written together with the role. It still counts as admin when the role says member | Going back one release must lock nobody out. |
+| D73 | The super admin comes only from `SUPER_ADMIN_EMAIL`, at a sign-in that proves the address. The address may not be a test address | A shared test code or a typed address must never open the most powerful account. |
+| D74 | Suspending, restoring, closing a report and changing a role need a sign-in from the last 30 minutes. Renewing a session does not count | A stolen or forgotten session can read, but cannot do harm. |
+| D75 | Only the super admin can suspend other staff. The last super admin cannot be removed, suspended or deleted | Staff cannot lock each other or PointMe out. |

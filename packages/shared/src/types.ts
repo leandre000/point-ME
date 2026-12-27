@@ -2,6 +2,7 @@ import type { CategoryId, PlanId } from './catalog.js';
 import type { JobStatus, TrustLevel } from './domain.js';
 import type { Locale, MessageKey } from './i18n.js';
 import type { AlertType, SpokenLanguage, SupportStatus, SupportTopic } from './schemas.js';
+import type { Role } from './roles.js';
 import type { VoiceType } from './voice.js';
 
 /** Response shapes shared by the API, web and mobile clients. */
@@ -26,7 +27,7 @@ export interface JobView {
 }
 export interface MessageView { id: string; jobId: string; senderId: string; body: string; createdAt: string }
 /** `phone` was proven by SMS in an earlier version. `contactPhone` is what the person typed for others to call. */
-export interface MeView { photo: string | null; area: string | null; languages: SpokenLanguage[]; mutedAlerts: AlertType[]; id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; worker: (PersonView & { skills: CategoryId[]; licences: CategoryId[]; hours: HoursView | null; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
+export interface MeView { photo: string | null; area: string | null; languages: SpokenLanguage[]; mutedAlerts: AlertType[]; id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; role?: Role; worker: (PersonView & { skills: CategoryId[]; licences: CategoryId[]; hours: HoursView | null; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
 export interface AlertView { id: string; key: MessageKey; values: Record<string, string>; jobId: string | null; createdAt: string; read: boolean }
 export interface WorkerNearView extends PersonView { skills: CategoryId[]; lat: number; lng: number }
 export interface ReviewView { id: string; stars: number; comment: string; createdAt: string }
@@ -50,3 +51,11 @@ export interface SupportMessageView { id: string; from: 'person' | 'staff'; body
 export interface SupportView { id: string; number: number; topic: SupportTopic; status: SupportStatus; createdAt: string; messages: SupportMessageView[] }
 export interface AdminTicketRow { id: string; number: number; topic: SupportTopic; status: SupportStatus; name: string; email: string; createdAt: string; assignee: { id: string; name: string } | null; preview: string }
 export interface AdminTicketView extends AdminTicketRow { locale: Locale; job: { id: string; title: string; status: JobStatus } | null; messages: Array<SupportMessageView & { name: string; private: boolean; emailed: boolean }> }
+
+export interface StaffPersonRow { id: string; name: string; email: string; role: Role; worker: boolean; suspended: boolean; deleted: boolean; joined: string }
+/** The phone number is there for admins only. No address, no messages. */
+export interface StaffPersonView extends StaffPersonRow { phone: string | null; area: string | null; idVerified: boolean; skills: CategoryId[]; jobsPosted: number; jobsDone: number; reports: number; plan: string | null; history: AuditView[] }
+export interface StaffJobRow { id: string; title: string; category: CategoryId; status: JobStatus; area: string; client: string; worker: string | null; price: number; createdAt: string }
+export interface StaffPaymentRow { id: string; name: string; plan: PlanId; amount: number; provider: string; status: 'pending' | 'paid' | 'failed'; createdAt: string }
+export interface StaffServiceRow { id: CategoryId; workers: number; open: number; waiting: number }
+export interface StaffHealthView { version: string; startedAt: string; emails: { sent: number; limit: number }; mailWaiting: number; filesToRemove: number }
