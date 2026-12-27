@@ -13,6 +13,7 @@ process.env['DATABASE_URL'] = process.env['TEST_DATABASE_URL'] ?? process.env['D
 process.env['JWT_SECRET'] ??= 'test-secret-test-secret-test-secret-1234';
 process.env['OTP_PEPPER'] ??= 'test-pepper-test-pepper';
 process.env['NODE_ENV'] = 'test';
+process.env['SUPER_ADMIN_EMAIL'] = 'owner@example.com';
 
 const { AppModule } = await import('../src/app.module.js');
 const { setup } = await import('../src/setup.js');
@@ -515,6 +516,103 @@ describe('help requests', () => {
     await u.del('/me').expect(204); await db.query(`UPDATE support_tickets SET status = 'solved', "solvedAt" = now() - interval '181 days' WHERE id = $1`, [old.id]);
     await (await support()).forgetOld(180);
     const left = (await db.query('SELECT id FROM support_tickets WHERE id = ANY($1)', [[x.id, old.id, fresh.id]])).map((r: { id: string }) => r.id); expect(left).toEqual([fresh.id]);
+  });
+});
+
+describe('roles', () => {
+  const NOBODY = '00000000-0000-4000-8000-000000000000';
+  /** Every staff route, and the lowest role that may use it. A new route that is not here fails the first test. */
+  const RULES: Record<string, 'support' | 'admin' | 'super'> = {
+    'GET /admin/stats': 'support', 'GET /admin/people': 'support', 'GET /admin/people/:id': 'support', 'GET /admin/jobs': 'support', 'GET /admin/services': 'support',
+    'GET /admin/support': 'support', 'GET /admin/support/staff': 'support', 'GET /admin/support/:id': 'support', 'POST /admin/support/:id/reply': 'support', 'POST /admin/support/:id/note': 'support', 'POST /admin/support/:id/assign': 'support', 'POST /admin/support/:id/status': 'support',
+    'GET /admin/workers/pending': 'admin', 'POST /admin/workers/:id/verify': 'admin', 'POST /admin/workers/:id/licences/:service': 'admin', 'GET /admin/reports': 'admin', 'POST /admin/reports/:id/resolve': 'admin', 'GET /admin/matches': 'admin', 'GET /admin/audit': 'admin',
+    'POST /admin/people/:id/suspend': 'admin', 'POST /admin/people/:id/restore': 'admin', 'GET /admin/payments': 'admin', 'GET /admin/health': 'admin',
+    'GET /admin/staff': 'super', 'POST /admin/people/:id/role': 'super',
+  };
+  const DANGEROUS = ['POST /admin/reports/:id/resolve', 'POST /admin/people/:id/suspend', 'POST /admin/people/:id/restore', 'POST /admin/people/:id/role'];
+  const ORDER = ['member', 'support', 'admin', 'super'] as const;
+  const withRole = async (role: (typeof ORDER)[number], name: string = role) => { const p = await login(name); await db.query('UPDATE users SET role = $2, "isAdmin" = $3 WHERE id = $1', [p.id, role, role === 'admin' || role === 'super']); return p; };
+  const roleNow = async (id: string) => (await db.query('SELECT role, "isAdmin" FROM users WHERE id = $1', [id]))[0];
+  const older = (p: Actor) => db.query(`UPDATE refresh_tokens SET "signedInAt" = now() - interval '31 minutes' WHERE "userId" = $1`, [p.id]);
+  const why = { reason: 'Because of a test' };
+  const signIn = async (email: string) => { await db.query('DELETE FROM otp_codes WHERE phone = $1', [email]); await api().post('/v1/auth/otp').send({ email }).expect(200); const { body } = await api().post('/v1/auth/verify').send({ email, code: codes.get(email) }).expect(200); const me = as((body as Tokens).accessToken); return { ...me, id: (await me.get('/me').expect(200)).body.id as string, tokens: body as Tokens }; };
+
+  it('has a rule for every staff route, and every wrong role is refused', async () => {
+    type Layer = { route?: { path: string; methods: Record<string, boolean> } };
+    const routes = (app.getHttpAdapter().getInstance() as { router: { stack: Layer[] } }).router.stack.flatMap((l) => (l.route?.path.startsWith('/v1/admin') ? Object.keys(l.route.methods).map((m) => `${m.toUpperCase()} ${l.route!.path.slice(3)}`) : []));
+    expect(routes.toSorted()).toEqual(Object.keys(RULES).toSorted());
+    const people = new Map<string, Actor>(); for (const role of ORDER) people.set(role, await withRole(role));
+    for (const [route, needed] of Object.entries(RULES)) {
+      const [method, path] = route.split(' ') as [string, string]; const url = path.replace(':id', NOBODY).replace(':service', 'electrical');
+      const call = (p?: Actor) => { const q = p ? (method === 'GET' ? p.get(url) : p.post(url)) : (method === 'GET' ? api().get(`/v1${url}`) : api().post(`/v1${url}`)); return q; };
+      expect((await call()).status, `${route} signed out`).toBe(401);
+      for (const role of ORDER) { const { status, body } = await call(people.get(role)); const may = ORDER.indexOf(role) >= ORDER.indexOf(needed); if (may) expect([401, 403, 500], `${route} as ${role}: ${status}`).not.toContain(status); else expect([status, body.code], `${route} as ${role}`).toEqual([403, 'FORBIDDEN']); }
+    }
+  });
+  it('asks for a sign-in from the last 30 minutes before anything dangerous, also after the session was renewed', async () => {
+    const boss = await withRole('super', 'Old Session'); await older(boss);
+    const { body: next } = await api().post('/v1/auth/refresh').send({ refreshToken: boss.tokens.refreshToken }).expect(200); const renewed = as((next as Tokens).accessToken);
+    for (const route of DANGEROUS) expect((await renewed.post(route.split(' ')[1]!.replace(':id', NOBODY), why)).body.code, route).toBe('SIGN_IN_AGAIN');
+    await renewed.get('/admin/stats').expect(200);
+    await db.query('UPDATE refresh_tokens SET "signedInAt" = NULL WHERE "userId" = $1', [boss.id]); // From before the start was kept.
+    expect((await renewed.post(`/admin/people/${NOBODY}/suspend`, why)).body.code).toBe('SIGN_IN_AGAIN');
+  });
+  it('gives the super role only to the named address, only once it is proven', async () => {
+    const typed = await login('Typed It'); await typed.patch('/me', { email: 'owner@example.com' }).expect(200);
+    expect(await roleNow(typed.id)).toEqual({ role: 'member', isAdmin: false });
+    const owner = await signIn('owner@example.com');
+    expect(await roleNow(owner.id)).toEqual({ role: 'super', isAdmin: true }); expect(owner.id).not.toBe(typed.id);
+    expect((await owner.get('/me')).body).toMatchObject({ role: 'super', isAdmin: true });
+    expect(await db.query(`SELECT data FROM audit_logs WHERE action = 'role.changed' AND "targetId" = $1`, [owner.id])).toHaveLength(1);
+    expect(await roleNow((await signIn('else@example.com')).id)).toEqual({ role: 'member', isAdmin: false });
+    await owner.post(`/admin/people/${typed.id}/role`, { role: 'super', ...why }).expect(422); // Nobody can give it.
+  });
+  it('lets only the super admin change staff, with a reason, in the record', async () => {
+    const [boss, admin, m] = [await withRole('super', 'Boss'), await withRole('admin', 'Other Admin'), await login('New Helper')];
+    await boss.post(`/admin/people/${m.id}/role`, { role: 'support' }).expect(422);
+    await boss.post(`/admin/people/${m.id}/role`, { role: 'support', ...why }).expect(204); expect(await roleNow(m.id)).toEqual({ role: 'support', isAdmin: false });
+    await m.get('/admin/people').expect(200); await m.get('/admin/reports').expect(403);
+    await boss.post(`/admin/people/${m.id}/role`, { role: 'admin', ...why }).expect(204); await m.get('/admin/reports').expect(200);
+    await boss.post(`/admin/people/${m.id}/role`, { role: 'member', ...why }).expect(204); await m.get('/admin/people').expect(403); // At once, in the same session.
+    await admin.post(`/admin/people/${m.id}/role`, { role: 'admin', ...why }).expect(403);
+    expect((await db.query('SELECT data FROM audit_logs WHERE "targetId" = $1 ORDER BY "createdAt"', [m.id])).map((x: { data: { note: string } }) => x.data.note)).toEqual(['member to support: Because of a test', 'support to admin: Because of a test', 'admin to member: Because of a test']);
+    expect((await m.patch('/me', { name: 'New Helper', role: 'super', isAdmin: true })).status).toBeLessThan(500); expect(await roleNow(m.id)).toEqual({ role: 'member', isAdmin: false });
+  });
+  it('always keeps one super admin, even when two are removed in the same moment', async () => {
+    for (let i = 0; i < 5; i++) {
+    await db.query(`UPDATE users SET role = 'member', "isAdmin" = false WHERE role = 'super'`);
+    const [a, b] = [await withRole('super', 'Super A'), await withRole('super', 'Super B')];
+    const demote = (x: Actor, y: Actor) => x.post(`/admin/people/${y.id}/role`, { role: 'member', ...why });
+    const both = await Promise.all([demote(a, b), demote(b, a)]); expect(both.map((x) => x.status).toSorted()).toEqual([204, 409]);
+    const left = await db.query(`SELECT id FROM users WHERE role = 'super' AND "deletedAt" IS NULL`); expect(left).toHaveLength(1);
+    const last = left[0].id === a.id ? a : b;
+    expect((await last.del('/me').expect(409)).body.code).toBe('LAST_SUPER_ADMIN'); expect((await demote(last, last).expect(409)).body.code).toBe('LAST_SUPER_ADMIN');
+    await last.post(`/admin/people/${last.id}/suspend`, why).expect(409);
+    const admin = await withRole('admin', 'Eager Admin'); await admin.post(`/admin/people/${last.id}/suspend`, why).expect(409);
+    }
+  });
+  it('suspends and restores with a reason, signs the person out at once, and keeps staff from each other', async () => {
+    const [admin, second, support, m] = [await withRole('admin', 'Suspender'), await withRole('admin', 'Colleague'), await withRole('support', 'Front Desk'), await login('Troublemaker')];
+    await admin.post(`/admin/people/${m.id}/suspend`, { reason: 'x' }).expect(422); await admin.post(`/admin/people/${m.id}/suspend`, why).expect(204);
+    expect((await m.get('/me').expect(403)).body.code).toBe('SUSPENDED'); await admin.post(`/admin/people/${m.id}/suspend`, why).expect(409);
+    expect((await support.get('/admin/people?show=suspended').expect(200)).body.map((x: { id: string }) => x.id)).toContain(m.id);
+    await admin.post(`/admin/people/${m.id}/restore`, why).expect(204); expect((await db.query('SELECT "suspendedAt" FROM users WHERE id = $1', [m.id]))[0].suspendedAt).toBeNull();
+    for (const x of [second, support]) await admin.post(`/admin/people/${x.id}/suspend`, why).expect(403); await admin.post(`/admin/people/${admin.id}/suspend`, why).expect(409);
+    expect((await admin.get(`/admin/people/${m.id}`)).body.history.map((h: { action: string }) => h.action)).toEqual(['person.restored', 'person.suspended']);
+  });
+  it('shows staff what they need, and never a place, a chat, a description or a number support does not need', async () => {
+    const [admin, support, c, w] = [await withRole('admin', 'Reader'), await withRole('support', 'Desk Reader'), await login('Private Client'), await worker('Private Worker')];
+    const id = await matched(c, w); await c.post(`/jobs/${id}/messages`, { body: 'The key is under the mat' }).expect(201);
+    const seen: string[] = []; for (const p of [admin, support]) for (const path of ['/admin/people?q=Private', `/admin/people/${c.id}`, '/admin/jobs?q=Private', '/admin/services']) seen.push(JSON.stringify((await p.get(path).expect(200)).body));
+    for (const text of seen) expect(text).not.toMatch(/under the mat|1\.937|30\.126|"lat"|"lng"|description/);
+    expect((await admin.get(`/admin/people/${c.id}`)).body.phone).toBe(c.phone); expect((await support.get(`/admin/people/${c.id}`)).body).toMatchObject({ phone: null, history: [] });
+    expect((await admin.get(`/admin/people?q=${encodeURIComponent(c.phone)}`)).body).toHaveLength(1); expect((await support.get(`/admin/people?q=${encodeURIComponent(c.phone)}`)).body).toEqual([]);
+    expect((await support.get('/admin/people?q=%25').expect(200)).body).toEqual([]); // A percent sign is only a percent sign.
+    await admin.get(`/jobs/${id}/messages`).expect(404);
+  });
+  it('still counts the old admin switch, so going back a release locks nobody out', async () => {
+    const old = await login('Old Switch'); await db.query('UPDATE users SET "isAdmin" = true WHERE id = $1', [old.id]);
+    await old.get('/admin/reports').expect(200); await old.get('/admin/staff').expect(403);
   });
 });
 

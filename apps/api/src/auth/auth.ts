@@ -10,8 +10,9 @@ import { In, IsNull, MoreThan, Repository } from 'typeorm';
 import { CurrentUser, Public, SessionId } from '../common/auth.js';
 import { deviceName } from '../common/device.js';
 import { AppError, visitor, ZBody, ZQuery } from '../common/http.js';
+import { asRole, isNamedSuperAdmin } from '../common/roles.js';
 import { config, webUrl } from '../config.js';
-import { GoogleCode, OtpCode, PushToken, RefreshToken, User } from '../db/entities.js';
+import { AuditLog, GoogleCode, OtpCode, PushToken, RefreshToken, User } from '../db/entities.js';
 import { EmailBudget } from '../integrations/email-budget.js';
 import { EmailService, GoogleService, SmsService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
@@ -115,12 +116,17 @@ export class AuthService {
 
   private async enter(user: User, device: string): Promise<Tokens> {
     if (user.suspendedAt) throw new AppError(403, 'SUSPENDED', 'This account is suspended. Contact support.');
-    return this.issue(user.id, randomUUID(), device);
+    // The address was proven a moment ago, here or when it was added. A typed one is never a loginEmail.
+    if (isNamedSuperAdmin(user) && user.role !== 'super') await this.users.manager.transaction(async (tx) => {
+      await tx.update(User, user.id, asRole('super'));
+      await tx.insert(AuditLog, { actorId: user.id, action: 'role.changed', targetId: user.id, data: { note: 'super: named by the server setting' } });
+    });
+    return this.issue(user.id, randomUUID(), device, new Date());
   }
 
-  private async issue(userId: string, familyId: string, device: string): Promise<Tokens> {
+  private async issue(userId: string, familyId: string, device: string, signedInAt: Date | null): Promise<Tokens> {
     const refreshToken = randomBytes(32).toString('base64url');
-    await this.refresh.insert({ tokenHash: hash(refreshToken), familyId, userId, device, expiresAt: new Date(Date.now() + 30 * 24 * 60 * MIN), usedAt: null });
+    await this.refresh.insert({ tokenHash: hash(refreshToken), familyId, userId, device, signedInAt, expiresAt: new Date(Date.now() + 30 * 24 * 60 * MIN), usedAt: null });
     return { accessToken: await this.jwt.signAsync({ sub: userId, sid: familyId }), refreshToken };
   }
 
@@ -131,7 +137,7 @@ export class AuthService {
     if (!row || row.expiresAt < new Date()) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in again.');
     const claimed = await this.refresh.update({ tokenHash, usedAt: IsNull() }, { usedAt: new Date() });
     if (!claimed.affected) { await this.refresh.delete({ familyId: row.familyId }); throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in again.'); }
-    return this.issue(row.userId, row.familyId, row.device);
+    return this.issue(row.userId, row.familyId, row.device, row.signedInAt);
   }
 
   async logout(token: string): Promise<void> {

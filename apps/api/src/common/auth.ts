@@ -3,14 +3,19 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
-import { Repository } from 'typeorm';
+import { atLeast, RECENT_SIGN_IN_MINUTES, type Role } from '@pointme/shared';
+import { MoreThan, Repository } from 'typeorm';
 import { RefreshToken, User } from '../db/entities.js';
 import { AppError } from './http.js';
+import { roleOf } from './roles.js';
 
 export const Public = () => SetMetadata('public', true);
 /** Works signed out too. The person is known when they are signed in. */
 export const Open = () => SetMetadata('open', true);
-export const AdminOnly = () => SetMetadata('admin', true);
+/** Staff routes: this role or a higher one. On a method it replaces the one on its controller. */
+export const Needs = (role: Role) => SetMetadata('role', role);
+/** For something dangerous: the person must have signed in a moment ago, not only have an open session. */
+export const Fresh = () => SetMetadata('fresh', true);
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): User => ctx.switchToHttp().getRequest<Request & { user: User }>().user);
 
 /** Which sign-in this request belongs to. Empty for a token from before sessions had one, which lasts 15 minutes at most. */
@@ -23,7 +28,7 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     if (ctx.getType() !== 'http') return true;
-    const meta = (key: string) => this.reflector.getAllAndOverride<boolean>(key, [ctx.getHandler(), ctx.getClass()]);
+    const meta = <T = boolean>(key: string) => this.reflector.getAllAndOverride<T | undefined>(key, [ctx.getHandler(), ctx.getClass()]);
     if (meta('public')) return true;
     const req = ctx.switchToHttp().getRequest<Request & { user: User; sessionId: string | null }>();
     const token = req.headers.authorization?.replace(/^Bearer /, '');
@@ -32,7 +37,9 @@ export class AuthGuard implements CanActivate {
     try { ({ user: req.user, sessionId: req.sessionId } = await this.authenticate(token)); }
     // A suspended person may still ask for help, as a visitor.
     catch (e) { if (meta('open') && e instanceof AppError && e.code === 'SUSPENDED') return true; throw e; }
-    if (meta('admin') && !req.user.isAdmin) throw new AppError(403, 'FORBIDDEN', 'You do not have access to this.');
+    const role = meta<Role>('role');
+    if (role && !atLeast(roleOf(req.user), role)) throw new AppError(403, 'FORBIDDEN', 'You do not have access to this.');
+    if (meta('fresh') && !(req.sessionId && await this.sessions.existsBy({ familyId: req.sessionId, userId: req.user.id, signedInAt: MoreThan(new Date(Date.now() - RECENT_SIGN_IN_MINUTES * 60_000)) }))) throw new AppError(403, 'SIGN_IN_AGAIN', 'Sign in again to do this.');
     return true;
   }
 

@@ -1,17 +1,18 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { canTransition, CATEGORIES, getCategory, isCategory, resolveReportSchema, type AdminMatchView, type AdminReportView, type AdminWorkerView, type AuditView } from '@pointme/shared';
-import { DataSource, In, IsNull } from 'typeorm';
+import { DataSource, In, IsNull, LessThan } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
-import { AdminOnly, callable, CurrentUser } from '../common/auth.js';
+import { callable, CurrentUser, Fresh, Needs } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
+import { maySuspend } from '../common/roles.js';
 import { AuditLog, Job, RefreshToken, Report, User, WorkerProfile } from '../db/entities.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
 import { UsersService } from '../users/users.js';
 import { WaitsService } from '../users/waits.js';
 
 /** Staff tools. Every change writes an audit row in the same transaction. */
-@ApiTags('admin') @ApiBearerAuth() @AdminOnly() @Controller('admin')
+@ApiTags('admin') @ApiBearerAuth() @Needs('admin') @Controller('admin')
 export class AdminController {
   constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly live: RealtimeGateway, private readonly users: UsersService, private readonly waits: WaitsService) {}
 
@@ -61,14 +62,16 @@ export class AdminController {
   /** People whose contact number also belongs to someone who was suspended. */
   @Get('matches') matches(): Promise<AdminMatchView[]> { return this.users.sharedWithSuspended(); }
 
+  /** The newest hundred, or the hundred before a moment. */
   @Get('audit')
-  async audit(): Promise<AuditView[]> {
-    const rows = await this.db.getRepository(AuditLog).find({ order: { createdAt: 'DESC' }, take: 100 });
+  async audit(@Query('before') before?: string): Promise<AuditView[]> {
+    const until = before && !Number.isNaN(Date.parse(before)) ? new Date(before) : null;
+    const rows = await this.db.getRepository(AuditLog).find({ where: until ? { createdAt: LessThan(until) } : {}, order: { createdAt: 'DESC' }, take: 100 });
     const names = new Map((await this.db.getRepository(User).findBy({ id: In(rows.map((r) => r.actorId)) })).map((u) => [u.id, u.name]));
     return rows.map((r) => ({ id: String(r.id), action: r.action, actorName: names.get(r.actorId!) ?? '', targetId: String(r.targetId), note: String((r.data as { note?: unknown }).note ?? ''), createdAt: r.createdAt.toISOString() }));
   }
 
-  @Post('reports/:id/resolve') @HttpCode(204)
+  @Fresh() @Post('reports/:id/resolve') @HttpCode(204)
   async resolve(@CurrentUser() admin: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(resolveReportSchema) b: { note: string; suspendUserId?: string; outcome: 'completed' | 'cancelled' }) {
     const job = await this.db.transaction(async (tx) => {
       const report = await tx.findOne(Report, { where: { id }, lock: { mode: 'pessimistic_write' } });
@@ -81,7 +84,7 @@ export class AdminController {
         if (b.outcome === 'completed') await tx.increment(WorkerProfile, { userId: job.workerId! }, 'jobsCompleted', 1);
       }
       await tx.update(Report, id, { resolution: b.note, resolvedAt: new Date() });
-      if (b.suspendUserId) { await tx.update(User, b.suspendUserId, { suspendedAt: new Date() }); await tx.delete(RefreshToken, { userId: b.suspendUserId }); }
+      if (b.suspendUserId) { await maySuspend(tx, admin, b.suspendUserId); await tx.update(User, b.suspendUserId, { suspendedAt: new Date() }); await tx.delete(RefreshToken, { userId: b.suspendUserId }); }
       await tx.insert(AuditLog, { actorId: admin.id, action: 'report.resolved', targetId: id, data: { ...b } });
       return job;
     });
@@ -91,7 +94,7 @@ export class AdminController {
     if (b.suspendUserId) this.live.disconnect(b.suspendUserId);
   }
 
-  @Get('stats')
+  @Needs('support') @Get('stats')
   async stats() {
     const [users, workers, open, completed] = await Promise.all([this.db.getRepository(User).count(), this.db.getRepository(WorkerProfile).count(), this.db.getRepository(Job).countBy({ status: 'open' }), this.db.getRepository(Job).countBy({ status: 'completed' })]);
     return { users, workers, open, completed };

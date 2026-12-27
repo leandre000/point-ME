@@ -28,6 +28,8 @@ const schema = z.object({
   })),
   /** Staging only: test addresses that sign in with SANDBOX_CODE. Nothing is sent to them. */
   SANDBOX_EMAILS: z.string().optional().transform((v) => (v ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)),
+  /** The one super admin. Given only after this address is proven by a code or by Google. */
+  SUPER_ADMIN_EMAIL: z.string().optional().transform((v) => v?.trim().toLowerCase() || undefined),
   /** Sign in with Google. Both or neither: without them the button is hidden. */
   GOOGLE_CLIENT_ID: optional, GOOGLE_CLIENT_SECRET: optional,
   /** Where Google sends people back to. Render fills in RENDER_EXTERNAL_URL by itself. */
@@ -47,6 +49,7 @@ const schema = z.object({
   if (c.SMS_PROVIDER === 'africastalking' && c.NODE_ENV === 'production' && (!c.AT_USERNAME || !c.AT_API_KEY)) fail('SMS_PROVIDER=africastalking needs AT_USERNAME and AT_API_KEY.');
   if (Boolean(c.GOOGLE_CLIENT_ID) !== Boolean(c.GOOGLE_CLIENT_SECRET)) fail('Google sign-in needs both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.');
   if (c.SANDBOX_EMAILS.length && !/^\d{6}$/.test(c.SANDBOX_CODE ?? '')) fail('SANDBOX_EMAILS needs a 6-digit SANDBOX_CODE.');
+  if (c.SUPER_ADMIN_EMAIL && c.SANDBOX_EMAILS.includes(c.SUPER_ADMIN_EMAIL)) fail('SUPER_ADMIN_EMAIL must not be in SANDBOX_EMAILS: everyone who knows the shared code could become super admin.');
   if (c.BREVO_API_KEY && c.EMAIL_FROM.includes('resend.dev')) fail('BREVO_API_KEY needs EMAIL_FROM: an address that is confirmed as a sender in Brevo.');
   if (c.PAYMENT_PROVIDER === 'momo' && c.NODE_ENV === 'production' && !(c.MOMO_BASE_URL && c.MOMO_SUBSCRIPTION_KEY && c.MOMO_API_USER && c.MOMO_API_KEY && c.MOMO_TARGET_ENV)) fail('PAYMENT_PROVIDER=momo needs every MOMO_ setting.');
   if (c.NODE_ENV !== 'production') return;

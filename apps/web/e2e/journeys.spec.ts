@@ -164,6 +164,7 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
 });
 
 test('support: a visitor writes without an account, staff answer, and a member finds the answer', async ({ browser, page }) => {
+  test.setTimeout(120_000);
   await page.setViewportSize(PHONE);
   await page.goto('/help?lang=en');
   await page.getByLabel('Search help').fill('Mobile Money');
@@ -202,7 +203,7 @@ test('support: a visitor writes without an account, staff answer, and a member f
 
   const staff = await person(browser, '+250788300007', 'Sam Staff', DESK);
   await staff.goto('/admin/support');
-  await expect(staff.getByRole('alert')).toBeVisible(); // Not staff yet.
+  await expect(staff.getByText('This page is for PointMe staff.')).toBeVisible(); // Not staff yet.
   sql(`UPDATE users SET "isAdmin" = true WHERE "loginEmail" = '${mail('7')}'`);
   await staff.reload();
   await look(staff, 'support-inbox');
@@ -232,6 +233,68 @@ test('support: a visitor writes without an account, staff answer, and a member f
   await member.getByLabel('Your message').fill('Thank you, it worked.');
   await member.getByRole('button', { name: 'Send' }).click();
   await expect(member.getByText('We are working on it')).toBeVisible();
+});
+
+const role = (phone: string, to: string) => sql(`UPDATE users SET role = '${to}', "isAdmin" = ${to === 'admin' || to === 'super'} WHERE "loginEmail" = '${mail(phone)}'`);
+test('staff pages: each role sees its own, on a phone and a wide screen', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const boss = await person(browser, '+250788300007', 'Sam Staff', DESK);
+  role('7', 'support');
+  await boss.goto('/admin');
+  const nav = boss.getByRole('navigation', { name: 'Staff pages' });
+  await expect(nav.getByRole('link')).toHaveText(['Overview', 'People', 'Jobs', 'Support', 'Services']);
+  role('7', 'super');
+  await boss.reload();
+  await expect(nav.getByRole('link')).toHaveCount(11);
+  for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) {
+    await boss.setViewportSize(viewport);
+    for (const page of ['', '/people', '/workers', '/jobs', '/reports', '/support', '/payments', '/services', '/staff', '/log', '/system']) { await boss.goto(`/admin${page}`); await expect(boss.getByRole('heading', { level: 1 })).toBeVisible(); await expect(boss.getByRole('main').getByRole('alert')).toHaveCount(0); await look(boss, `staff${page.replace('/', '-')}-${size}`); }
+  }
+  role('7', 'member');
+});
+
+test('staff actions: a suspension needs a reason and a recent sign-in, and works at once', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const target = await person(browser, '+250788300008', 'Tom Target');
+  const boss = await person(browser, '+250788300009', 'Bea Boss', DESK);
+  role('9', 'super');
+  await boss.goto('/admin/people');
+  await boss.getByLabel('Name, email or phone').fill('Tom Target');
+  await boss.getByRole('button', { name: 'Search' }).click();
+  await boss.getByRole('button', { name: /Tom Target/ }).click();
+  await boss.getByRole('button', { name: 'Suspend' }).click();
+  const box = boss.getByRole('dialog');
+  await look(boss, 'staff-suspend');
+  await box.getByRole('button', { name: 'Suspend' }).click();
+  await expect(box).toBeVisible(); // No reason, no suspension.
+  await box.getByLabel('Reason, for the permanent record').fill('Browser test');
+  sql(`UPDATE refresh_tokens SET "signedInAt" = now() - interval '1 hour' WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('9')}')`);
+  await box.getByRole('button', { name: 'Suspend' }).click();
+  await expect(box.getByRole('alert')).toHaveText('For your safety, sign in again to do this.');
+  await box.getByRole('button', { name: 'Sign in again' }).click();
+  await boss.getByLabel('Email address').fill(mail('9'));
+  sql(`DELETE FROM otp_codes WHERE phone = '${mail('9')}'`);
+  await boss.getByRole('button', { name: 'Send code' }).click();
+  await boss.getByLabel('6-digit code').fill(CODE);
+  await boss.getByRole('button', { name: 'Sign in' }).click();
+  await expect(boss.getByRole('heading', { name: 'Tom Target' })).toBeVisible(); // Back where they were.
+  await boss.getByRole('button', { name: 'Suspend' }).click();
+  await box.getByLabel('Reason, for the permanent record').fill('Browser test');
+  await box.getByRole('button', { name: 'Suspend' }).click();
+  await expect(boss.getByText('person.suspended')).toBeVisible();
+  await target.goto('/app');
+  await expect(target.getByRole('alert')).toBeVisible();
+  await boss.getByRole('button', { name: 'Restore' }).click();
+  await box.getByLabel('Reason, for the permanent record').fill('Browser test over');
+  await box.getByRole('button', { name: 'Restore' }).click();
+  await boss.getByRole('button', { name: 'Change role' }).click();
+  await box.getByRole('combobox', { name: 'Role' }).selectOption('support');
+  await box.getByLabel('Reason, for the permanent record').fill('Helps with requests');
+  await box.getByRole('button', { name: 'Change role' }).click();
+  await expect(boss.getByText('member to support: Helps with requests')).toBeVisible();
+  await boss.goto('/admin/staff');
+  await expect(boss.getByRole('link', { name: /Tom Target/ })).toBeVisible();
+  for (const p of ['8', '9']) role(p, 'member');
 });
 
 test('a sleeping server: a note explains the wait, and what was typed stays', async ({ page }) => {
@@ -288,7 +351,7 @@ test('client, worker and staff: from request to review, then a report', async ({
   await expect(worker.locator('form p[role=alert]')).toBeVisible();
   const staff = await person(browser, '0780000001', 'Staff Member', DESK);
   sql(`UPDATE users SET "isAdmin" = true WHERE "loginEmail" = '${mail('1')}'`);
-  await staff.goto('/admin');
+  await staff.goto('/admin/workers');
   await staff.getByRole('button', { name: 'ID checked' }).first().click();
   await expect(staff.getByText('Nobody waiting.')).toBeVisible();
   await worker.getByRole('button', { name: 'Send offer' }).click();

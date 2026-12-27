@@ -1,3 +1,4 @@
+import { GIVEN_ROLES } from './roles.js';
 import { z } from 'zod';
 import { CATEGORY_IDS, MAX_SKILLS } from './catalog.js';
 import { MAX_DAYS_AHEAD } from './domain.js';
@@ -104,3 +105,10 @@ export const supportSchema = z.object({ topic: z.enum(SUPPORT_TOPICS), message: 
 export type SupportInput = z.infer<typeof supportSchema>;
 export const supportReplySchema = z.object({ body: plainText(2000) });
 export const supportStatusSchema = z.object({ status: z.enum(SUPPORT_STATUSES) });
+
+/** Why staff did something. It goes in the permanent record, so it must say something. */
+export const reasonSchema = z.object({ reason: plainText(500, 5) });
+export const roleSchema = z.object({ role: z.enum(GIVEN_ROLES), reason: plainText(500, 5) });
+export const PEOPLE_FILTERS = ['all', 'workers', 'staff', 'suspended'] as const;
+export const findPeopleSchema = z.object({ q: z.string().trim().max(100).default(''), show: z.enum(PEOPLE_FILTERS).default('all') });
+export const findJobsSchema = z.object({ q: z.string().trim().max(100).default(''), status: z.enum(['open', 'matched', 'completed', 'cancelled', 'expired', 'disputed']).optional() });

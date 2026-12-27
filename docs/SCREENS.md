@@ -29,3 +29,4 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Contact support | `/contact` | `contact` | The form is there at once | Cannot happen | Under the form, with our email address. What was typed stays | "We have your request: PM-0042" and what happens next |
 | My requests | `/app/account/requests` | `requests` | Yes | "You have not written to us yet." | Yes | The new message in the list |
 | Support inbox (staff) | `/admin/support` | No | Yes | "Nothing here." | Yes | The answer in the list |
+| Staff pages: overview, people, ID checks, jobs, reports, plans, services, staff, activity log, system | `/admin/...` | No | Yes | One sentence | Yes, with "Sign in again" when the sign-in is too old | The list or the person shows the new state |

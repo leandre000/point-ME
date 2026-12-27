@@ -163,6 +163,11 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-90 | Support emails hold no phone number, code, link or exact place | Must | Tested |
 | FR-91 | A signed-in person sees their own requests and our answers, never a private note or another person's request | Must | Tested |
 | FR-92 | Staff can answer, note, assign and solve requests, and every change is in the permanent record | Must | Tested |
+| FR-93 | Staff have a role: support, admin or super admin. Every staff route refuses every lower role | Must | Tested |
+| FR-94 | The super admin is named by a server setting and gets the role only after proving the address. PointMe always keeps one | Must | Tested |
+| FR-95 | Dangerous staff actions need a reason, a second press and a sign-in from the last 30 minutes | Must | Tested |
+| FR-96 | Every staff change is in a record that nobody can change or delete | Must | Tested |
+| FR-97 | Staff never see a private chat, an exact place or a code, and cannot mark a payment as paid | Must | Tested |
 
 ## 4. Quality requirements
 

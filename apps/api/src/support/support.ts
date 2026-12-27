@@ -2,11 +2,12 @@ import { Controller, Get, HttpCode, Injectable, Logger, Param, ParseUUIDPipe, Po
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { SUPPORT_EMAIL, SUPPORT_STATUSES, supportReplySchema, supportSchema, supportStatusSchema, t, ticketName, type AdminTicketRow, type AdminTicketView, type SupportInput, type SupportStatus, type SupportView } from '@pointme/shared';
 import type { Request } from 'express';
-import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { z } from 'zod';
 import { AlertsService } from '../alerts/alerts.js';
-import { AdminOnly, CurrentUser, Open } from '../common/auth.js';
+import { CurrentUser, Needs, Open } from '../common/auth.js';
 import { AppError, visitor, ZBody } from '../common/http.js';
+import { roleOf, STAFF } from '../common/roles.js';
 import { webUrl } from '../config.js';
 import { AuditLog, Job, SupportMessage, SupportTicket, User } from '../db/entities.js';
 import { EmailBudget } from '../integrations/email-budget.js';
@@ -82,7 +83,7 @@ export class SupportService {
     return { ...this.row(x), locale: x.locale, job: x.job ? { id: x.job.id, title: x.job.title, status: x.job.status } : null, messages: x.messages.map((m) => ({ id: m.id, from: m.staffId ? 'staff' : 'person', name: m.staffId ? staff.get(m.staffId) ?? '' : x.user?.name ?? '', private: m.private, body: m.body, createdAt: m.createdAt.toISOString(), emailed: Boolean(m.mailedAt) })) };
   }
 
-  async staff(): Promise<Array<{ id: string; name: string }>> { return this.db.getRepository(User).find({ where: { isAdmin: true, deletedAt: IsNull(), suspendedAt: IsNull() }, select: { id: true, name: true }, order: { name: 'ASC' } }); }
+  async staff(): Promise<Array<{ id: string; name: string }>> { return this.db.getRepository(User).find({ where: STAFF, select: { id: true, name: true }, order: { name: 'ASC' } }); }
 
   /** Every staff change locks the request and writes its audit row in the same transaction. The text itself stays out of the record. */
   private change(staff: User, id: string, action: string, work: (tx: EntityManager, ticket: SupportTicket) => Promise<Partial<SupportTicket>>, note = ''): Promise<SupportTicket> {
@@ -104,8 +105,8 @@ export class SupportService {
   }
   async note(staff: User, id: string, body: string): Promise<void> { await this.change(staff, id, 'support.note', async (tx) => { await tx.insert(SupportMessage, { ticketId: id, staffId: staff.id, private: true, body }); return {}; }); }
   async assign(staff: User, id: string, to: string | null): Promise<void> {
-    const person = to ? await this.db.getRepository(User).findOneBy({ id: to, isAdmin: true }) : null;
-    if (to && (!person || person.deletedAt || person.suspendedAt)) throw new AppError(422, 'VALIDATION', 'This person is not staff.');
+    const person = to ? await this.db.getRepository(User).findOneBy({ id: to }) : null;
+    if (to && (!person || roleOf(person) === 'member' || person.deletedAt || person.suspendedAt)) throw new AppError(422, 'VALIDATION', 'This person is not staff.');
     await this.change(staff, id, 'support.assigned', async (_, x) => ({ assigneeId: to, status: to && x.status === 'new' ? 'open' : x.status }), person ? `to ${person.name}` : 'to nobody');
   }
   async status(staff: User, id: string, status: SupportStatus): Promise<void> { await this.change(staff, id, 'support.status', async () => ({ status, solvedAt: status === 'solved' ? new Date() : null }), status); }
@@ -159,7 +160,7 @@ export class SupportController {
 }
 
 const assignSchema = z.object({ to: z.uuid().nullable() });
-@ApiTags('admin') @ApiBearerAuth() @AdminOnly() @Controller('admin/support')
+@ApiTags('admin') @ApiBearerAuth() @Needs('support') @Controller('admin/support')
 export class SupportInboxController {
   constructor(private readonly svc: SupportService) {}
   @Get() list(@Query('status') status = 'new') { return this.svc.inbox(SUPPORT_STATUSES.find((s) => s === status) ?? 'new'); }

@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
+import { ADMINS } from '../common/roles.js';
 import { AppError } from '../common/http.js';
 import { config } from '../config.js';
 import { User } from '../db/entities.js';
@@ -44,11 +45,13 @@ export class EmailBudget {
   }
   /** Counts one support letter, or says that today's share is used up. */
   async roomForSupport(): Promise<boolean> {
-    const key = this.key('all', '');
-    const [row] = await this.db.query(`SELECT "sent" FROM email_counts WHERE "day" = (now() AT TIME ZONE 'utc')::date AND "key" = $1`, [key]) as Array<{ sent: number }>;
-    if ((row?.sent ?? 0) >= config().EMAIL_DAILY_LIMIT * SUPPORT_SHARE) return false;
+    if (await this.today() >= config().EMAIL_DAILY_LIMIT * SUPPORT_SHARE) return false;
     await this.count();
     return true;
+  }
+  async today(): Promise<number> {
+    const [row] = await this.db.query(`SELECT "sent" FROM email_counts WHERE "day" = (now() AT TIME ZONE 'utc')::date AND "key" = $1`, [this.key('all', '')]) as Array<{ sent: number }>;
+    return row?.sent ?? 0;
   }
 
   /** Counts one email of any kind, and warns staff once a day while there is still some left. */
@@ -57,7 +60,7 @@ export class EmailBudget {
     const sent = await this.add('all', '');
     if (sent === Math.ceil(limit * WARN_AT)) {
       this.log.warn(`${sent} of ${limit} emails used today`);
-      const staff = await this.db.getRepository(User).find({ where: { isAdmin: true, deletedAt: IsNull(), suspendedAt: IsNull() }, select: { id: true } });
+      const staff = await this.db.getRepository(User).find({ where: ADMINS, select: { id: true } });
       await this.alerts.tell(staff.map((s) => s.id), 'alertEmailLow', { n: String(sent), max: String(limit) }, null);
     }
     return sent;

@@ -24,6 +24,7 @@ services:
       - { key: SMS_PROVIDER, value: "off" } # Quoted: a bare off means false in YAML.
       - { key: SANDBOX_CODE, sync: false }
       - { key: SANDBOX_EMAILS, sync: false }
+      - { key: SUPER_ADMIN_EMAIL, sync: false }
       - { key: GOOGLE_CLIENT_ID, sync: false }
       - { key: GOOGLE_CLIENT_SECRET, sync: false }
       - { key: BREVO_API_KEY, sync: false }

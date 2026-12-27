@@ -18,6 +18,9 @@ describe('configuration', () => {
     const c = parseConfig({ ...base, NODE_ENV: 'production', APP_ENV: 'staging', ...momo, SANDBOX_EMAILS: 'Client@PointMe.test', SANDBOX_CODE: '123456' });
     expect([c.SANDBOX_EMAILS, isSandbox(c), canEmail(c)]).toEqual([['client@pointme.test'], true, false]);
     expect(() => parseConfig({ ...base, SANDBOX_EMAILS: 'a@pointme.test' })).toThrow(/SANDBOX_CODE/);
+    // The shared code would open the most powerful account to everyone who knows it.
+    expect(() => parseConfig({ ...base, SANDBOX_EMAILS: 'a@pointme.test', SANDBOX_CODE: '123456', SUPER_ADMIN_EMAIL: 'A@pointme.test ' })).toThrow(/super admin/);
+    expect(parseConfig({ ...base, SUPER_ADMIN_EMAIL: '' }).SUPER_ADMIN_EMAIL).toBeUndefined();
   });
   it('refuses to start production with test providers', () => {
     const start = (env: object) => () => parseConfig({ ...base, NODE_ENV: 'production', ...env });

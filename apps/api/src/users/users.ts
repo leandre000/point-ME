@@ -1,14 +1,15 @@
 import { Controller, Delete, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Patch, Post, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, FREE_WORKER_JOBS, getCategory, inServiceArea, knownTo, MAX_SKILLS, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type AdminMatchView, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
+import { approximate, atLeast, FREE_WORKER_JOBS, getCategory, inServiceArea, knownTo, MAX_SKILLS, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type AdminMatchView, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
 import type { Request } from 'express';
-import { DataSource, In, IsNull, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { callable, CurrentUser, needsContact, SessionId } from '../common/auth.js';
 import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
+import { ADMINS, asRole, keepOneSuperAdmin, roleOf } from '../common/roles.js';
 import { Alert, AuditLog, Block, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, ServiceWait, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
 import { apart } from './blocks.js';
@@ -39,7 +40,7 @@ export class UsersService {
     const done = w?.jobsCompleted ?? 0;
     const week = w ? await this.db.getRepository(Job).createQueryBuilder('j').select('count(*)::int', 'jobs').addSelect('coalesce(sum(j."agreedPrice"), 0)::int', 'earned').where(`j."workerId" = :id AND j.status = 'completed' AND j."completedAt" > now() - interval '7 days'`, { id }).getRawOne<{ jobs: number; earned: number }>() : null;
     return {
-      id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: u.isAdmin,
+      id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: atLeast(roleOf(u), 'admin'), role: roleOf(u),
       worker: w ? { ...personView(u), skills: w.skills, licences: w.licences, hours: w.hours, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
       freeJobsLeft: Math.max(0, FREE_WORKER_JOBS - done), needsPlan: Boolean(w) && needsPlan(done, sub?.endsAt ?? null),
@@ -50,7 +51,7 @@ export class UsersService {
   async update(user: User, b: Partial<User>): Promise<MeView> {
     if (Object.keys(b).length) await this.users.update(user.id, b);
     if (b.contactPhone && b.contactPhone !== callable(user) && (await this.sharedWithSuspended(user.id)).length) {
-      const staff = await this.users.find({ where: { isAdmin: true, deletedAt: IsNull(), suspendedAt: IsNull() }, select: { id: true } });
+      const staff = await this.users.find({ where: ADMINS, select: { id: true } });
       await this.alerts.tell(staff.map((s) => s.id), 'alertSameNumber', { name: user.name || 'New member' }, null);
     }
     return this.me(user.id);
@@ -116,6 +117,7 @@ export class UsersService {
   /** Erasure right: identity is removed; job and payment records stay without a name for accounting and safety. */
   async erase(user: User): Promise<void> {
     await this.db.transaction(async (tx) => {
+      await keepOneSuperAdmin(tx, user.id);
       // The same lock that posting a job takes, so no new job can slip in while the account closes.
       await tx.findOneOrFail(User, { where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
       const live = await tx.countBy(Job, [{ clientId: user.id, status: In(['matched', 'disputed']) }, { workerId: user.id, status: In(['matched', 'disputed']) }]);
@@ -150,7 +152,7 @@ export class UsersService {
       await tx.delete(PushToken, { userId: user.id });
       await tx.delete(WorkerProfile, { userId: user.id });
       await tx.delete(OtpCode, { phone: In([user.phone, user.loginEmail].filter((v) => v !== null)) });
-      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, area: null, languages: [], photoId: null, email: null, loginEmail: null, googleId: null, deletedAt: new Date() });
+      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, area: null, languages: [], photoId: null, email: null, loginEmail: null, googleId: null, ...asRole('member'), deletedAt: new Date() });
       await tx.insert(AuditLog, { actorId: user.id, action: 'account.erased', targetId: user.id, data: {} });
     });
     this.storage.sweepSoon();
