@@ -7,6 +7,8 @@ coverage
 *.tsbuildinfo
 next-env.d.ts
 expo-env.d.ts
+.env
+.env.*
 !.env.example
 *.keystore
 *.jks
@@ -23,4 +25,3 @@ backups/
 test-results
 screens
 apps/web/public/map-worker.mjs
-config.bat
