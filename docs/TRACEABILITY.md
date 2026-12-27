@@ -138,3 +138,5 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-95 | Must | Done | `common/auth.ts` `Fresh`, `web/src/components/staff/confirm.tsx` | API: sign-in from the last 30 minutes. Browser: staff pages |
 | FR-96 | Must | Done | `audit_logs` and its trigger | API: audit log unchangeable, roles |
 | FR-97 | Must | Done | `api/src/admin/staff.ts` | API: shows staff what they need |
+| FR-98 | Must | Done | `api/src/problems`, `api/src/common/error-filter.ts`, `web/src/lib/problem.ts`, `mobile/src/lib/problem.ts`, `web/src/app/admin/system` | API: errors. Browser: an error on a page reaches staff |
+| FR-99 | Must | Done | `api/src/problems/problems.ts` `watch` | API: warns once an hour |

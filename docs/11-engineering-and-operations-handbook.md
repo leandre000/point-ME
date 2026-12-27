@@ -127,7 +127,7 @@ If personal data is exposed, call your lawyer the same day. Law 058/2021 sets sh
 
 ## Watching the service
 
-No error tracking account is connected yet (B9). Until then, read the Render logs. Add an uptime monitor on /health. Alert on: errors above 1%, no sign-ins for two daytime hours, code requests above three times sign-ins, any service at 70% of its free limit.
+Open Admin, then System, for the newest errors, and search the Render logs for the request ID. Add an uptime monitor on /health. Alert on: errors above 1%, no sign-ins for two daytime hours, code requests above three times sign-ins, any service at 70% of its free limit.
 
 > Uptime checks on a free Render service keep it awake and use its 750 hours. One service fits. Two do not.
 

@@ -1,4 +1,4 @@
-import { noticeSlow, type ApiError } from '@pointme/shared';
+import { noteFailedRequest, noticeSlow, type ApiError } from '@pointme/shared';
 
 export class RequestError extends Error { constructor(public code: string, public status: number) { super(code); } }
 
@@ -25,6 +25,7 @@ async function run<T>(method: Method, path: string, body: unknown, quiet: boolea
   } catch { throw new RequestError('NETWORK', 0); }
   const data: unknown = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
+    if (res.status >= 500) noteFailedRequest((data as ApiError | null)?.requestId);
     if (res.status === 401 && !quiet && !path.startsWith('/auth')) location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
     throw new RequestError((data as ApiError | null)?.code ?? 'UNKNOWN', res.status);
   }

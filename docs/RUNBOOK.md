@@ -69,6 +69,19 @@ The super admin is the address in `SUPER_ADMIN_EMAIL` on the server. It gets the
 
 Every error response has a `requestId`. Search for it in the Render logs. Logs hold no phone numbers, codes, tokens or messages.
 
+## When a warning email about errors comes
+
+1. Open Admin, then System. The newest errors are on top, with the release and the request ID.
+2. Search the Render log for the request ID. The same ID is in the answer the person got.
+3. Did it start with a release? Roll back first (see above), then look for the cause.
+4. `EMAIL_FAILED` or `SMS_FAILED` means the provider did not answer. Look at its status page.
+
+## When the live check opens an issue
+
+1. Open the run in the issue. The first line with FAIL says which step broke.
+2. `The test site did not reach this release` means that Render or Vercel did not deploy. Look at their logs.
+3. Fix it, or roll back. The next good check closes the issue. Production waits until then.
+
 ## When the uptime check opens an issue
 
 1. Open the address named in the issue. If it answers now, the free host was only slow to wake. The next good check closes the issue.

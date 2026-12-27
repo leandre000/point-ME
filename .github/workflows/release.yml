@@ -1,0 +1,34 @@
+name: Production release
+# Prepared, not switched on: there is no production yet (docs/LAUNCH.md). It needs the variable PRODUCTION_READY=true.
+# Started by hand from main. It stops unless this commit passed CI and the live check, then waits for a person to approve it in GitHub.
+on: { workflow_dispatch: }
+permissions: { contents: read }
+concurrency: { group: production-release }
+jobs:
+  ready:
+    if: ${{ github.ref == 'refs/heads/main' && vars.PRODUCTION_READY == 'true' }}
+    runs-on: ubuntu-latest
+    permissions: { contents: read, issues: read, actions: read }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - name: This commit passed CI, security and the live check
+        run: |
+          for file in ci.yml security.yml live.yml; do
+            result=$(gh api "repos/$GH_REPO/actions/workflows/$file/runs?head_sha=$GITHUB_SHA&branch=main&per_page=1" --jq '.workflow_runs[0].conclusion')
+            echo "$file: ${result:-not run}"; [ "$result" = success ]
+          done
+      - name: No open problem on the live site
+        run: |
+          for title in "Live check failed" "Live site check failed"; do
+            [ -z "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')" ]
+          done
+  release:
+    needs: ready
+    runs-on: ubuntu-latest
+    environment: production # Its rule in GitHub asks the owner to approve.
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      # The production server and website follow this branch. Only forward, never rewritten.
+      - run: git push origin "$GITHUB_SHA:refs/heads/production"

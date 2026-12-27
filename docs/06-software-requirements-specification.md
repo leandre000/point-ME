@@ -168,6 +168,8 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-95 | Dangerous staff actions need a reason, a second press and a sign-in from the last 30 minutes | Must | Tested |
 | FR-96 | Every staff change is in a record that nobody can change or delete | Must | Tested |
 | FR-97 | Staff never see a private chat, an exact place or a code, and cannot mark a payment as paid | Must | Tested |
+| FR-98 | Staff see recent errors of the server, website and app with their request ID, and the state of emails, files, backup and release | Must | Tested |
+| FR-99 | The super admin gets an email when errors rise suddenly, at most once an hour | Must | Tested |
 
 ## 4. Quality requirements
 

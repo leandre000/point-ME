@@ -70,7 +70,7 @@ export class EmailService {
     if (c.RESEND_API_KEY) attempts.push(['resend', () => fetch('https://api.resend.com/emails', { method: 'POST', ...timeout(8000), headers: { authorization: `Bearer ${c.RESEND_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: c.EMAIL_FROM, to, subject, text, html }) })]);
     if (c.BREVO_API_KEY) attempts.push(['brevo', () => fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', ...timeout(8000), headers: { 'api-key': c.BREVO_API_KEY!, 'content-type': 'application/json' }, body: JSON.stringify({ sender: { name: from?.[1]?.trim() ?? 'PointMe', email: from?.[2] ?? c.EMAIL_FROM }, to: [{ email: to }], subject, textContent: text, htmlContent: html }) })]);
     for (const [name, run] of attempts) {
-      try { const r = await run(); if (r.ok) return true; this.log.warn(`${name} returned ${r.status}`); } catch (e) { this.log.warn(`${name} failed: ${String(e)}`); }
+      try { const r = await run(); if (r.ok) return true; this.log.warn(`${name} returned ${r.status}`); } catch (e) { this.log.warn(`${name} failed: ${e instanceof Error ? e.name : 'error'}`); }
     }
     return false;
   }
@@ -125,7 +125,7 @@ export class PushService {
         const res = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', ...timeout(8000), headers: { 'content-type': 'application/json' }, body: JSON.stringify(rows.slice(i, i + 100).map((r) => ({ ...r, title: 'PointMe', sound: 'default' }))) });
         if (!res.ok) this.log.warn(`expo returned ${res.status}`);
       }
-    } catch (e) { this.log.warn(`push failed: ${String(e)}`); }
+    } catch (e) { this.log.warn(`push failed: ${e instanceof Error ? e.name : 'error'}`); }
   }
 }
 
@@ -183,7 +183,7 @@ export class AiService {
       const out = aiOutput.parse(await this.ask(`You turn a household request from Rwanda (Kinyarwanda, French or English) into JSON {"category","title","urgency"}. category is one of ${CATEGORY_IDS.join(', ')}. title is a clear 5 to 80 character summary in the language used. urgency is now, today or flexible.`, text));
       if (chosen) out.category = chosen;
       return { ...rules, ...out, urgency: rules.safetyNote ? 'now' : out.urgency, source: 'ai' };
-    } catch (e) { this.log.warn(`falling back to rules: ${String(e)}`); return rules; }
+    } catch (e) { this.log.warn(`falling back to rules: ${e instanceof Error ? e.name : 'error'}`); return rules; }
   }
 
   /** The AI may only pick one of our own answers. It never writes one, so it cannot promise or invent anything. */
@@ -192,7 +192,7 @@ export class AiService {
     try {
       const { topic } = aiTopic.parse(await this.ask(`Someone using PointMe, a marketplace for everyday jobs in Kigali, asks a question in Kinyarwanda, French or English. Answer with JSON {"topic"}: the id of the help answer that fits, or "none" when no answer clearly fits. The answers: ${TOPICS.map((x) => `${x.id}: ${x.q[0]}`).join('; ')}.`, text));
       return topic === 'none' ? null : topic;
-    } catch (e) { this.log.warn(`no help topic: ${String(e)}`); return null; }
+    } catch (e) { this.log.warn(`no help topic: ${e instanceof Error ? e.name : 'error'}`); return null; }
   }
 
   private async ask(instruction: string, text: string): Promise<unknown> {

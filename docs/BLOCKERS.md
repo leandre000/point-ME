@@ -12,7 +12,6 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 | B6 | Native Kinyarwanda speaker (FR-08) | Every string exists as a first draft | See [Kinyarwanda, step by step](#kinyarwanda-step-by-step). |
 | B7 | Two low-cost Android phones (NF-02) | See HANDOVER for what was run | Install the APK and time the first usable screen. |
 | B8 | Data protection registration and lawyer review | Pages are marked as drafts | See your legal starter pack. |
-| B9 | Error tracking account | Structured logs with request IDs | Create a free Sentry project, then ask for the SDK to be added. No error tracking code is included yet. |
 | B10 | Keys for the backup bucket, which exists already (NF-04) | The whole night is tested on GitHub with a local bucket. Neon keeps 6 hours of history. | See [Backups, step by step](#backups-step-by-step). |
 | B11 | Google Play account (one-time fee) | The APK can be downloaded from the website | See [google-play.md](store/google-play.md). A new personal account needs 12 testers for 14 days first. |
 | B12 | Apple Developer account (yearly fee) | iPhone users can add the website to their home screen | See [app-store.md](store/app-store.md). |

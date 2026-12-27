@@ -1,9 +1,9 @@
-import { ArgumentsHost, Body, Catch, ExceptionFilter, ExecutionContext, HttpException, Injectable, Logger, PipeTransform, Query } from '@nestjs/common';
+import { Body, ExecutionContext, HttpException, Injectable, Logger, PipeTransform, Query } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { z, type ZodType } from 'zod';
-import { config } from '../config.js';
+import { config, VERSION } from '../config.js';
 
 /** One error shape everywhere: { code, message, requestId, details? } */
 export class AppError extends HttpException {
@@ -26,34 +26,8 @@ export const ZQuery = (schema: ZodType) => Query(new ZodPipe(schema));
 
 const log = new Logger('HTTP');
 
-@Catch()
-export class ErrorFilter implements ExceptionFilter {
-  catch(error: unknown, host: ArgumentsHost) {
-    const ctx = host.switchToHttp();
-    const res = ctx.getResponse<Response>();
-    const requestId = res.locals['requestId'] as string | undefined;
-    // The framework reports a body over the limit in one of two shapes, so both end here.
-    const tooLarge = () => {
-      const type = ctx.getRequest<Request>().headers['content-type'] ?? '';
-      const [code, message] = type.startsWith('image/jpeg') ? ['PHOTO_INVALID', 'Use a JPEG photo under 600 KB.'] : type.startsWith('audio/') ? ['VOICE_INVALID', 'Record a voice note of 1 to 60 seconds.'] : ['HTTP_413', 'We could not read that request.'];
-      return res.status(413).json({ code, message, requestId });
-    };
-    if (error instanceof AppError) return res.status(error.getStatus()).json({ code: error.code, message: error.message, details: error.details, requestId });
-    if (error instanceof HttpException) {
-      const status = error.getStatus();
-      if (status === 413) return tooLarge();
-      return res.status(status).json({ code: status === 429 ? 'RATE_LIMITED' : `HTTP_${status}`, message: status === 429 ? 'Too many attempts. Wait a minute and try again.' : error.message, requestId });
-    }
-    // Body parser errors (too large, cut off) carry their own status.
-    const status = (error as { statusCode?: unknown } | null)?.statusCode;
-    if (typeof status === 'number' && status >= 400 && status < 500) {
-      if (status === 413) return tooLarge();
-      return res.status(status).json({ code: `HTTP_${status}`, message: 'We could not read that request.', requestId });
-    }
-    log.error(JSON.stringify({ requestId, error: error instanceof Error ? error.stack : String(error) }));
-    return res.status(500).json({ code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.', requestId });
-  }
-}
+/** The pattern, such as /v1/jobs/:id. An address nobody serves is not written down, because anything can stand in it. */
+export const routeOf = (req: Request) => (req.route as { path?: string } | undefined)?.path ?? 'none';
 
 /** Structured access log. Never logs bodies, phone numbers or tokens. */
 export function requestLog(req: Request, res: Response, next: NextFunction) {
@@ -62,7 +36,7 @@ export function requestLog(req: Request, res: Response, next: NextFunction) {
   res.locals['requestId'] = requestId;
   res.setHeader('x-request-id', requestId);
   // The host asks for /health every few seconds. Only a failure is worth a line.
-  res.on('finish', () => (req.path.startsWith('/health') && res.statusCode < 400) || log.log(JSON.stringify({ requestId, method: req.method, path: req.path, status: res.statusCode, ms: Date.now() - start })));
+  res.on('finish', () => (req.path.startsWith('/health') && res.statusCode < 400) || log.log(JSON.stringify({ requestId, at: new Date(start).toISOString(), version: VERSION, method: req.method, route: routeOf(req), status: res.statusCode, ms: Date.now() - start })));
   next();
 }
 

@@ -1,22 +1,38 @@
 name: Live check
-# Walks through the core flow on the live API, then through the website. Start it by hand after a deploy.
+# After every merge: waits until the test site runs the new release, then walks through the core flow on the API and through the website.
+# A failure opens an issue, and no production release starts while that issue is open.
 on:
   workflow_dispatch:
+  push: { branches: [main] }
   pull_request:
-    paths: ["scripts/smoke.mjs", ".github/workflows/live.yml"]
-permissions: { contents: read }
+    paths: ["scripts/smoke.mjs", "scripts/deployed.sh", ".github/workflows/live.yml"]
+permissions: { contents: read, issues: write }
 concurrency: { group: live-test-accounts, cancel-in-progress: false, queue: max } # The emulator test signs in as the same people.
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env: { SANDBOX_CODE: "${{ secrets.STAGING_SANDBOX_CODE }}" }
+    timeout-minutes: 30
+    env:
+      SANDBOX_CODE: ${{ secrets.STAGING_SANDBOX_CODE }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      API: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
+      WEB: ${{ vars.WEB_URL || 'https://pointme-web-pi.vercel.app' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc }
-      - run: node scripts/smoke.mjs
-        env: { API_URL: "${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}" }
+      - if: github.event_name != 'pull_request'
+        run: bash scripts/deployed.sh "$GITHUB_SHA"
+      - run: API_URL="$API" node scripts/smoke.mjs
       - run: sleep 66 # One code per phone number per minute.
-      - run: node scripts/smoke.mjs
-        env: { WEB_URL: "${{ vars.WEB_URL || 'https://pointme-web-pi.vercel.app' }}" }
+      - run: WEB_URL="$WEB" node scripts/smoke.mjs
+      - if: failure() && github.event_name != 'pull_request'
+        run: |
+          open=$(gh issue list --state open --search "in:title \"Live check failed\"" --json number --jq '.[0].number')
+          text="Release ${GITHUB_SHA:0:7} did not pass the live check. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. What to do: docs/RUNBOOK.md."
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$text"; else gh issue create --title "Live check failed" --body "$text"; fi
+      - if: success() && github.event_name != 'pull_request'
+        run: |
+          open=$(gh issue list --state open --search "in:title \"Live check failed\"" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue close "$open" --comment "Release ${GITHUB_SHA:0:7} passed."; fi

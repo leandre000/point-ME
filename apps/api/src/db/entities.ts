@@ -380,4 +380,25 @@ export class SupportMessage {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];
+/** An error of the server, the website or the app. Never says who, or what they wrote. */
+@Entity('problems')
+@Index('IDX_problems_created', ['createdAt'])
+export class Problem {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_problems' }) id: string;
+  @Column({ type: 'varchar', length: 10 }) source: 'server' | 'web' | 'app';
+  @Column({ type: 'varchar', length: 80 }) what: string;
+  @Column({ type: 'varchar', length: 160 }) place: string;
+  @Column({ type: 'uuid', nullable: true }) requestId: string | null;
+  @Column({ type: 'varchar', length: 20 }) version: string;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+/** The last time something happened: a backup, a release, a warning. */
+@Entity('marks')
+export class MarkRow {
+  @PrimaryColumn({ type: 'varchar', length: 20, primaryKeyConstraintName: 'PK_marks' }) key: string;
+  @Column({ type: TZ }) at: Date;
+  @Column({ type: 'varchar', length: 80, default: '' }) note: string;
+}
+
+export const ENTITIES = [Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];

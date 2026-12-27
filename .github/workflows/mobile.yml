@@ -8,7 +8,8 @@ on:
   pull_request:
     paths: ["apps/mobile/**", ".github/workflows/mobile.yml"]
 permissions: { contents: read }
-concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: false }
+# A newer push to a pull request replaces the older run. On main every release is finished.
+concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
 jobs:
   apk:
     runs-on: ubuntu-latest

@@ -297,6 +297,18 @@ test('staff actions: a suspension needs a reason and a recent sign-in, and works
   for (const p of ['8', '9']) role(p, 'member');
 });
 
+test('an error on a page reaches staff, without what the person wrote', async ({ page }) => {
+  await page.goto('/help?q=Aline');
+  await page.waitForLoadState('networkidle'); // The page listens once its scripts have started.
+  const sent = page.waitForResponse('**/api/problems');
+  await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('Aline 0788123456'), filename: `${location.origin}/x.js` })));
+  const res = await sent;
+  expect(res.status()).toBe(204);
+  expect(JSON.parse(res.request().postData()!)).toEqual({ source: 'web', what: 'TypeError', place: '/help', requestId: null, version: 'local' });
+  await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('From an add-on'), filename: 'chrome-extension://x/y.js' })));
+  expect(String(sql(`SELECT source || ' ' || what || ' ' || place FROM problems`))).toContain('web TypeError /help');
+});
+
 test('a sleeping server: a note explains the wait, and what was typed stays', async ({ page }) => {
   await page.route('**/api/auth/**', async (route) => { await new Promise((r) => { setTimeout(r, 6000); }); await route.fulfill({ status: 502, json: { code: 'API_DOWN', message: '' } }); });
   await page.goto('/login?lang=en');

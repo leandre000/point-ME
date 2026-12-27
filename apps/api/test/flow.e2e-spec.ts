@@ -464,6 +464,11 @@ describe('help requests', () => {
   it('limits requests from one address, and refuses empty, hidden or oversized text', async () => {
     for (let i = 0; i < 5; i++) await api().post('/v1/support').send(ask({ email: 'spam@example.com' })).expect(201);
     expect((await api().post('/v1/support').send(ask({ email: 'spam@example.com' })).expect(429)).body.code).toBe('SUPPORT_LIMIT');
+    // A signed-in test account may write more, for the live journeys. Typing its address without signing in changes nothing.
+    const tester = await login('Journey Tester'); await db.query('DELETE FROM email_counts');
+    for (let i = 0; i < 6; i++) await tester.post('/support', ask({ email: tester.email })).expect(201);
+    for (let i = 0; i < 5; i++) await api().post('/v1/support').send(ask({ email: tester.email })).expect(201);
+    await api().post('/v1/support').send(ask({ email: tester.email })).expect(429);
     await api().post('/v1/support').send(ask({ message: '\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b' })).expect(422);
     await api().post('/v1/support').send(ask({ message: 'x'.repeat(2001) })).expect(422);
     await api().post('/v1/support').send(ask({ topic: 'money' })).expect(422);
@@ -1176,5 +1181,115 @@ describe('photos and voice notes in the bucket', () => {
     const next = (await say(a.client, a.job, VOICE).expect(201)).body.voice.id as string; await a.client.del(`/jobs/${a.job}/photos/${a.photo}`).expect(200);
     await storage.sweep();
     expect(await read(`voices/${a.voice}`)).toBeNull(); expect(await read(`photos/${a.photo}`)).toBeNull(); expect(await read(`voices/${next}`)).not.toBeNull();
+  });
+});
+
+/** Threats from docs/THREATS.md: every rule here has a refusal. */
+describe('one person cannot reach another by changing an id', () => {
+  type Layer = { route?: { path: string; methods: Record<string, boolean> } };
+  /** Every route that takes an id and is not for staff. `alone` works on the caller's own list, so an id of someone else changes nothing for them. */
+  const RULES: Record<string, { body?: object | Buffer; alone?: true; open?: true }> = {
+    'GET /jobs/:id': {}, 'POST /jobs/:id/offers': { body: { price: 5000, etaMinutes: 30 } }, 'POST /jobs/:id/offers/:offerId/accept': {}, 'POST /jobs/:id/done': {}, 'POST /jobs/:id/cancel': {},
+    'POST /jobs/:id/reviews': { body: { stars: 1, comment: 'Not my job' } }, 'GET /jobs/:id/messages': {}, 'POST /jobs/:id/messages': { body: { body: 'Let me in' } },
+    'POST /jobs/:id/photos': {}, 'GET /jobs/:id/photos/:photoId': {}, 'DELETE /jobs/:id/photos/:photoId': {}, 'POST /jobs/:id/voice': {}, 'GET /jobs/:id/voice': {}, 'DELETE /jobs/:id/voice': {},
+    'POST /billing/payments/:id/confirm': {}, 'DELETE /me/sessions/:id': {}, 'POST /support/:id/messages': { body: { body: 'Let me in too' } },
+    'GET /people/:id': { open: true }, 'GET /people/:id/photo/:photoId': { open: true },
+    'PUT /me/blocked/:id': { alone: true }, 'DELETE /me/blocked/:id': { alone: true }, 'PUT /me/saved/:id': { alone: true }, 'DELETE /me/saved/:id': { alone: true }, 'DELETE /me/waits/:category': { alone: true },
+  };
+  const routes = () => (app.getHttpAdapter().getInstance() as { router: { stack: Layer[] } }).router.stack.flatMap((l) => (l.route?.path.startsWith('/v1/') && l.route.path.includes(':') && !l.route.path.startsWith('/v1/admin') ? Object.keys(l.route.methods).map((m) => `${m.toUpperCase()} ${l.route!.path.slice(3)}`) : []));
+  /** Everything a stranger could damage. The server itself notes when it sent an email. */
+  const everything = async () => Object.fromEntries(await Promise.all(['jobs', 'offers', 'messages', 'reviews', 'reports', 'job_photos', 'job_voices', 'payments', 'subscriptions', 'support_tickets', 'support_messages', 'refresh_tokens'].map(async (t) => [t, (await db.query(`SELECT md5(string_agg(r, ',' ORDER BY r)) AS sum FROM (SELECT (to_jsonb(x) - '{mailedAt,mailTries,mailAfter,updatedAt}'::text[])::text AS r FROM ${t} x) y`))[0].sum as string])));
+
+  it('has a rule for every route with an id, and each refuses a stranger without a trace', async () => {
+    expect(routes().toSorted()).toEqual(Object.keys(RULES).toSorted());
+    const [client, w, stranger] = [await login('Owner One'), await worker('Worker One'), await worker('Stranger One')];
+    const { body: j } = await client.post('/jobs', job).expect(201);
+    const { body: withPhoto } = await upload(client, j.id, JPEG).expect(201); await say(client, j.id, VOICE).expect(201);
+    const { body: offered } = await w.post(`/jobs/${j.id}/offers`, { price: 9000, etaMinutes: 30 }).expect(201);
+    await client.post(`/jobs/${j.id}/offers/${offered.offers[0].id}/accept`).expect(200);
+    await client.post(`/jobs/${j.id}/messages`, { body: 'The gate is blue' }).expect(201);
+    const { body: pay } = await w.post('/billing/checkout', { plan: 'weekly' }).expect(201);
+    const [session] = await db.query('SELECT "familyId" AS id FROM refresh_tokens WHERE "userId" = $1', [client.id]);
+    const { body: ticket } = await api().post('/v1/support').set('authorization', `Bearer ${client.tokens.accessToken}`).send({ topic: 'job', message: 'Please help me with this job', email: client.email, locale: 'en', requestKey: randomUUID() }).expect(201);
+    const before = await everything();
+    for (const [route, rule] of Object.entries(RULES)) {
+      const [method, path] = route.split(' ') as [string, string];
+      if (rule.open || rule.alone) continue;
+      const id = path.startsWith('/billing') ? pay.id : path.startsWith('/me/sessions') ? session.id : path.startsWith('/support') ? ticket.id : j.id;
+      const url = path.replace(':id', id).replace(':offerId', offered.offers[0].id).replace(':photoId', withPhoto.photos[0]);
+      const res = method === 'POST' && path.endsWith('/photos') ? await upload(stranger, j.id, JPEG) : method === 'POST' && path.endsWith('/voice') ? await say(stranger, j.id, VOICE) : method === 'GET' ? await stranger.get(url) : method === 'DELETE' ? await stranger.del(url) : await stranger.post(url, (rule.body as object) ?? {});
+      expect([403, 404, 409], `${route}: ${res.status} ${JSON.stringify(res.body)}`).toContain(res.status);
+      expect(JSON.stringify(res.body), route).not.toMatch(/gate is blue|\+25078|30\.12624/);
+    }
+    const { REPORT_REASONS } = await import('@pointme/shared'); await stranger.post('/reports', { jobId: j.id, reason: REPORT_REASONS[0] }).expect(404);
+    expect(await everything()).toEqual(before);
+  });
+  it('shows a stranger a profile without email, phone or place, and nothing of a suspended person', async () => {
+    const [w, stranger] = [await worker('Seen Worker'), await login('Looking')];
+    const { body } = await stranger.get(`/people/${w.id}`).expect(200);
+    expect(JSON.stringify(body)).not.toMatch(new RegExp(`example\\.com|${w.phone.slice(1)}|30\\.12624`));
+    await db.query('UPDATE users SET "suspendedAt" = now() WHERE id = $1', [w.id]); await stranger.get(`/people/${w.id}`).expect(404);
+  });
+  it('changes only the caller’s own lists', async () => {
+    const [a, b, w] = [await login('List A'), await login('List B'), await worker('Listed')];
+    await a.put(`/me/saved/${w.id}`, {}).expect(204); await b.del(`/me/saved/${w.id}`); await b.put(`/me/blocked/${a.id}`, {}).expect(204); await a.del(`/me/blocked/${b.id}`);
+    expect(await db.query('SELECT 1 FROM blocks WHERE "blockerId" = $1', [b.id])).toHaveLength(1);
+    expect((await a.get('/me/saved').expect(200)).body).toHaveLength(1);
+  });
+  it('refuses a token with a changed signature, an empty one, and one of a suspended person', async () => {
+    const p = await login('Token Test'); const [head, body] = p.tokens.accessToken.split('.');
+    const none = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${body}.`;
+    for (const bad of [`${head}.${body}.AAAA`, none, 'x', '']) await as(bad).get('/me').expect(401);
+    await db.query('UPDATE users SET "suspendedAt" = now() WHERE id = $1', [p.id]); expect([401, 403]).toContain((await p.get('/me')).status);
+  });
+  it('sends the security headers, and hides what runs behind it', async () => {
+    const { headers } = await api().get('/health').expect(200);
+    expect(headers).toMatchObject({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN' }); expect(headers['strict-transport-security']).toContain('max-age='); expect(headers['content-security-policy']).toContain("default-src 'self'"); expect(headers['x-powered-by']).toBeUndefined();
+    expect((await api().get('/v1/site').set('origin', 'https://evil.example')).headers['access-control-allow-origin']).not.toBe('https://evil.example');
+  });
+});
+
+describe('errors', () => {
+  const problems = async () => { const { ProblemsService } = await import('../src/problems/problems.js'); return app.get(ProblemsService); };
+  const mails: Array<{ to: string; text: string }> = []; let works = true;
+  beforeAll(() => { vi.spyOn(app.get(EmailService), 'send').mockImplementation(async (to: string, _: string, text: string) => { if (works) mails.push({ to, text }); return works; }); });
+  beforeEach(async () => { mails.length = 0; works = true; await db.query('DELETE FROM problems'); await db.query(`DELETE FROM marks WHERE "key" = 'warning'`); });
+  const add = (n: number, source: string, ago = '1 minute') => db.query(`INSERT INTO problems (source, what, place, version, "createdAt") SELECT $2, 'TypeError', '/app', 'x', now() - $3::interval FROM generate_series(1, $1)`, [n, source, ago]);
+
+  it('writes one line for each request, with nothing personal, and matches an error to its request', async () => {
+    const { Logger } = await import('@nestjs/common'); const lines: string[] = [];
+    const spies = (['log', 'error'] as const).map((k) => vi.spyOn(Logger.prototype, k).mockImplementation((m: unknown) => { lines.push(String(m)); }));
+    const { UsersService } = await import('../src/users/users.js'); const p = await login('Aline Secret');
+    const broken = vi.spyOn(app.get(UsersService), 'profile').mockRejectedValue(new Error('No row for "Aline Secret" +250788123456'));
+    const { body, headers } = await p.get(`/people/${p.id}`).expect(500); broken.mockRestore();
+    await p.get('/jobs/nearby?q=Aline+Secret'); await api().get('/v1/nothing/0788123456').expect(404); await p.post('/jobs', { title: 'Aline Secret' }).expect(422);
+    await vi.waitFor(async () => expect(await db.query('SELECT 1 FROM problems')).toHaveLength(1));
+    spies.forEach((s) => s.mockRestore());
+    const all = lines.join('\n'); expect(all).not.toMatch(/Aline|788123456|example\.com/); expect(all).not.toContain(p.tokens.accessToken); expect(all).not.toContain(p.id);
+    const line = lines.map((l) => { try { return JSON.parse(l) as Record<string, unknown>; } catch { return {}; } }).find((l) => l['requestId'] === body.requestId && l['route']);
+    expect(line).toMatchObject({ requestId: headers['x-request-id'], method: 'GET', route: '/v1/people/:id', status: 500, version: 'local' }); expect(Date.parse(line!['at'] as string)).toBeGreaterThan(0);
+    expect((await db.query('SELECT source, what, place, "requestId" FROM problems'))[0]).toEqual({ source: 'server', what: 'Error', place: 'GET /v1/people/:id', requestId: body.requestId });
+  });
+  it('takes a report from the website and the app, also signed out, and drops what is personal', async () => {
+    await api().post('/v1/problems').send({ source: 'app', what: 'RangeError: Aline', place: '/job/0788123456?q=Aline', version: '1.8.0' }).expect(204);
+    await api().post('/v1/problems').send({ source: 'server', what: 'x', place: '/', version: '1' }).expect(422);
+    expect((await db.query('SELECT source, what, place FROM problems'))[0]).toEqual({ source: 'app', what: 'RangeError', place: '/job/#' });
+    await add(500, 'web'); await api().post('/v1/problems').send({ source: 'app', what: 'Error', place: '/', version: '1' }).expect(204);
+    expect((await db.query('SELECT count(*)::int AS n FROM problems'))[0].n).toBe(501); // Full for today.
+  });
+  it('warns the super admin when errors rise, once an hour, and tries again when the email fails', async () => {
+    const svc = await problems(); await add(4, 'server'); await add(20, 'web'); expect(await svc.watch()).toBe(0);
+    await add(1, 'server'); works = false; expect(await svc.watch()).toBe(0); works = true;
+    expect((await Promise.all([svc.watch(), svc.watch()])).toSorted()).toEqual([0, 1]);
+    expect(mails).toHaveLength(1); expect(mails[0]!.to).toBe('owner@example.com'); expect(mails[0]!.text).toContain('TypeError'); expect(await svc.watch()).toBe(0);
+    await db.query(`UPDATE marks SET "at" = now() - interval '61 minutes' WHERE "key" = 'warning'`); expect(await svc.watch()).toBe(1);
+  });
+  it('stays quiet when the errors are as many as usual', async () => { await add(600, 'server', '5 hours'); await add(6, 'server'); expect(await (await problems()).watch()).toBe(0); });
+  it('shows staff the errors, the release and the backup, and forgets old errors', async () => {
+    const boss = await login('System Reader'); await db.query('UPDATE users SET role = $2, "isAdmin" = true WHERE id = $1', [boss.id, 'admin']);
+    await add(2, 'server'); await add(1, 'web', '31 days'); await db.query(`INSERT INTO marks ("key", "at") VALUES ('backup', '2026-12-27T01:30:00Z')`);
+    const { body } = await boss.get('/admin/health').expect(200);
+    expect(body).toMatchObject({ version: 'local', problemsToday: 2, backupAt: '2026-12-27T01:30:00.000Z', warnedAt: null }); expect(body.releasedAt).toBeTruthy(); expect(body.databaseMb).toBeGreaterThan(0); expect(body.problems).toHaveLength(3);
+    expect(await (await problems()).forgetOld()).toBe(1);
   });
 });

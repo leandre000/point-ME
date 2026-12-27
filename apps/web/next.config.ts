@@ -12,7 +12,12 @@ const securityHeaders = [
 const csp = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "font-src 'self'", "connect-src 'self' https://tiles.openfreemap.org", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
 if (process.env.NODE_ENV === 'production') securityHeaders.push({ key: 'Content-Security-Policy', value: csp });
 
+/** The release that is running. The live check waits until it sees its own. */
+const version = (process.env.VERCEL_GIT_COMMIT_SHA ?? 'local').slice(0, 7);
+securityHeaders.push({ key: 'X-Version', value: version });
+
 const config: NextConfig = {
+  env: { PUBLIC_VERSION: version },
   poweredByHeader: false,
   transpilePackages: ['@pointme/shared'],
   headers: async () => [{ source: '/:path*', headers: securityHeaders }],
