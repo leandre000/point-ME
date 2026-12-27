@@ -1,15 +1,21 @@
 # The release app against the live test API: sign in, post a job, cancel it, look at the worker side.
 appId: rw.pointme.app
 ---
-- launchApp: { clearState: true, permissions: { all: allow } }
-- extendedWaitUntil: { visible: "English", timeout: 120000 } # The free API may be waking up.
+- retry: # The first test of a phone that has just started. Its home screen can still come up over the app.
+    maxRetries: 2
+    commands:
+      - launchApp: { clearState: true, permissions: { all: allow } }
+      - extendedWaitUntil: { visible: "English", timeout: 90000 } # The free API may be waking up.
 - takeScreenshot: 01-sign-in
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 } # Only shows when the API has answered.
 - tapOn: { below: "Email address" }
 - inputText: "client@pointme.test"
-- tapOn: "Email address"
-- tapOn: "Send code"
+- retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
+    maxRetries: 2
+    commands:
+      - tapOn: "Email address"
+      - tapOn: "Send code"
 - extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
 - inputText: ${CODE}
 - tapOn: "Enter your code" # Closes the keyboard. Maestro's hideKeyboard presses Back.

@@ -10,12 +10,12 @@ import { LanguagePicker, useT } from '@/lib/i18n';
 export default function Plan() {
   const { t, date } = useT();
   const [me, setMe] = useState<MeView | null>(null);
-  const [sandbox, setSandbox] = useState(false);
+  const [{ sandbox, plansFree }, setSite] = useState<{ sandbox: boolean; plansFree?: boolean }>({ sandbox: false });
   const [status, setStatus] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
   const { busy, error, run } = useAction();
   useEffect(() => {
     api<MeView>('GET', '/me', undefined, { quiet: true }).then(setMe).catch(() => undefined);
-    api<{ sandbox: boolean }>('GET', '/site', undefined, { quiet: true }).then((s) => setSandbox(s.sandbox)).catch(() => undefined);
+    api<{ sandbox: boolean; plansFree?: boolean }>('GET', '/site', undefined, { quiet: true }).then(setSite).catch(() => undefined);
   }, []);
   const buy = (plan: PlanId) => run(async () => {
     setStatus(null);
@@ -32,9 +32,9 @@ export default function Plan() {
   return (
     <><SandboxBar />
       <main className="mx-auto max-w-4xl px-5 py-6"><div className="flex items-center justify-between"><Link href={me ? '/app' : '/'} aria-label={t('home')}><Logo /></Link><LanguagePicker /></div>
-        <h1 className="mt-12 max-w-2xl text-5xl">{t('planTitle')}</h1><p className="mt-4 max-w-xl text-lg text-quiet">{t('planIntro')}</p>
-        {me?.plan && <div className="mt-6"><Notice tone="info">{t('planActive', { date: date(me.plan.endsAt) })}. {t('planStack')}</Notice></div>}
-        <div className="mt-10 grid gap-5 sm:grid-cols-2">{Object.values(PLANS).map((p) => <section key={p.id} className="card grid gap-4"><h2 className="text-2xl">{t(p.id)}</h2><p className="font-display text-5xl font-bold">{formatRwf(p.priceRwf)}</p><p className="text-quiet">{t('planDays', { n: p.days })}</p>{me?.worker ? <button className={`btn ${p.id === 'monthly' ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => void buy(p.id)}>{t(sandbox ? 'paySandbox' : 'payMomo')}</button> : <Link href={me ? '/app/work/profile' : '/login?next=/plan'} className="btn btn-line">{t(me ? 'setUpWorker' : 'signInToChoose')}</Link>}</section>)}</div>
+        <h1 className="mt-12 max-w-2xl text-5xl">{t(plansFree ? 'planFreeTitle' : 'planTitle')}</h1><p className="mt-4 max-w-xl text-lg text-quiet">{t(plansFree ? 'planFreeIntro' : 'planIntro')}</p>
+        {me?.plan && !plansFree && <div className="mt-6"><Notice tone="info">{t('planActive', { date: date(me.plan.endsAt) })}. {t('planStack')}</Notice></div>}
+        <div className="mt-10 grid gap-5 sm:grid-cols-2">{Object.values(PLANS).map((p) => <section key={p.id} className="card grid gap-4"><h2 className="text-2xl">{t(p.id)}</h2><p className="font-display text-5xl font-bold">{formatRwf(p.priceRwf)}</p><p className="text-quiet">{t('planDays', { n: p.days })}</p>{plansFree ? null : me?.worker ? <button className={`btn ${p.id === 'monthly' ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => void buy(p.id)}>{t(sandbox ? 'paySandbox' : 'payMomo')}</button> : <Link href={me ? '/app/work/profile' : '/login?next=/plan'} className="btn btn-line">{t(me ? 'setUpWorker' : 'signInToChoose')}</Link>}</section>)}</div>
         <div className="mt-6 grid gap-3">{status && <Notice tone={status.tone}>{status.text}</Notice>}<ErrorNote code={error} /></div>
       </main></>
   );

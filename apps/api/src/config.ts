@@ -36,6 +36,8 @@ const schema = z.object({
   API_PUBLIC_URL: optional, RENDER_EXTERNAL_URL: optional,
   AT_USERNAME: optional, AT_API_KEY: optional, AT_SENDER_ID: optional,
   PAYMENT_PROVIDER: z.enum(['mock', 'momo']).default('mock'),
+  /** During the launch: everyone may send offers, and nobody can pay. The owner decides when it starts and ends. */
+  PLANS_FREE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   MOMO_BASE_URL: optional, MOMO_SUBSCRIPTION_KEY: optional, MOMO_API_USER: optional, MOMO_API_KEY: optional, MOMO_TARGET_ENV: optional,
   RESEND_API_KEY: optional, BREVO_API_KEY: optional, EMAIL_FROM: z.string().default('PointMe <onboarding@resend.dev>'),
   /** What the email plan allows in a day. Brevo's free plan: 300. */
@@ -59,7 +61,7 @@ const schema = z.object({
   if (c.SANDBOX_EMAILS.length) fail('SANDBOX_EMAILS lets listed addresses in with a shared code. It is for APP_ENV=staging only.');
   if (c.SMS_PROVIDER === 'sandbox') fail('SMS_PROVIDER=sandbox lets listed numbers in with a shared code. It is for APP_ENV=staging only.');
   if (c.PAYMENT_PROVIDER === 'momo' && c.MOMO_TARGET_ENV === 'sandbox') fail('MOMO_TARGET_ENV=sandbox is for APP_ENV=staging only.');
-  if (c.PAYMENT_PROVIDER === 'mock') ctx.addIssue({ code: 'custom', message: 'PAYMENT_PROVIDER=mock gives plans away for free. Set a real provider in production.' });
+  if (c.PAYMENT_PROVIDER === 'mock' && !c.PLANS_FREE) ctx.addIssue({ code: 'custom', message: 'PAYMENT_PROVIDER=mock gives plans away for free. Set a real provider in production.' });
 });
 
 export type Config = z.infer<typeof schema>;
@@ -71,7 +73,7 @@ export function parseConfig(env: NodeJS.ProcessEnv): Config {
 }
 export function config(): Config { return (cached ??= parseConfig(process.env)); }
 /** True when money or test accounts are pretend. The apps show a banner. No SMS at all is not a test. */
-export const isSandbox = (c = config()): boolean => c.SMS_PROVIDER === 'console' || c.SMS_PROVIDER === 'sandbox' || c.SANDBOX_EMAILS.length > 0 || c.PAYMENT_PROVIDER === 'mock' || c.MOMO_TARGET_ENV === 'sandbox';
+export const isSandbox = (c = config()): boolean => c.SMS_PROVIDER === 'console' || c.SMS_PROVIDER === 'sandbox' || c.SANDBOX_EMAILS.length > 0 || (c.PAYMENT_PROVIDER === 'mock' && !c.PLANS_FREE) || c.MOMO_TARGET_ENV === 'sandbox';
 /** Email codes need a provider. On a computer in development they are printed instead. */
 export const canEmail = (c = config()): boolean => Boolean(c.RESEND_API_KEY || c.BREVO_API_KEY) || c.NODE_ENV !== 'production';
 /** The website this API belongs to: the first allowed origin. */

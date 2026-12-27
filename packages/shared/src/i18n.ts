@@ -273,6 +273,8 @@ const text = {
   thisWeek: ['Last 7 days', 'Iminsi 7 ishize', '7 derniers jours'],
   // Plan
   plan: ['Plan', 'Ifatabuguzi', 'Forfait'],
+  planFreeTitle: ['Plans are free for now.', 'Ubu ifatabuguzi ni ubuntu.', 'Les forfaits sont gratuits pour le moment.'],
+  planFreeIntro: ['Send as many offers as you like and pay nothing. The prices below start later.', 'Ohereza ibiciro uko ushaka, nta cyo wishyura. Amafaranga y’ifatabuguzi ari hasi azatangira kwishyurwa nyuma.', 'Envoyez autant d’offres que vous voulez sans rien payer. Les prix ci-dessous commenceront plus tard.'],
   planTitle: ['A flat plan. No cut of your work.', 'Ifatabuguzi rimwe. Nta cyo dukura ku mafaranga ukorera.', 'Un forfait fixe. Rien sur votre travail.'],
   planIntro: ['Your first two finished jobs are free. After that, a plan lets you send unlimited offers. If your plan ends, you can still finish jobs you already have.', 'Imirimo ibiri ya mbere urangije ni ubuntu. Nyuma yaho, ifatabuguzi rituma wohereza ibiciro uko ushaka. Iyo rirangiye, ushobora kurangiza imirimo wari ufite.', 'Vos deux premiers travaux terminés sont gratuits. Ensuite, un forfait permet d’envoyer des offres sans limite. À son terme, vous pouvez finir les travaux en cours.'],
   weekly: ['Weekly', 'Icyumweru kimwe', 'Hebdomadaire'],
@@ -471,6 +473,7 @@ const text = {
   'error.ID_REQUIRED': ['This kind of job needs a checked ID. Meet PointMe staff to get yours checked.', 'Aka kazi gasaba indangamuntu yarebwe. Hura n’itsinda rya PointMe riyirebe.', 'Ce travail exige une identité vérifiée. Rencontrez l’équipe PointMe.'],
   'error.CHOOSE_KIND': ['Choose the kind of work first.', 'Banza uhitemo ubwoko bw’akazi.', 'Choisissez d’abord le type de travail.'],
   'error.LICENCE_REQUIRED': ['This kind of job needs a licence that PointMe staff have seen. Meet us to show yours.', 'Aka kazi gasaba uruhushya rwarebwe n’itsinda rya PointMe. Hura natwe urwerekane.', 'Ce travail exige une licence vue par l’équipe PointMe. Rencontrez-nous pour la montrer.'],
+  'error.PLANS_FREE': ['Plans are free for now. You do not need to pay.', 'Ubu ifatabuguzi ni ubuntu. Ntukeneye kwishyura.', 'Les forfaits sont gratuits pour le moment. Vous n’avez rien à payer.'],
   'error.PLAN_REQUIRED': ['You have finished your two free jobs, so new offers are paused.', 'Warangije imirimo ibiri y’ubuntu. Ubu ntushobora kohereza ibiciro bishya.', 'Vos deux travaux gratuits sont terminés : les nouvelles offres sont en pause.'],
   'error.BAD_STATE': ['That is not possible for this job right now.', 'Ibyo ntibishoboka kuri aka kazi ubu.', 'Ce n’est pas possible pour cette demande.'],
   'error.ALREADY_REVIEWED': ['You already reviewed this job.', 'Wamaze gutanga igitekerezo kuri aka kazi.', 'Vous avez déjà évalué ce travail.'],

@@ -84,3 +84,5 @@ Choices made while building without the owner present. Newest last.
 | D78 | The warning email starts at 5 server errors, or 25 reports from outside, in 15 minutes, when that is 3 times more than usual. At most one an hour | Anyone can invent reports from outside, so those weigh less. |
 | D79 | The live check runs after each merge, once the test site shows that release or a newer one. A failure opens an issue, and production waits until it is closed | A green pipeline does not prove that the live site works. |
 | D80 | The pipeline looks for hidden code before it installs or runs anything | It would have stopped the attack of 26 December 2026 (`THREATS.md`). |
+| D81 | `PLANS_FREE` makes plans free for everyone and refuses every payment. It is off. Production may start without a payment provider only when it is on | We can open before MTN answers, and nobody pays for something that is free. |
+| D82 | Production is a file, `render.production.yaml`, and an unused release workflow | Everything is ready to read and test, and nothing costs money before the owner says so. |

@@ -138,7 +138,7 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-65 | Public pages explain how to install the app, get help and delete an account, in three languages | Must | Tested in the browser |
 | FR-66 | A worker can say how much of the price is for materials. The client sees labour and materials apart, before and after accepting. Materials always cost less than the whole price. | Should | Tested |
 | FR-67 | A client can record a voice note of up to a minute instead of writing, listen before sending and remove it. Workers can listen while the job is open, then only the chosen one until the job ends. | Should | Tested |
-| FR-68 | The code email is in the person's language and has a plain text version | Must | Tested. A real email needs B13. |
+| FR-68 | The code email is in the person's language and has a plain text version | Must | Done, proven with a real email |
 | FR-69 | A person can sign in with Google. The first time makes an account, later times open the same one. | Should | Tested up to Google's own page |
 | FR-70 | A signed-in person can add or change an email address or add a Google account after proving it is theirs. One that belongs to another account is refused. | Should | Tested |
 | FR-71 | Posting a job and offering skills need a phone number people can call. The person types it, nobody checks it, and it never signs anyone in. The matched person sees it marked "not confirmed". | Must | Tested |
@@ -170,6 +170,7 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-97 | Staff never see a private chat, an exact place or a code, and cannot mark a payment as paid | Must | Tested |
 | FR-98 | Staff see recent errors of the server, website and app with their request ID, and the state of emails, files, backup and release | Must | Tested |
 | FR-99 | The super admin gets an email when errors rise suddenly, at most once an hour | Must | Tested |
+| FR-100 | The owner can make plans free for a time. Then every worker may send offers, and no payment is taken | Should | Tested, off |
 
 ## 4. Quality requirements
 
@@ -178,7 +179,7 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | NF-01 | 95% of requests finish in under 500 ms with 50 people active | Load check on staging | Met in a container of the same size: 13 ms. Not measured on Render. |
 | NF-02 | The app opens to a usable screen within 3 seconds on a low-cost phone, once the server is awake | Timed on two phones | Not checked. Needs two phones (B7). |
 | NF-03 | Service is available 99.5% of each month after launch | Uptime monitor | A check runs four times a day. Proving 99.5% needs paid hosting and a closer monitor (B5). |
-| NF-04 | A lost database can be restored in 1 hour, losing at most 24 hours of data | Restore drill each quarter | Restore tested on every pull request. Nightly copies need an account (B10). |
+| NF-04 | A lost database can be restored in 1 hour, losing at most 24 hours of data | Restore drill each quarter | Restore tested on every pull request. A copy every night, restored the same night. |
 | NF-05 | Text contrast meets WCAG 2.2 AA, and touch targets are at least 44 px | Accessibility scan and review | Web scan passed. Mobile was reviewed by eye, not scanned. |
 | NF-06 | No code, token, phone number or message body in production logs | Log review before launch | Checked on the live test API logs, 25 December 2026 |
 | NF-07 | Production refuses to start with test payment settings, test accounts, or no way to email a code | Automated test | Tested |

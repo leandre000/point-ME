@@ -3,7 +3,7 @@
     "name": "PointMe",
     "slug": "pointme",
     "owner": "leandre000",
-    "version": "1.8.0",
+    "version": "1.8.1",
     "orientation": "portrait",
     "scheme": "pointme",
     "icon": "./assets/icon.png",

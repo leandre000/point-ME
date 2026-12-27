@@ -336,6 +336,8 @@ test('refusals: signed out, unknown address, wrong code, not staff', async ({ pa
   await client.goto('/admin');
   await expect(client.getByText('This page is for PointMe staff.')).toBeVisible();
   await expect(client.getByRole('navigation', { name: 'Staff pages' })).toHaveCount(0);
+  // A form on another website, or in a frame without an address, may not act for them.
+  for (const origin of ['https://evil.example', 'null']) expect((await client.request.post('/api/auth/logout', { headers: { origin } })).status(), origin).toBe(403);
 });
 
 test('client, worker and staff: from request to review, then a report', async ({ browser }) => {

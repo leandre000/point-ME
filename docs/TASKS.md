@@ -20,9 +20,9 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 15 | Pipeline: image scan, package review, uptime check | They run on GitHub | NF-03, NF-09 | Done |
 | 16 | Labour and materials apart in a price | API, browser and emulator tests pass | FR-66 | Done |
 | 17 | Voice note instead of writing | API, browser and emulator tests pass | FR-67 | Done |
-| 18 | Sign in by email or Google | API, browser and emulator tests pass, and the owner signed in each way | FR-68 to FR-71 | Built. Needs B13 and B14 |
+| 18 | Sign in by email or Google | API, browser and emulator tests pass, and the owner signed in each way | FR-68 to FR-71 | Done. The owner signed in both ways on 26 December 2026 |
 | 20 | Phase 1 of the free version: email and Google only, typed contact number | API, browser and emulator tests pass, live check passes | FR-01, FR-71 to FR-73 | In progress: server and website, then the app |
-| 21 | Phase 2: photos and voice notes in Neon storage, nightly backup | Copy checked, one restore done | NF-04 | Built and tested. Live needs two keys (B3) and the backup keys (B10) |
+| 21 | Phase 2: photos and voice notes in Neon storage, nightly backup | Copy checked, one restore done | NF-04 | Done. Live since 26 December 2026 |
 | 22 | Phase 3: any local job | Catalogue, search and older apps tested | FR-74 to FR-77 | Built, app 1.3.0 |
 | 23 | Phase 4: website | Screens checked at 360, 768 and 1280 px | FR-78 | Built |
 | 24 | Phase 5: complete the app | Every screen has its five states (`SCREENS.md`) | FR-79 to FR-84 | Server and website built, then app 1.4.0 |
@@ -34,6 +34,6 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 30 | Final brief, phase 3: app design and themes | Contrast test passes for every theme | FR-79 | Built, app 1.6.0 |
 | 31 | Final brief, phase 4: help and support requests | A visitor can ask for help and staff can answer | FR-85, FR-88 to FR-92 | Built, app 1.7.0 |
 | 32 | Final brief, phase 5: roles and admin | Every admin route refuses every wrong role | FR-93 to FR-97 | Built |
-| 33 | Final brief, phase 6: security, logs, pipeline | Threat list with tests | FR-98, FR-99, NF-03, NF-09 | Built, app 1.8.0 |
-| 34 | Final brief, phase 7: full journey, launch preparation | `LAUNCH.md` is honest | All | Next |
+| 33 | Final brief, phase 6: security, logs, pipeline | Threat list with tests | FR-98, FR-99, NF-03, NF-09 | Done, app 1.8.0 |
+| 34 | Final brief, phase 7: full journey, launch preparation | `LAUNCH.md` is honest | FR-100 | Built. See `LAUNCH.md` |
 | 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | Done. What is left needs the owner: see `BLOCKERS.md` |

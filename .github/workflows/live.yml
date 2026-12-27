@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push: { branches: [main] }
   pull_request:
-    paths: ["scripts/smoke.mjs", "scripts/deployed.sh", ".github/workflows/live.yml"]
+    paths: ["scripts/smoke.mjs", "scripts/attack.mjs", "scripts/deployed.sh", "apps/web/e2e-live/**", "apps/web/playwright.live.config.ts", ".github/workflows/live.yml"]
 permissions: { contents: read, issues: write }
 concurrency: { group: live-test-accounts, cancel-in-progress: false, queue: max } # The emulator test signs in as the same people.
 jobs:
@@ -24,9 +24,12 @@ jobs:
         with: { node-version-file: .nvmrc }
       - if: github.event_name != 'pull_request'
         run: bash scripts/deployed.sh "$GITHUB_SHA"
+      - if: github.event_name == 'pull_request' # The free server sleeps when nobody uses it, and its first answers are an error page.
+        run: curl -sSf --retry 30 --retry-delay 5 --retry-all-errors --max-time 60 "$API/health/ready"
       - run: API_URL="$API" node scripts/smoke.mjs
       - run: sleep 66 # One code per phone number per minute.
       - run: WEB_URL="$WEB" node scripts/smoke.mjs
+      - run: API_URL="$API" WEB_URL="$WEB" node scripts/attack.mjs # Last: it uses up the tries of this visitor.
       - if: failure() && github.event_name != 'pull_request'
         run: |
           open=$(gh issue list --state open --search "in:title \"Live check failed\"" --json number --jq '.[0].number')
@@ -36,3 +39,31 @@ jobs:
         run: |
           open=$(gh issue list --state open --search "in:title \"Live check failed\"" --json number --jq '.[0].number')
           if [ -n "$open" ]; then gh issue close "$open" --comment "Release ${GITHUB_SHA:0:7} passed."; fi
+  # The whole journey in a browser, from sign-up to a deleted account, in three languages. By hand and on pull requests: it is too long for every merge.
+  journey:
+    if: github.event_name != 'push'
+    needs: live
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pointme/shared build
+      - run: pnpm --filter @pointme/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @pointme/web exec playwright test -c playwright.live.config.ts
+        env:
+          SANDBOX_CODE: ${{ secrets.STAGING_SANDBOX_CODE }}
+          WEB_URL: ${{ vars.WEB_URL || 'https://pointme-web-pi.vercel.app' }}
+      # The journey deletes the shared client, and the phone tests need it.
+      - if: always()
+        run: node scripts/test-client.mjs
+        env:
+          SANDBOX_CODE: ${{ secrets.STAGING_SANDBOX_CODE }}
+          API_URL: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
+      # Only the pictures: the page details of a failure could hold the shared test code.
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: journey, path: apps/web/screens-live, retention-days: 7 }

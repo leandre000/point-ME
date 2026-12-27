@@ -40,6 +40,8 @@ var steps = {
   },
   clientPosts: function () {
     output.client = signIn('client@pointme.test');
+    // A new account has no number yet, and posting needs one.
+    if (!call(output.client, 'GET', '/me').contactPhone) call(output.client, 'PATCH', '/me', { contactPhone: '0780000002' });
     // A run that was cut off leaves its job behind.
     call(output.client, 'GET', '/jobs/mine').forEach(function (j) {
       if (j.role === 'client' && [KITCHEN, TAP, AGAIN, VOICE].indexOf(j.title) >= 0 && (j.status === 'open' || j.status === 'matched')) call(output.client, 'POST', '/jobs/' + j.id + '/cancel', {});
@@ -55,6 +57,27 @@ var steps = {
     if (!r.ok || r.body.length < 500) throw new Error('The voice note did not load: ' + r.status);
   },
   clientAccepts: function () { call(output.client, 'POST', '/jobs/' + output.job + '/offers/' + call(output.client, 'GET', '/jobs/' + output.job).offers[0].id + '/accept', {}); },
+  staffAnswers: function () {
+    output.staff = signIn('staff@pointme.test');
+    var ticket = call(output.staff, 'GET', '/admin/support?status=new').filter(function (x) { return x.email === 'client@pointme.test'; })[0];
+    if (!ticket) throw new Error('The request did not arrive');
+    call(output.staff, 'POST', '/admin/support/' + ticket.id + '/reply', { body: 'This is a test answer.' });
+    call(output.staff, 'POST', '/admin/support/' + ticket.id + '/status', { status: 'solved' });
+  },
+  // One code a minute for each address, and the phone has just used one for this client.
+  matchedJob: function () {
+    while (Date.now() < output.signedInAt + 65000) { /* waits */ }
+    steps.clientPosts();
+    var worker = signIn('worker2@pointme.test');
+    pay(worker);
+    call(worker, 'POST', '/jobs/' + output.job + '/offers', { price: 6000, etaMinutes: 30 });
+    steps.clientAccepts();
+  },
+  staffResolves: function () {
+    var report = call(output.staff, 'GET', '/admin/reports').filter(function (x) { return x.jobId === output.job; })[0];
+    if (!report) throw new Error('The report did not arrive');
+    call(output.staff, 'POST', '/admin/reports/' + report.id + '/resolve', { note: 'Phone journey, test accounts', outcome: 'cancelled' });
+  },
   clientDone: function () { call(output.client, 'POST', '/jobs/' + output.job + '/done', {}); }
 };
 steps[STEP]();

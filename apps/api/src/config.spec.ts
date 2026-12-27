@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { apiUrl, canEmail, isSandbox, parseConfig, webUrl } from './config.js';
 
 const base = { DATABASE_URL: 'postgres://x', JWT_SECRET: 'x'.repeat(40), OTP_PEPPER: 'y'.repeat(20) };
@@ -18,6 +19,10 @@ describe('configuration', () => {
     const c = parseConfig({ ...base, NODE_ENV: 'production', APP_ENV: 'staging', ...momo, SANDBOX_EMAILS: 'Client@PointMe.test', SANDBOX_CODE: '123456' });
     expect([c.SANDBOX_EMAILS, isSandbox(c), canEmail(c)]).toEqual([['client@pointme.test'], true, false]);
     expect(() => parseConfig({ ...base, SANDBOX_EMAILS: 'a@pointme.test' })).toThrow(/SANDBOX_CODE/);
+    // Off until the owner decides. When on, production can open without a payment provider, and it is no test site.
+    const live = { ...base, NODE_ENV: 'production', APP_ENV: 'production', BREVO_API_KEY: 'x', EMAIL_FROM: 'PointMe <a@example.com>' };
+    expect(() => parseConfig(live)).toThrow(/mock gives plans away/); expect(parseConfig(base).PLANS_FREE).toBe(false);
+    expect(isSandbox(parseConfig({ ...live, PLANS_FREE: 'true' }))).toBe(false);
     // The shared code would open the most powerful account to everyone who knows it.
     expect(() => parseConfig({ ...base, SANDBOX_EMAILS: 'a@pointme.test', SANDBOX_CODE: '123456', SUPER_ADMIN_EMAIL: 'A@pointme.test ' })).toThrow(/super admin/);
     expect(parseConfig({ ...base, SUPER_ADMIN_EMAIL: '' }).SUPER_ADMIN_EMAIL).toBeUndefined();
@@ -58,6 +63,13 @@ describe('email and Google sign-in settings', () => {
   });
   it('wants both Google settings, or neither', () => { expect(() => parseConfig({ ...live, GOOGLE_CLIENT_ID: 'only' })).toThrow(/both/); });
   it('never lets shared test addresses near real sign-in', () => { expect(() => parseConfig({ ...live, APP_ENV: 'production', ...momo, ...mail, SMS_PROVIDER: 'off', SANDBOX_EMAILS: 'a@pointme.test' })).toThrow(/SANDBOX_EMAILS/); });
+  it('starts with the settings of the production file, and that file names no test setting', () => {
+    const file = readFileSync(new URL('../../../render.production.yaml', import.meta.url), 'utf8');
+    const env = Object.fromEntries([...file.matchAll(/key: (\w+), (?:value: "?([^"}]+?)"? \}|(?:sync|generateValue))/g)].map(([, key, value]) => [key!, value ?? 'filled-in-by-the-owner-in-render-0123']));
+    expect(Object.keys(env).filter((k) => k.startsWith('SANDBOX'))).toEqual([]);
+    const c = parseConfig({ ...env, EMAIL_FROM: 'PointMe <hello@example.com>', SUPER_ADMIN_EMAIL: 'owner@example.com' });
+    expect(c).toMatchObject({ APP_ENV: 'production', PAYMENT_PROVIDER: 'momo', PLANS_FREE: false }); expect(isSandbox(c)).toBe(false);
+  });
   it('knows its own address and the website it serves', () => {
     const c = parseConfig({ ...live, RENDER_EXTERNAL_URL: 'https://api.example/', CORS_ORIGINS: 'https://web.example, https://other.example' });
     expect([apiUrl(c), webUrl(c)]).toEqual(['https://api.example', 'https://web.example']);

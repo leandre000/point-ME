@@ -16,17 +16,36 @@
 1. Open a pull request. CI must pass.
 2. Merge to `main`. Render and Vercel deploy by themselves.
 3. The API runs migrations before it starts. If a migration fails, the new version does not start and the old one keeps serving.
-4. Check `/health/ready` on the API, then open Actions on GitHub and start "Live check". From your own computer, run the two lines below a minute apart. The code is `SANDBOX_CODE` in Render.
+4. The live check starts by itself and waits until the site shows the new release. `/health/ready` says which release runs. To check from your own computer, run the two lines below a minute apart. The code is `SANDBOX_CODE` in Render.
 
 ```sh
 SANDBOX_CODE=... WEB_URL=https://pointme-web-pi.vercel.app node scripts/smoke.mjs
 SANDBOX_CODE=... API_URL=https://pointme-api-staging.onrender.com node scripts/smoke.mjs
 ```
 
+`scripts/attack.mjs` tries common attacks on both, from outside. It takes both addresses and no code. After it, your own address cannot sign in for ten minutes.
+
+## Release to production
+
+There is no production yet. Once there is one ([LAUNCH](LAUNCH.md)):
+
+1. Open Actions, **Production release**, **Run workflow**, on `main`.
+2. It stops if this commit did not pass CI, security and the live check, or if a problem is open.
+3. GitHub asks the owner to approve. Only then the branch `production` moves forward, and the production server deploys.
+
+## Walk the whole journey
+
+In three languages, light and dark, and on a slow connection, with the test accounts only. It ends by deleting the client's account, which the next run makes again.
+
+```sh
+cd apps/web
+WEB_URL=https://pointme-web-pi.vercel.app SANDBOX_CODE=... pnpm exec playwright test -c playwright.live.config.ts
+```
+
 ## Roll back
 
 1. Render: open the service, choose the last good deploy, and select "Rollback".
-2. Vercel: open the project, choose the last good deployment, and select "Instant Rollback".
+2. Vercel: open the project, choose the last good deployment, and select "Instant Rollback". To go forward again, choose the newest deployment and select "Promote". Until then Vercel does not put new releases online by itself.
 3. Leave the database as it is. Migrations only add things, so the older version keeps working.
 4. Revert the change on `main`, or the next merge deploys it again.
 

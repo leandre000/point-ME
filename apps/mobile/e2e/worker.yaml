@@ -8,8 +8,11 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
 - tapOn: { below: "Email address" }
 - inputText: "worker@pointme.test"
-- tapOn: "Email address"
-- tapOn: "Send code"
+- retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
+    maxRetries: 2
+    commands:
+      - tapOn: "Email address"
+      - tapOn: "Send code"
 - extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
 - inputText: ${CODE}
 - tapOn: "Enter your code" # Closes the keyboard. Maestro's hideKeyboard presses Back.

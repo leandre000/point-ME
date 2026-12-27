@@ -137,7 +137,7 @@ export class PaymentGateway {
   private async momoToken(): Promise<string> {
     const c = config();
     const res = await fetch(`${c.MOMO_BASE_URL}/collection/token/`, { method: 'POST', ...timeout(10_000), headers: { authorization: `Basic ${Buffer.from(`${c.MOMO_API_USER}:${c.MOMO_API_KEY}`).toString('base64')}`, 'ocp-apim-subscription-key': c.MOMO_SUBSCRIPTION_KEY ?? '' } }).catch(() => null);
-    if (!res?.ok) throw new AppError(502, 'PAYMENT_UNAVAILABLE', 'Mobile Money is not answering. Please try again.');
+    if (!res?.ok) { this.log.warn(`no token from MTN: ${res?.status ?? 'no answer'}`); throw new AppError(502, 'PAYMENT_UNAVAILABLE', 'Mobile Money is not answering. Please try again.'); } // 401: the three MOMO_ keys do not belong together.
     return ((await res.json()) as { access_token: string }).access_token;
   }
   private headers(token: string) { const c = config(); return { authorization: `Bearer ${token}`, 'x-target-environment': c.MOMO_TARGET_ENV ?? 'sandbox', 'ocp-apim-subscription-key': c.MOMO_SUBSCRIPTION_KEY ?? '' }; }
@@ -154,7 +154,7 @@ export class PaymentGateway {
       body: JSON.stringify({ amount: String(amount), currency: c.MOMO_TARGET_ENV === 'sandbox' ? 'EUR' : 'RWF', externalId: reference, payer: { partyIdType: 'MSISDN', partyId: phone.replace('+', '') }, payerMessage: note, payeeNote: note }),
     }).catch(() => null);
     if (!res || res.status >= 500) { this.log.warn(`request ${reference} has no clear answer yet`); return; }
-    if (res.status !== 202) throw new AppError(502, 'PAYMENT_UNAVAILABLE', 'Mobile Money did not accept the request. Please try again.');
+    if (res.status !== 202) { this.log.warn(`MTN refused request ${reference}: ${res.status}`); throw new AppError(502, 'PAYMENT_UNAVAILABLE', 'Mobile Money did not accept the request. Please try again.'); }
   }
   /** We always ask the provider. A webhook body or the app is never trusted as proof of payment. */
   async status(reference: string, phone: string): Promise<PaymentState> {

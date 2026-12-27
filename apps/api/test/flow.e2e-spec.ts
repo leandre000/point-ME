@@ -1293,3 +1293,18 @@ describe('errors', () => {
     expect(await (await problems()).forgetOld()).toBe(1);
   });
 });
+
+it('lets everyone send offers and takes no payment while plans are free', async () => {
+  const { config } = await import('../src/config.js'); const c = config() as { PLANS_FREE: boolean };
+  const [client, w] = [await login('Launch Client'), await worker('Launch Worker')];
+  await db.query('UPDATE worker_profiles SET "jobsCompleted" = 5 WHERE "userId" = $1', [w.id]);
+  const { body: j } = await client.post('/jobs', job).expect(201); const offer = () => w.post(`/jobs/${j.id}/offers`, { price: 9000, etaMinutes: 30 });
+  await offer().expect(402); expect((await w.get('/me')).body).toMatchObject({ needsPlan: true, plansFree: false });
+  c.PLANS_FREE = true;
+  try {
+    expect((await w.get('/me')).body).toMatchObject({ needsPlan: false, plansFree: true }); expect((await api().get('/v1/site')).body.plansFree).toBe(true);
+    expect((await w.post('/billing/checkout', { plan: 'weekly' }).expect(409)).body.code).toBe('PLANS_FREE'); expect(await db.query('SELECT 1 FROM payments WHERE "userId" = $1', [w.id])).toHaveLength(0);
+    await offer().expect(201);
+  } finally { c.PLANS_FREE = false; }
+  expect((await w.get('/me')).body.needsPlan).toBe(true);
+});

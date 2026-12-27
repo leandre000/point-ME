@@ -1,0 +1,84 @@
+# The end of the journey, once in each language: sign up, ask PointMe for help, read the answer, report a problem, take your data, delete the account.
+# Each text is written in the three languages, so one file serves all.
+appId: rw.pointme.app
+---
+- launchApp: { clearState: true, permissions: { all: allow } }
+- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- tapOn: "${LANGUAGE}"
+- extendedWaitUntil: { visible: "Test site.*|Urubuga rw.igerageza.*|Site de test.*", timeout: 90000 }
+- tapOn: { below: "Email address|Aderesi ya imeyili|Adresse e-mail" }
+- inputText: "client@pointme.test"
+- retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
+    maxRetries: 2
+    commands:
+      - tapOn: "Email address|Aderesi ya imeyili|Adresse e-mail"
+      - tapOn: "Send code|Ohereza kode|Envoyer le code"
+- extendedWaitUntil: { visible: "Enter your code|Andika kode yawe|Entrez votre code", timeout: 90000 }
+- inputText: ${CODE}
+- tapOn: "Enter your code|Andika kode yawe|Entrez votre code"
+- tapOn: "Sign in|Injira|Se connecter"
+- extendedWaitUntil: { visible: "Your name|Izina ryawe|Votre nom|I need help|Ndashaka umukozi|J.ai besoin d.aide", timeout: 90000 }
+- runFlow: # The run before this one deleted the account, so this is a real sign-up.
+    when: { visible: "Your name|Izina ryawe|Votre nom" }
+    commands:
+      - tapOn: { below: "Your name|Izina ryawe|Votre nom" }
+      - inputText: "Aline (test)"
+      - tapOn: "Your name|Izina ryawe|Votre nom"
+      - tapOn: "Get started|Tangira|Commencer"
+      - extendedWaitUntil: { visible: "Look around first|Banza urebe|D.abord jeter un .*", timeout: 60000 }
+      - tapOn: "Look around first|Banza urebe|D.abord jeter un .*"
+- extendedWaitUntil: { visible: "I need help|Ndashaka umukozi|J.ai besoin d.aide", timeout: 60000 }
+- evalScript: ${output.signedInAt = Date.now()}
+- takeScreenshot: 42-home-${MARK}
+- openLink: "pointme://contact"
+- extendedWaitUntil: { visible: "What is it about.*|Ni ku kihe kibazo.*|De quoi s.agit-il.*", timeout: 30000 }
+- waitForAnimationToEnd
+- scrollUntilVisible: { element: "Something else|Ikindi|Autre chose", centerElement: true }
+- waitForAnimationToEnd
+- tapOn: "Something else|Ikindi|Autre chose"
+- scrollUntilVisible: { element: "Your message|Ubutumwa bwawe|Votre message", centerElement: true }
+- waitForAnimationToEnd
+- tapOn: { below: "Your message|Ubutumwa bwawe|Votre message" }
+- inputText: "Phone journey, please ignore"
+- tapOn: "Your message|Ubutumwa bwawe|Votre message" # Closes the keyboard.
+- retry: # Maestro's own scroll starts in the middle of the screen. That is inside the box here, and the phone takes it for a tap that opens the keyboard.
+    maxRetries: 3
+    commands:
+      - swipe: { start: "90%,34%", end: "90%,16%", duration: 600 }
+      - waitForAnimationToEnd
+      - assertVisible: "Send|Ohereza|Envoyer"
+- waitForAnimationToEnd
+- tapOn: "Send|Ohereza|Envoyer"
+- extendedWaitUntil: { visible: ".*PM-[0-9]+.*", timeout: 60000 }
+- takeScreenshot: 43-asked-${MARK}
+- runScript: { file: other.js, env: { STEP: staffAnswers } }
+- tapOn: "My requests|Ubusabe bwanjye|Mes demandes"
+- extendedWaitUntil: { visible: "This is a test answer.", timeout: 60000 }
+- takeScreenshot: 44-answered-${MARK}
+- runScript: { file: other.js, env: { STEP: matchedJob } }
+- openLink: "pointme://job/${output.job}"
+- extendedWaitUntil: { visible: "Bathroom tap is broken", timeout: 60000 }
+- scrollUntilVisible: { element: "Get help|Saba ubutabazi|Obtenir de l.aide" }
+- waitForAnimationToEnd
+- tapOn: "Get help|Saba ubutabazi|Obtenir de l.aide"
+- scrollUntilVisible: { element: "Send report|Ohereza raporo|Envoyer le signalement" }
+- waitForAnimationToEnd
+- takeScreenshot: 45-report-${MARK}
+- tapOn: "Send report|Ohereza raporo|Envoyer le signalement"
+- extendedWaitUntil: { notVisible: "Send report|Ohereza raporo|Envoyer le signalement", timeout: 60000 }
+- runScript: { file: other.js, env: { STEP: staffResolves } }
+- openLink: "pointme://privacy"
+- extendedWaitUntil: { visible: "Privacy and data|Ubuzima bwite n.amakuru|Confidentialit. et donn.es", timeout: 30000 }
+- scrollUntilVisible: { element: "Download my data|Kurura amakuru yanjye|T.l.charger mes donn.es" }
+- waitForAnimationToEnd
+- tapOn: "Download my data|Kurura amakuru yanjye|T.l.charger mes donn.es"
+- extendedWaitUntil: { notVisible: "Delete account|Siba konti|Supprimer le compte", timeout: 60000 } # Android's own sharing sheet covers the page.
+- takeScreenshot: 46-data-${MARK}
+- back
+- scrollUntilVisible: { element: "Delete account|Siba konti|Supprimer le compte" }
+- waitForAnimationToEnd
+- tapOn: "Delete account|Siba konti|Supprimer le compte"
+- extendedWaitUntil: { visible: { id: "android:id/button1" }, timeout: 10000 }
+- takeScreenshot: 47-delete-${MARK}
+- tapOn: { id: "android:id/button1" }
+- extendedWaitUntil: { visible: "Email address|Aderesi ya imeyili|Adresse e-mail", timeout: 60000 }

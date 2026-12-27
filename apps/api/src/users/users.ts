@@ -10,6 +10,7 @@ import { callable, CurrentUser, needsContact, SessionId } from '../common/auth.j
 import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { ADMINS, asRole, keepOneSuperAdmin, roleOf } from '../common/roles.js';
+import { config } from '../config.js';
 import { Alert, AuditLog, Block, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, ServiceWait, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
 import { apart } from './blocks.js';
@@ -43,7 +44,7 @@ export class UsersService {
       id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: atLeast(roleOf(u), 'admin'), role: roleOf(u),
       worker: w ? { ...personView(u), skills: w.skills, licences: w.licences, hours: w.hours, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
-      freeJobsLeft: Math.max(0, FREE_WORKER_JOBS - done), needsPlan: Boolean(w) && needsPlan(done, sub?.endsAt ?? null),
+      freeJobsLeft: config().PLANS_FREE ? FREE_WORKER_JOBS : Math.max(0, FREE_WORKER_JOBS - done), needsPlan: !config().PLANS_FREE && Boolean(w) && needsPlan(done, sub?.endsAt ?? null), plansFree: config().PLANS_FREE,
       week: week ?? { jobs: 0, earned: 0 }, unreadAlerts: await this.alerts.unread(id),
     };
   }

@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 
 const key = process.env.MOMO_SUBSCRIPTION_KEY;
 if (!key) { console.error('Set MOMO_SUBSCRIPTION_KEY first: the primary key of your Collections subscription.'); process.exit(1); }
+if (!/^[0-9a-f]{32}$/i.test(key)) { console.error("That is not a key: it must be 32 letters and digits. On the MTN page, press Show first, then copy it."); process.exit(1); }
 const base = process.env.MOMO_BASE_URL ?? 'https://sandbox.momodeveloper.mtn.com';
 const host = 'pointme-api-staging.onrender.com';
 const stop = (message) => { console.error(message); process.exit(1); };

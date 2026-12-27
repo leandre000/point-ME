@@ -14,14 +14,28 @@ for _ in 1 2 3 4 5 6; do
 done
 mkdir -p shots; bad=0
 api="${API_URL:-https://pointme-api-staging.onrender.com}"
-for flow in client match worker voice signin; do
-  maestro test -e CODE="$CODE" -e API_URL="$api" --debug-output "$RUNNER_TEMP/$flow" "apps/mobile/e2e/$flow.yaml" && continue
+API_URL="$api" SANDBOX_CODE="$CODE" node scripts/test-client.mjs || exit 1
+# Name, file, language, dark or light, network. The end of the journey runs in each language, and in Kinyarwanda on a slow connection.
+while read -r flow file language night network <&3; do
+  adb shell cmd uimode night "$night" > /dev/null
+  adb emu network speed "$network" > /dev/null; adb emu network delay "$([ "$network" = full ] && echo none || echo "$network")" > /dev/null
+  maestro test -e CODE="$CODE" -e API_URL="$api" -e LANGUAGE="$language" -e MARK="$flow" --debug-output "$RUNNER_TEMP/$flow" "apps/mobile/e2e/$file.yaml" < /dev/null && continue
   bad=1; echo "== $flow failed"
   adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -40
   adb exec-out uiautomator dump /dev/tty > "$RUNNER_TEMP/last.xml"
   # The repository is public, so a screen that shows the sign-in code is never kept.
   if ! grep -q "$CODE" "$RUNNER_TEMP/last.xml"; then adb exec-out screencap -p > "shots/$flow-last.png"; grep -oE 'text="[^"]+"' "$RUNNER_TEMP/last.xml" | head -40; fi
-done
+done 3<<'FLOWS'
+client client English no full
+match match English no full
+worker worker English no full
+voice voice English no full
+language language Français no full
+signin signin English no full
+end-en end English yes full
+end-fr end Français no full
+end-rw end Ikinyarwanda no edge
+FLOWS
 # Only the named pictures, for the same reason.
 find . "$RUNNER_TEMP" -name '[0-4][0-9]-*.png' -not -path './node_modules/*' -exec cp -n {} shots/ \;
 exit $bad

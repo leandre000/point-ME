@@ -1,6 +1,6 @@
 import { dateText, errorText, etaText, LOCALES, momentText, monthText, t as translate, type Locale, type MessageKey, type MeView, type Values } from '@pointme/shared';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, refresh, RequestError, setSignedOutHandler } from './api';
 
 /** offline: there is a saved session but no connection. The person keeps it and can try again. */
@@ -15,7 +15,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeView | null>(null);
   const [start, setStart] = useState<Start>('loading');
   const [picked, setPicked] = useState<Locale>('rw');
-  const reload = useCallback(async () => { setMe(await api<MeView>('GET', '/me')); }, []);
+  // The language tapped on the sign-in screen wins over the one the account had, as on the website.
+  const tapped = useRef<Locale | null>(null);
+  const reload = useCallback(async () => {
+    const m = await api<MeView>('GET', '/me');
+    const l = tapped.current;
+    tapped.current = null;
+    setMe(l && m.name && m.locale !== l ? await api<MeView>('PATCH', '/me', { locale: l }).catch(() => m) : m);
+  }, []);
   const begin = useCallback(async () => {
     setStart('loading');
     const saved = await SecureStore.getItemAsync('locale').catch(() => null);
@@ -23,7 +30,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try { if (await refresh()) await reload(); setStart('ready'); } catch (e) { setStart(e instanceof RequestError && e.status !== 0 && e.status < 500 ? 'ready' : 'offline'); }
   }, [reload]);
   useEffect(() => { setSignedOutHandler(() => setMe(null)); void begin(); }, [begin]);
-  const setLocale = useCallback((l: Locale) => { setPicked(l); void SecureStore.setItemAsync('locale', l).catch(() => undefined); }, []);
+  const setLocale = useCallback((l: Locale) => { setPicked(l); tapped.current = l; void SecureStore.setItemAsync('locale', l).catch(() => undefined); }, []);
   const locale = me?.name ? me.locale : picked;
   const value = useMemo<Session>(() => ({
     me, start, begin, reload, setMe, locale, setLocale,
