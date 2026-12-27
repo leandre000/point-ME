@@ -32,3 +32,6 @@ s3 ls "s3://$BACKUP_BUCKET/daily/" | awk '{print $4}' | while read -r name; do
   if [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$day" < "$oldest" ]]; then s3 rm --only-show-errors "s3://$BACKUP_BUCKET/daily/$name"; echo "Deleted $day, older than $KEEP_DAYS days"; fi
 done
 echo "Stored $key"
+
+# For the System page. The backup is good even if this note fails.
+docker run --rm --network host -e DATABASE_URL postgres:17 psql "$DATABASE_URL" -qc "INSERT INTO marks (\"key\", \"at\", \"note\") VALUES ('backup', now(), '$key') ON CONFLICT (\"key\") DO UPDATE SET \"at\" = now(), \"note\" = '$key'" || echo "The System page will not show this backup."

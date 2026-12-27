@@ -11,8 +11,9 @@ import { AuthController, AuthService, SignInController } from './auth/auth.js';
 import { BillingController, BillingService } from './billing/billing.js';
 import { AuthGuard, Public } from './common/auth.js';
 import { CatalogInterceptor } from './common/catalog.js';
-import { ClientThrottler, ErrorFilter } from './common/http.js';
-import { canEmail, config, isSandbox } from './config.js';
+import { ErrorFilter } from './common/error-filter.js';
+import { ClientThrottler } from './common/http.js';
+import { canEmail, config, isSandbox, VERSION } from './config.js';
 import { dataSourceOptions } from './db/data-source.js';
 import { ENTITIES } from './db/entities.js';
 import { EmailBudget } from './integrations/email-budget.js';
@@ -22,6 +23,7 @@ import { JobsController, JobsService } from './jobs/jobs.js';
 import { PhotosController, PhotosService } from './jobs/photos.js';
 import { VoiceController, VoiceService } from './jobs/voice.js';
 import { MaintenanceService } from './maintenance/maintenance.js';
+import { ProblemsController, ProblemsService } from './problems/problems.js';
 import { RealtimeGateway } from './realtime/realtime.js';
 import { SupportController, SupportInboxController, SupportService } from './support/support.js';
 import { BlocksController, BlocksService } from './users/blocks.js';
@@ -34,7 +36,7 @@ class HealthController {
   constructor(private readonly db: DataSource) {}
   /** Liveness. Must not touch the database, so uptime pings do not keep Neon's compute awake. */
   @Get() live() { return { ok: true }; }
-  @Get('ready') async ready() { await this.db.query('SELECT 1'); return { ok: true }; }
+  @Get('ready') async ready() { await this.db.query('SELECT 1'); return { ok: true, version: VERSION }; }
 }
 
 /** Lets both apps say plainly when money and test accounts are pretend. */
@@ -48,9 +50,9 @@ class SiteController { @Get() site() { return { sandbox: isSandbox(), email: can
     JwtModule.registerAsync({ useFactory: () => ({ secret: config().JWT_SECRET, signOptions: { expiresIn: '15m' } }) }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
   ],
-  controllers: [HealthController, SiteController, AuthController, SignInController, WaitsController, BlocksController, FaceController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController, StaffController, SupportController, SupportInboxController],
+  controllers: [HealthController, ProblemsController, SiteController, AuthController, SignInController, WaitsController, BlocksController, FaceController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController, StaffController, SupportController, SupportInboxController],
   providers: [
-    AuthGuard, AuthService, WaitsService, BlocksService, FaceService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService, SupportService,
+    AuthGuard, ProblemsService, AuthService, WaitsService, BlocksService, FaceService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService, SupportService,
     { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter }, { provide: APP_INTERCEPTOR, useClass: CatalogInterceptor },
   ],
 })

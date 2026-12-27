@@ -6,7 +6,8 @@ import { BillingService } from '../billing/billing.js';
 import { callable, CurrentUser, Fresh, Needs } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { asRole, keepOneSuperAdmin, maySuspend, roleOf } from '../common/roles.js';
-import { config } from '../config.js';
+import { config, VERSION } from '../config.js';
+import { ProblemsService } from '../problems/problems.js';
 import { AuditLog, Job, Payment, RefreshToken, Report, User } from '../db/entities.js';
 import { EmailBudget } from '../integrations/email-budget.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
@@ -19,7 +20,7 @@ const row = (u: User): StaffPersonRow => ({ id: u.id, name: u.name, email: u.log
 /** What staff see and may change. Private chats, exact places and codes are never part of an answer here, for any role. */
 @ApiTags('admin') @ApiBearerAuth() @Needs('support') @Controller('admin')
 export class StaffController {
-  constructor(private readonly db: DataSource, private readonly live: RealtimeGateway, private readonly billing: BillingService, private readonly budget: EmailBudget) {}
+  constructor(private readonly db: DataSource, private readonly live: RealtimeGateway, private readonly billing: BillingService, private readonly budget: EmailBudget, private readonly problems: ProblemsService) {}
 
   @Get('people')
   async people(@CurrentUser() me: User, @ZQuery(findPeopleSchema) f: { q: string; show: (typeof PEOPLE_FILTERS)[number] }): Promise<StaffPersonRow[]> {
@@ -109,7 +110,8 @@ export class StaffController {
 
   @Needs('admin') @Get('health')
   async health(): Promise<StaffHealthView> {
-    const [row] = await this.db.query(`SELECT (SELECT count(*) FROM support_tickets WHERE "mailedAt" IS NULL)::int + (SELECT count(*) FROM support_messages WHERE "staffId" IS NOT NULL AND NOT "private" AND "mailedAt" IS NULL)::int AS mail, (SELECT count(*) FROM file_removals WHERE "after" <= now())::int AS files`) as Array<{ mail: number; files: number }>;
-    return { version: (process.env['RENDER_GIT_COMMIT'] ?? 'local').slice(0, 7), startedAt, emails: { sent: await this.budget.today(), limit: config().EMAIL_DAILY_LIMIT }, mailWaiting: row!.mail, filesToRemove: row!.files };
+    const [row] = await this.db.query(`SELECT (SELECT count(*) FROM support_tickets WHERE "mailedAt" IS NULL)::int + (SELECT count(*) FROM support_messages WHERE "staffId" IS NOT NULL AND NOT "private" AND "mailedAt" IS NULL)::int AS mail, (SELECT count(*) FROM file_removals WHERE "after" <= now())::int AS waiting, ((SELECT count(*) FROM job_photos) + (SELECT count(*) FROM job_voices) + (SELECT count(*) FROM user_photos))::int AS files, ceil(pg_database_size(current_database()) / 1e6)::int AS mb`) as [{ mail: number; waiting: number; files: number; mb: number }];
+    const [releasedAt, backupAt, warnedAt] = await Promise.all([this.problems.mark('release'), this.problems.mark('backup'), this.problems.mark('warning')]);
+    return { version: VERSION, startedAt, releasedAt, backupAt, warnedAt, ...await this.problems.recent(), emails: { sent: await this.budget.today(), limit: config().EMAIL_DAILY_LIMIT }, mailWaiting: row.mail, filesToRemove: row.waiting, files: row.files, databaseMb: row.mb };
   }
 }

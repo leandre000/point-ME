@@ -79,3 +79,8 @@ Choices made while building without the owner present. Newest last.
 | D73 | The super admin comes only from `SUPER_ADMIN_EMAIL`, at a sign-in that proves the address. The address may not be a test address | A shared test code or a typed address must never open the most powerful account. |
 | D74 | Suspending, restoring, closing a report and changing a role need a sign-in from the last 30 minutes. Renewing a session does not count | A stolen or forgotten session can read, but cannot do harm. |
 | D75 | Only the super admin can suspend other staff. The last super admin cannot be removed, suspended or deleted | Staff cannot lock each other or PointMe out. |
+| D76 | Error reports stay in our own database: the source, the kind of error, the route and the request ID. No outside error service | Free, nothing personal leaves, and one less account to protect. It replaces B9. |
+| D77 | Logs hold the route pattern, such as `/v1/jobs/:id`, never the address that was asked for. A database error keeps only its code | An address or an error message can hold what somebody typed. |
+| D78 | The warning email starts at 5 server errors, or 25 reports from outside, in 15 minutes, when that is 3 times more than usual. At most one an hour | Anyone can invent reports from outside, so those weigh less. |
+| D79 | The live check runs after each merge, once the test site shows that release or a newer one. A failure opens an issue, and production waits until it is closed | A green pipeline does not prove that the live site works. |
+| D80 | The pipeline looks for hidden code before it installs or runs anything | It would have stopped the attack of 26 December 2026 (`THREATS.md`). |

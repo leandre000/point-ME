@@ -10,4 +10,5 @@ export * from './icons.js';
 export * from './voice.js';
 export * from './slow.js';
 export * from './support.js';
+export * from './problems.js';
 export * from './roles.js';

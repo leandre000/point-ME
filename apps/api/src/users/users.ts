@@ -100,7 +100,7 @@ export class UsersService {
 
   async profile(id: string, viewerId: string): Promise<ProfileView> {
     const u = await this.users.findOne({ where: { id }, relations: { worker: true } });
-    if (!u || u.deletedAt) throw new AppError(404, 'NOT_FOUND', 'Profile not found.');
+    if (!u || u.deletedAt || (u.suspendedAt && id !== viewerId)) throw new AppError(404, 'NOT_FOUND', 'Profile not found.');
     const reviews = await this.db.getRepository(Review).find({ where: { subjectId: id }, order: { createdAt: 'DESC' }, take: 20, select: { id: true, stars: true, comment: true, createdAt: true } });
     const done = await this.db.query(`SELECT category, count(*)::int AS jobs FROM jobs WHERE "workerId" = $1 AND status = 'completed' GROUP BY category ORDER BY jobs DESC, category`, [id]) as ProfileView['done'];
     return { ...personView(u), area: u.area, languages: u.languages, hours: u.worker?.hours ?? null, done, blocked: await this.db.getRepository(Block).existsBy({ blockerId: viewerId, blockedId: id }), skills: u.worker?.skills ?? [], licences: u.worker?.licences.filter((l) => u.worker!.skills.includes(l)) ?? [], isWorker: Boolean(u.worker), memberSince: u.createdAt.toISOString().slice(0, 7), saved: await this.db.getRepository(SavedWorker).existsBy({ clientId: viewerId, workerId: id }), reviews: reviews.map((r) => ({ id: r.id, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })) };

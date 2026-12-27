@@ -2,16 +2,18 @@ import { BricolageGrotesque_700Bold, useFonts } from '@expo-google-fonts/bricola
 import { Figtree_400Regular, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
 import { isSlow, space, watchSlow } from '@pointme/shared';
 import * as Notifications from 'expo-notifications';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { Button, Pim, SupportMark, T } from '@/components/ui';
 import { LookProvider, useLook } from '@/lib/look';
+import { tellProblem, watchProblems } from '@/lib/problem';
 import { SessionProvider, useSession } from '@/lib/session';
 
 void SplashScreen.preventAutoHideAsync();
+watchProblems();
 /** Over any screen while a request takes long. */
 function WakingNote() {
   const { start, t } = useSession();
@@ -47,3 +49,12 @@ function Screens() {
 }
 function Bar() { return <StatusBar style={useLook().shade === 'dark' ? 'light' : 'dark'} />; }
 export default function Root() { return <LookProvider><SessionProvider><Bar /><Screens /><WakingNote /></SessionProvider></LookProvider>; }
+
+/** Instead of an empty screen when a part of the app breaks. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) { return <LookProvider><SessionProvider><Broken error={error} retry={retry} /></SessionProvider></LookProvider>; }
+function Broken({ error, retry }: ErrorBoundaryProps) {
+  const { t } = useSession();
+  const { c } = useLook();
+  useEffect(() => { tellProblem(error); void SplashScreen.hideAsync(); }, [error]);
+  return <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }} live>{t('error.UNKNOWN')}</T><Button title={t('retry')} onPress={() => void retry()} /></View>;
+}

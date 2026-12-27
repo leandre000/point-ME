@@ -1,4 +1,4 @@
-import { CATALOG_HEADER, CATALOG_VERSION, noticeSlow, type ApiError, type Tokens } from '@pointme/shared';
+import { CATALOG_HEADER, CATALOG_VERSION, noteFailedRequest, noticeSlow, type ApiError, type Tokens } from '@pointme/shared';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
@@ -41,6 +41,7 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   let res = await raw(method, path, body, type);
   if (res.status === 401 && !path.startsWith('/auth')) { if (await refresh()) res = await raw(method, path, body, type); else onSignedOut(); }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (res.status >= 500) noteFailedRequest((data as ApiError | null)?.requestId);
   if (!res.ok) { throw new RequestError((data as ApiError | null)?.code ?? 'UNKNOWN', res.status); }
   return data as T;
 }

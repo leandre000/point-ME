@@ -77,3 +77,6 @@ export const canEmail = (c = config()): boolean => Boolean(c.RESEND_API_KEY || c
 /** The website this API belongs to: the first allowed origin. */
 export const webUrl = (c = config()): string => c.CORS_ORIGINS.split(',')[0]!.trim().replace(/\/$/, '');
 export const apiUrl = (c = config()): string => (c.API_PUBLIC_URL ?? c.RENDER_EXTERNAL_URL ?? `http://localhost:${c.PORT}`).replace(/\/$/, '');
+
+/** The release that is running, as a short Git commit. */
+export const VERSION = (process.env['RENDER_GIT_COMMIT'] ?? 'local').slice(0, 7);

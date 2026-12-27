@@ -9,7 +9,7 @@ services:
     region: frankfurt
     plan: free # Sleeps after 15 quiet minutes. Real users need a paid plan (docs/BLOCKERS.md, B5).
     branch: main
-    autoDeployTrigger: checksPass
+    autoDeployTrigger: commit # Every pull request is green before its merge. The live check runs after the deploy, so waiting for it would never end.
     healthCheckPath: /health
     envVars:
       - { key: NODE_ENV, value: production }

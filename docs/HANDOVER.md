@@ -93,7 +93,7 @@ On the emulator, these mobile parts were not used: adding a photo, reporting a p
 
 - Alerts on a locked phone. Alerts show inside the apps only (B4).
 - Nightly backups, so NF-04 is only half met: restore works, but the free plan keeps 6 hours of history (B10).
-- Error tracking (B9). The uptime check runs four times a day, which is too few to prove NF-03 (B5).
+- The uptime check runs four times a day, which is too few to prove NF-03 (B5).
 
 **Not checked**
 

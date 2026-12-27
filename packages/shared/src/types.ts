@@ -58,4 +58,11 @@ export interface StaffPersonView extends StaffPersonRow { phone: string | null; 
 export interface StaffJobRow { id: string; title: string; category: CategoryId; status: JobStatus; area: string; client: string; worker: string | null; price: number; createdAt: string }
 export interface StaffPaymentRow { id: string; name: string; plan: PlanId; amount: number; provider: string; status: 'pending' | 'paid' | 'failed'; createdAt: string }
 export interface StaffServiceRow { id: CategoryId; workers: number; open: number; waiting: number }
-export interface StaffHealthView { version: string; startedAt: string; emails: { sent: number; limit: number }; mailWaiting: number; filesToRemove: number }
+export interface ProblemView { id: string; source: 'server' | 'web' | 'app'; what: string; place: string; requestId: string | null; version: string; createdAt: string }
+export interface StaffHealthView {
+  version: string; startedAt: string;
+  /** When this release first started. */
+  releasedAt: string | null; backupAt: string | null; warnedAt: string | null;
+  emails: { sent: number; limit: number }; mailWaiting: number; filesToRemove: number; files: number; databaseMb: number;
+  problemsToday: number; problems: ProblemView[];
+}
