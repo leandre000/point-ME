@@ -9,7 +9,7 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 | B3 | Two keys for the photo bucket, which exists already | Photos and voice notes are kept in the database | See [Photo storage, step by step](#photo-storage-step-by-step). |
 | B4 | Expo account token and Firebase project for push alerts | Alerts are stored and shown inside the apps | 1. Run `npx eas-cli init` in `apps/mobile`. 2. Add `EXPO_TOKEN` to GitHub secrets. 3. Upload an FCM V1 key with `npx eas-cli credentials`. |
 | B5 | Always-on hosting (paid) for NF-02 and NF-03 | Free Render service, which sleeps after 15 minutes | Move the Render service to Starter and Vercel to a plan that allows business use before real users. |
-| B6 | Native Kinyarwanda speaker (FR-08) | Every string exists as a first draft | Review `packages/shared/src/i18n.ts`. |
+| B6 | Native Kinyarwanda speaker (FR-08) | Every string exists as a first draft | See [Kinyarwanda, step by step](#kinyarwanda-step-by-step). |
 | B7 | Two low-cost Android phones (NF-02) | See HANDOVER for what was run | Install the APK and time the first usable screen. |
 | B8 | Data protection registration and lawyer review | Pages are marked as drafts | See your legal starter pack. |
 | B9 | Error tracking account | Structured logs with request IDs | Create a free Sentry project, then ask for the SDK to be added. No error tracking code is included yet. |
@@ -18,6 +18,18 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 | B12 | Apple Developer account (yearly fee) | iPhone users can add the website to their home screen | See [app-store.md](store/app-store.md). |
 | B13 | Email provider for sign-in codes. **Needed before anyone outside the test accounts can sign in** | Listed test addresses sign in with the shared code | See [Email, step by step](#email-step-by-step). |
 | B14 | Google sign-in client | The Google button is hidden | See [Google, step by step](#google-step-by-step). |
+
+## Kinyarwanda, step by step
+
+No program replaces a person who grew up with the language. The sheet `docs/kinyarwanda-review.csv` holds every text of the website, the app, the emails and the help assistant.
+
+1. Open the sheet in Excel or Google Sheets and share it with a fluent speaker. Two people are better than one.
+2. They read "English" and "current Kinyarwanda". If a text is good, they leave it alone. If not, they write the better one under **correction** and `yego` under **approved**.
+3. Words in curly brackets, such as `{name}`, must stay exactly as they are.
+4. Save it as CSV, over the old file. Then run `node scripts/kinyarwanda.mjs import --dry` to see the changes, and the same without `--dry` to put them in.
+5. Run `node scripts/kinyarwanda.mjs export`, then open a pull request.
+
+Ask them about these first, because each is used in many places: `igiciro` for an offer, `guhagarika` for both cancelling a job and blocking a person, `mushakisha` for a browser, and `umwirondoro` for a profile.
 
 ## Email, step by step
 

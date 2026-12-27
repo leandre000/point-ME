@@ -27,6 +27,6 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 23 | Phase 4: website | Screens checked at 360, 768 and 1280 px | FR-78 | Built |
 | 24 | Phase 5: complete the app | Every screen has its five states (`SCREENS.md`) | FR-79 to FR-84 | Server and website built, then app 1.4.0 |
 | 25 | Phase 6: help assistant | Free answers in three languages | FR-85, FR-86 | Built, app 1.5.0 |
-| 26 | Phase 7: Kinyarwanda review sheet | Import script tested, CI fails on a missing text | FR-08 | Next |
+| 26 | Phase 7: Kinyarwanda review sheet | Import script tested, CI fails on a missing text | FR-08, FR-87 | Built. The review itself needs a person (B6) |
 | 27 | Phase 8: speed, pipeline, documents | Budgets checked in CI | NF-01, NF-02, NF-09 | Next |
 | 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | Done. What is left needs the owner: see `BLOCKERS.md` |
