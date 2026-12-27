@@ -69,3 +69,8 @@ Choices made while building without the owner present. Newest last.
 | D63 | The look is kept on the phone or in the browser, not in the account. The website reads it from a cookie and sends the colours inside the page | Nothing has to run before the colours are right, so the wrong theme never flashes. The same person may want dark on the phone and light on a computer. |
 | D64 | The first screen of the website and its footer keep the pine colours in every theme | They are the brand. A visitor sees them before choosing anything. |
 | D65 | The app has a bottom bar with Home, Jobs, Alerts and Account. The map moved below the services on Home | One question comes first. The map is still there for people who want to look around. |
+| D66 | A help request is saved first and emailed after. A failed email is tried again, later each time | A mail problem must never lose a request. |
+| D67 | Support emails may use the first half of the day's email allowance. The other half stays free for sign-in codes | People must be able to sign in on a busy support day. |
+| D68 | Phone numbers, codes, links and exact places are cut out of support emails. Staff read the full text on the staff page | Email is copied and kept in places we do not control. |
+| D69 | A request from someone who is not signed in is never linked to the account with that address | The address was only typed, so anyone could have written it. |
+| D70 | Solved requests are deleted after 180 days | Long enough for a follow-up, short enough to keep little. |

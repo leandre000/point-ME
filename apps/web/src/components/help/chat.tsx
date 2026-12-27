@@ -1,5 +1,5 @@
 'use client';
-import { getCategory, SUPPORT_EMAIL, type SiteView } from '@pointme/shared';
+import { getCategory, type SiteView } from '@pointme/shared';
 import { answerHelp, FIRST_TOPICS, PLACE_LABEL, say, topic, type Answer, type Place } from '@pointme/shared/help';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -30,7 +30,7 @@ export default function Chat({ onClose, signedIn }: { onClose: () => void; signe
     void api<{ topic: string | null }>('POST', '/ai/help', { text: asked }).then((r) => topic(r.topic ?? '') ?? null, () => null).then((found) => add(asked, { ...answer, topic: found }));
   };
   const choices = <ul className="flex flex-wrap gap-2">{FIRST_TOPICS.filter((id) => !signedIn || id !== 'code').map((id) => topic(id)!).map((x) => <li key={x.id}><button type="button" className="min-h-11 rounded-2xl border border-edge bg-surface px-4 py-2 text-left text-sm font-medium hover:bg-background" onClick={() => add(say(locale, x.q), { danger: false, topic: x, service: null })}>{say(locale, x.q)}</button></li>)}</ul>;
-  const write = <a className="btn btn-line" href={`mailto:${SUPPORT_EMAIL}`}>{t('writeToUs')}</a>;
+  const write = <Link className="btn btn-line" href="/contact" onClick={onClose}>{t('contactSupport')}</Link>;
   const reply = ({ danger, topic: x, service }: Answer) => <>
     {danger && <div className="grid gap-3 rounded-2xl bg-urgent-soft p-4 text-urgent"><p className="font-semibold">{t('helpDanger')}</p><a href="tel:112" className="btn bg-urgent text-surface"><Icon name="phone" />{t('call112')}</a></div>}
     {x && <><p>{say(locale, x.a)}</p>{x.to && !(signedIn && x.to === 'signIn') && <Link href={ADDRESS[x.to]} onClick={onClose} className="btn btn-main justify-self-start">{t(PLACE_LABEL[x.to])}</Link>}</>}
@@ -44,7 +44,7 @@ export default function Chat({ onClose, signedIn }: { onClose: () => void; signe
         <div className="flex-1 overflow-y-auto p-5" tabIndex={0} role="log" aria-label={t('help')}>
           <div className="grid gap-4"><Pim mood="happy" /><p className="text-lg font-semibold">{t('helpHello')}</p><p className="text-sm text-quiet">{t(ai ? 'helpLimitsAi' : 'helpLimits')}</p>{!turns.length && choices}</div>
           {turns.map((x) => <div key={x.id} ref={x.id === turns.length - 1 ? last : undefined} className="grid gap-3 pt-5"><p className="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-action px-4 py-3 break-words text-on-action">{x.asked}</p><div className="grid gap-3 rounded-2xl rounded-bl-md bg-background p-4">{reply(x.answer)}</div></div>)}
-          <Link href="/help" onClick={onClose} className="mt-5 inline-block py-3 text-sm font-medium text-accent underline underline-offset-4">{t('allHelp')}</Link>
+          <Link href="/help" onClick={onClose} className="mt-5 inline-block py-3 text-sm font-medium text-accent underline underline-offset-4">{t('allHelp')}</Link><Link href="/contact" onClick={onClose} className="ml-6 inline-block py-3 text-sm font-medium text-accent underline underline-offset-4">{t('contactSupport')}</Link>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); ask(); }} className="flex gap-2 border-t border-line p-3"><input className="field min-w-0 flex-1" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} aria-label={t('askQuestion')} placeholder={t('askQuestion')} autoComplete="off" /><button className="btn btn-dark px-4" aria-label={t('send')}><Icon name="send" /></button></form>
       </div>

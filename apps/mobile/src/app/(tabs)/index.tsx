@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { OfferBox } from '@/components/offer-box';
 import { useMapStyle } from '@/components/place';
-import { Button, Card, Empty, ErrorNote, font, JobCard, Notice, Person, PhotoStrip, ServiceTile, Switcher, T, URGENCY, Waiting } from '@/components/ui';
+import { Button, Card, Empty, ErrorNote, font, Heading, JobCard, Notice, Person, PhotoStrip, ServiceTile, Switcher, T, URGENCY, Waiting } from '@/components/ui';
 import { JobVoice } from '@/components/voice';
 import { locate } from '@/lib/device';
 import { takeFirst } from '@/lib/first';
@@ -78,7 +78,7 @@ export default function Home() {
         </> : <>
           {active.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}
           {mine.data || !mine.error ? <ErrorNote code={mine.error} /> : <Waiting error={mine.error} retry={mine.reload} />}
-          <T v="title">{t('describe')}</T>
+          <Heading>{t('describe')}</Heading>
           <Button title={t('getHelpNow')} tone="main" onPress={() => router.push('/new')} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{TILES.map((x) => <ServiceTile key={x.id} label={x.label[locale]} icon={x.id} onPress={() => router.push({ pathname: '/new', params: { kind: x.id } })} />)}</View>
           {workers.data?.length ? <T v="h2">{t('peopleNear', { n: workers.data.length })}</T> : null}{map}

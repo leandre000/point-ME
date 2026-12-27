@@ -1,5 +1,6 @@
-import { ALERT_TYPES, LOCALE_NAMES, LOCALES, sessionsToShow, space, SUPPORT_EMAIL, WEB_URL, type AlertType, type BlockedView, type MessageKey, type MeView, type SessionView } from '@pointme/shared';
+import { ALERT_TYPES, LOCALE_NAMES, LOCALES, sessionsToShow, space, WEB_URL, type AlertType, type BlockedView, type MessageKey, type MeView, type SessionView } from '@pointme/shared';
 import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Switch, View } from 'react-native';
 import { Appearance } from '@/components/appearance';
@@ -14,6 +15,7 @@ const LABEL: Record<AlertType, MessageKey> = { jobs: 'alertsJobs', offers: 'aler
 
 export default function Settings() {
   const c = useColors();
+  const router = useRouter();
   const { me, setMe, t, locale, setLocale } = useSession();
   const { busy, error, run } = useAction();
   if (!me) return null;
@@ -29,7 +31,7 @@ export default function Settings() {
       <Blocked />
       <Card style={{ gap: 12 }}><T v="h2">{t('about')}</T><T v="small">{t('version', { v: Constants.expoConfig?.version ?? '' })}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{/* The plain versions: no way from here to a page that sells plans (FR-46). */}
-          <Chip label={t('help')} icon="help" on={false} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} /><Chip label={t('privacy')} icon="shield" on={false} onPress={() => void Linking.openURL(`${WEB_URL}/privacy?plain=1`)} /><Chip label={t('terms')} on={false} onPress={() => void Linking.openURL(`${WEB_URL}/terms?plain=1`)} /></View></Card>
+          <Chip label={t('help')} icon="help" on={false} onPress={() => router.push('/help')} /><Chip label={t('privacy')} icon="shield" on={false} onPress={() => void Linking.openURL(`${WEB_URL}/privacy?plain=1`)} /><Chip label={t('terms')} on={false} onPress={() => void Linking.openURL(`${WEB_URL}/terms?plain=1`)} /></View></Card>
     </Form>
   );
 }

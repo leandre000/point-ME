@@ -86,6 +86,8 @@ export const MAX_PHOTO_BYTES = 600_000;
 /** How long exact places and messages are kept (SRS section 6). */
 export const KEEP_PLACE_DAYS = 90;
 export const KEEP_MESSAGE_DAYS = 365;
+/** After a help request is solved. */
+export const KEEP_TICKET_DAYS = 180;
 
 /** `restricted` is work PointMe does not offer yet. `priceMin` and `priceMax` are 0 until enough jobs are finished: we never make up a price. */
 export interface JobDraft { category: CategoryId; restricted: boolean; title: string; urgency: 'now' | 'today' | 'flexible'; priceMin: number; priceMax: number; safetyNote: string | null; source: 'rules' | 'ai'; priceSource: 'none' | 'finished_jobs' }
@@ -143,3 +145,6 @@ export const toKigali = (d: Date): string => new Date(d.getTime() + 2 * 3_600_00
 /** Minutes until a chosen start, inside the limits an offer accepts. */
 export const minutesUntil = (iso: string, now = Date.now()): number => Math.min(10_080, Math.max(5, Math.round((Date.parse(iso) - now) / 60_000)));
 export const WEB_URL = 'https://pointme-web-pi.vercel.app';
+
+/** The number people see and say on the phone: PM-0042. */
+export const ticketName = (n: number): string => `PM-${String(n).padStart(4, '0')}`;

@@ -48,6 +48,7 @@ function Safety({ jobId, onSent }: { jobId: string; onSent: () => Promise<void> 
         <p className="text-sm text-quiet">{t('reportEffect')}</p><ErrorNote code={error} />
         <div className="flex flex-wrap gap-3"><button className="btn btn-dark" disabled={busy}>{t('sendReport')}</button><button type="button" className="btn btn-line" onClick={() => setOpen(false)}>{t('goBack')}</button></div>
       </form>
+      <Link href={`/contact?job=${jobId}`} className="justify-self-start py-2 text-sm text-accent underline underline-offset-4">{t('contactSupport')}</Link>
     </section>
   );
 }

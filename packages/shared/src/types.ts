@@ -1,7 +1,7 @@
 import type { CategoryId, PlanId } from './catalog.js';
 import type { JobStatus, TrustLevel } from './domain.js';
-import type { MessageKey } from './i18n.js';
-import type { AlertType, SpokenLanguage } from './schemas.js';
+import type { Locale, MessageKey } from './i18n.js';
+import type { AlertType, SpokenLanguage, SupportStatus, SupportTopic } from './schemas.js';
 import type { VoiceType } from './voice.js';
 
 /** Response shapes shared by the API, web and mobile clients. */
@@ -45,3 +45,8 @@ export interface AdminMatchView { id: string; name: string; phone: string; suspe
 export interface AuditView { id: string; action: string; actorName: string; targetId: string; note: string; createdAt: string }
 export interface Tokens { accessToken: string; refreshToken: string }
 export interface ApiError { code: string; message: string; requestId?: string; details?: unknown }
+
+export interface SupportMessageView { id: string; from: 'person' | 'staff'; body: string; createdAt: string }
+export interface SupportView { id: string; number: number; topic: SupportTopic; status: SupportStatus; createdAt: string; messages: SupportMessageView[] }
+export interface AdminTicketRow { id: string; number: number; topic: SupportTopic; status: SupportStatus; name: string; email: string; createdAt: string; assignee: { id: string; name: string } | null; preview: string }
+export interface AdminTicketView extends AdminTicketRow { locale: Locale; job: { id: string; title: string; status: JobStatus } | null; messages: Array<SupportMessageView & { name: string; private: boolean; emailed: boolean }> }

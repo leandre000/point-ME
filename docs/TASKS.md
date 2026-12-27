@@ -32,8 +32,8 @@ Newest state first. After a break, read this file, `DECISIONS.md` and `git log`.
 | 28 | Final brief, phase 1: simple landing page | One question, one pin, checked at 360, 768 and 1280 px in three languages | FR-78 | Built |
 | 29 | Final brief, phase 2: natural Kinyarwanda | Every text reviewed, word list written, nothing cut off | FR-08 | Built. The approval itself needs a person (B6) |
 | 30 | Final brief, phase 3: app design and themes | Contrast test passes for every theme | FR-79 | Built, app 1.6.0 |
-| 31 | Final brief, phase 4: help and support requests | A visitor can ask for help and staff can answer | FR-85 | Next |
-| 32 | Final brief, phase 5: roles and admin | Every admin route refuses every wrong role | - | Not started |
+| 31 | Final brief, phase 4: help and support requests | A visitor can ask for help and staff can answer | FR-85, FR-88 to FR-92 | Built, app 1.7.0 |
+| 32 | Final brief, phase 5: roles and admin | Every admin route refuses every wrong role | - | Next |
 | 33 | Final brief, phase 6: security, logs, pipeline | Threat list with tests | NF-03, NF-09 | Not started |
 | 34 | Final brief, phase 7: full journey, launch preparation | `LAUNCH.md` is honest | All | Not started |
 | 11 | Final review against the SRS | `TRACEABILITY.md` is true, `HANDOVER.md` written | All | Done. What is left needs the owner: see `BLOCKERS.md` |

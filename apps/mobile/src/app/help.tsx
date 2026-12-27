@@ -1,4 +1,4 @@
-import { getCategory, SUPPORT_EMAIL, space } from '@pointme/shared';
+import { getCategory, space } from '@pointme/shared';
 import { answerHelp, FIRST_TOPICS, PLACE_LABEL, say, topic, type Answer, type Place } from '@pointme/shared/help';
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -34,7 +34,7 @@ export default function Help() {
     void api<{ topic: string | null }>('POST', '/ai/help', { text: asked }).then((r) => topic(r.topic ?? '') ?? null, () => null).then((found) => add(asked, { ...answer, topic: found }));
   };
   const choices = <View style={{ gap: space.sm }}>{FIRST_TOPICS.filter((id) => !signedIn || id !== 'code').map((id) => topic(id)!).map((x) => <Button key={x.id} title={say(locale, x.q)} tone="line" onPress={() => add(say(locale, x.q), { danger: false, topic: x, service: null })} />)}</View>;
-  const write = <Button title={t('writeToUs')} tone="line" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />;
+  const write = <Button title={t('contactSupport')} tone="line" onPress={() => router.push('/contact')} />;
   const reply = ({ danger, topic: x, service }: Answer) => {
     const to = signedIn && x?.to ? SCREEN[x.to] : undefined;
     return <>
@@ -47,7 +47,7 @@ export default function Help() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 96 : 72} style={{ flex: 1 }}>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, gap: space.md }} onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd({ animated: true }); }}>
-        <Pim mood="happy" /><T v="h2">{t('helpHello')}</T><T v="small">{t(ai ? 'helpLimitsAi' : 'helpLimits')}</T>{turns.length ? null : choices}
+        <Pim mood="happy" /><T v="h2">{t('helpHello')}</T><T v="small">{t(ai ? 'helpLimitsAi' : 'helpLimits')}</T>{turns.length ? null : <>{choices}{write}</>}
         {turns.map((x) => <View key={x.id} style={{ gap: space.sm }}>
           <View style={{ alignSelf: 'flex-end', maxWidth: '85%', borderRadius: 18, borderBottomRightRadius: 6, backgroundColor: c.action, padding: 12 }}><T style={{ color: c.onAction }}>{x.asked}</T></View>
           <View style={{ gap: space.md, borderRadius: 18, borderBottomLeftRadius: 6, backgroundColor: c.surface, padding: space.md }}>{reply(x.answer)}</View>

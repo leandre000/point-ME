@@ -2,7 +2,7 @@ import { space, type JobView } from '@pointme/shared';
 import { useRouter } from 'expo-router';
 import { RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Empty, ErrorNote, JobCard, T, Waiting } from '@/components/ui';
+import { Button, Empty, ErrorNote, Heading, JobCard, T, Waiting } from '@/components/ui';
 import { useApi, useLive } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 
@@ -18,7 +18,7 @@ export default function Jobs() {
   const before = data?.filter((j) => !RUNNING.includes(j.status)) ?? [];
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}><ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: space.xl }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void reload()} />}>
-      <T v="title">{t('yourJobs')}</T>
+      <Heading>{t('yourJobs')}</Heading>
       {data ? <ErrorNote code={error} /> : <Waiting error={error} retry={reload} />}
       {now.map(card)}
       {data && !data.length ? <><Empty title={t('noJobsYet')}>{t('noJobsYetHint')}</Empty><Button title={t('getHelpNow')} tone="main" onPress={() => router.push('/new')} /></> : null}

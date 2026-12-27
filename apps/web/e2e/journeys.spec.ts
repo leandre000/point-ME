@@ -74,7 +74,7 @@ async function postJob(page: Page, words: string): Promise<string> {
 test('public pages at phone and desktop widths, in three languages', async ({ page }) => {
   for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) {
     await page.setViewportSize(viewport);
-    for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/delete-account', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
+    for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
   }
   await page.goto('/');
   for (const [lang, words] of [['rw', 'Injira'], ['fr', 'Se connecter'], ['en', 'Sign in']] as const) { await page.getByRole('combobox').selectOption(lang); await expect(page.getByRole('link', { name: words })).toBeVisible(); }
@@ -144,7 +144,7 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
   await expect(chat.getByRole('link', { name: 'Call 112' })).toHaveAttribute('href', 'tel:112');
   await ask('What is the capital of France');
   await expect(chat.getByText('I am not sure about that')).toBeVisible();
-  await expect(chat.getByRole('link', { name: 'Write to us' }).last()).toHaveAttribute('href', /^mailto:/);
+  await expect(chat.getByRole('link', { name: 'Contact support' }).last()).toHaveAttribute('href', '/contact');
   await ask('How much is a plumber?');
   await expect(chat.getByText('We cannot promise a price')).toBeVisible();
   await look(page, 'help-chat-390');
@@ -161,6 +161,77 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
     await expect(chat).toBeHidden();
     await expect(page.getByRole('button', { name: open })).toBeFocused();
   }
+});
+
+test('support: a visitor writes without an account, staff answer, and a member finds the answer', async ({ browser, page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/help?lang=en');
+  await page.getByLabel('Search help').fill('Mobile Money');
+  await expect(page.getByText('Does it cost anything to ask for help?')).toBeVisible();
+  await page.getByLabel('Search help').fill('zzzz');
+  await expect(page.getByText('Nothing found.')).toBeVisible();
+  await look(page, 'help-search-none');
+  await page.getByRole('main').getByRole('link', { name: 'Contact support' }).first().click();
+  await expect(page.getByRole('link', { name: 'Call 112' })).toHaveAttribute('href', 'tel:112');
+  const write = async (p: Page, message: string, email: string) => {
+    await p.getByLabel('What is it about?').selectOption('signin');
+    await p.getByLabel('Your message').fill(message);
+    await p.getByLabel('Email for our answer').fill(email);
+    await p.getByRole('button', { name: 'Send' }).click();
+  };
+  // Without a connection nothing typed is lost, and the address to write to is there.
+  await page.route('**/api/support', (r) => r.abort());
+  await write(page, 'My code never arrives.', 'visitor@pointme.test');
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+  await expect(page.getByLabel('Your message')).toHaveValue('My code never arrives.');
+  await look(page, 'contact-offline');
+  await page.unroute('**/api/support');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('heading', { name: /We have your request: PM-\d{4}/ })).toBeFocused();
+  await look(page, 'contact-sent');
+
+  const member = await person(browser, '+250788300006', 'Mia Member');
+  await member.goto('/app/account/requests');
+  await expect(member.getByText('You have not written to us yet.')).toBeVisible();
+  await look(member, 'requests-empty');
+  await member.getByRole('main').getByRole('link', { name: 'Contact support' }).click();
+  await expect(member.getByLabel('Email for our answer')).toHaveValue(mail('6'));
+  await write(member, 'How do I change my name?', mail('6'));
+  await member.getByRole('link', { name: 'My requests' }).click();
+  await expect(member.getByText('How do I change my name?')).toBeVisible();
+
+  const staff = await person(browser, '+250788300007', 'Sam Staff', DESK);
+  await staff.goto('/admin/support');
+  await expect(staff.getByRole('alert')).toBeVisible(); // Not staff yet.
+  sql(`UPDATE users SET "isAdmin" = true WHERE "loginEmail" = '${mail('7')}'`);
+  await staff.reload();
+  await look(staff, 'support-inbox');
+  await staff.getByRole('button', { name: /How do I change my name/ }).click();
+  await staff.getByRole('radio', { name: 'Private note' }).check();
+  await staff.getByLabel('Message', { exact: true }).fill('Checked the account.');
+  await staff.getByRole('button', { name: 'Save note' }).click();
+  await expect(staff.getByText('Checked the account.')).toBeVisible();
+  await staff.getByRole('radio', { name: 'Answer the person' }).check();
+  await staff.getByLabel('Message', { exact: true }).fill('Open Account, then Edit profile.');
+  await staff.getByRole('button', { name: 'Send answer' }).click();
+  await expect(staff.getByText('Open Account, then Edit profile.')).toBeVisible();
+  await staff.getByLabel('Assigned to').selectOption({ label: 'Sam Staff' });
+  await look(staff, 'support-ticket');
+  await staff.setViewportSize(PHONE); await look(staff, 'support-ticket-phone');
+  await staff.getByRole('button', { name: 'Mark as solved' }).click();
+  await expect(staff.getByRole('button', { name: 'Open again' })).toBeVisible();
+  sql(`UPDATE users SET "isAdmin" = false WHERE "loginEmail" = '${mail('7')}'`);
+
+  await member.goto('/app/alerts');
+  await member.getByRole('link', { name: /PointMe answered your request PM-/ }).click();
+  await expect(member.getByText('Open Account, then Edit profile.')).toBeVisible();
+  await expect(member.getByText('Checked the account.')).toHaveCount(0);
+  await expect(member.getByText('Solved')).toBeVisible();
+  await member.getByRole('button', { name: 'Write again' }).click();
+  await look(member, 'requests');
+  await member.getByLabel('Your message').fill('Thank you, it worked.');
+  await member.getByRole('button', { name: 'Send' }).click();
+  await expect(member.getByText('We are working on it')).toBeVisible();
 });
 
 test('a sleeping server: a note explains the wait, and what was typed stays', async ({ page }) => {

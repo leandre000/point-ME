@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerHelp, FIRST_TOPICS, PLACE_LABEL, TOPICS, topic } from './help.js';
+import { answerHelp, FIRST_TOPICS, PLACE_LABEL, TOPICS, topic, topicsFor } from './help.js';
 import { t } from './index.js';
 
 const found = (q: string) => { const a = answerHelp(q); return a.topic?.id ?? a.service ?? null; };
@@ -23,4 +23,13 @@ describe('help assistant', () => {
     for (const q of ['my tap is leaking', 'delete my account', 'nabona akazi nte']) expect(answerHelp(q).danger, q).toBe(false);
   });
   it('never names an amount of money', () => { for (const x of TOPICS) for (const s of x.a) expect(s).not.toMatch(/RWF|\d[\d ,.]{3,}|%/); });
+});
+
+describe('topicsFor', () => {
+  it('shows everything at first, then only what fits, in any language and without accents', () => {
+    expect(topicsFor('  ')).toHaveLength(TOPICS.length);
+    expect(topicsFor('Mobile Money').map((x) => x.id)).toContain('free');
+    expect(topicsFor('numero').length).toBeGreaterThan(0);
+    expect(topicsFor('zzzz')).toEqual([]);
+  });
 });

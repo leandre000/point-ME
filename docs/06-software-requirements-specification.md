@@ -158,6 +158,11 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-85 | A person can ask a question and get an answer from the Help pages in three languages, or an honest "I am not sure" with a way to write to us. Danger shows 112 first | Should | Tested |
 | FR-86 | The assistant never promises a price, shows personal details or changes an account or job | Must | Tested |
 | FR-87 | The build stops when a text is missing in a language, and a fluent speaker can correct every Kinyarwanda text without touching code | Must | Tested |
+| FR-88 | Anyone can write to support, signed in or not, and gets a request number and what happens next. 112 comes first | Must | Tested |
+| FR-89 | A request is saved before any email. A failed email is tried again later, and support emails never use the half of the day's allowance kept for sign-in codes | Must | Tested |
+| FR-90 | Support emails hold no phone number, code, link or exact place | Must | Tested |
+| FR-91 | A signed-in person sees their own requests and our answers, never a private note or another person's request | Must | Tested |
+| FR-92 | Staff can answer, note, assign and solve requests, and every change is in the permanent record | Must | Tested |
 
 ## 4. Quality requirements
 
