@@ -40,11 +40,13 @@ appId: rw.pointme.app
 - waitForAnimationToEnd
 - tapOn: { below: "Your message|Ubutumwa bwawe|Votre message" }
 - inputText: "Phone journey, please ignore"
-- retry: # The tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
-    maxRetries: 2
+- tapOn: "Your message|Ubutumwa bwawe|Votre message" # Closes the keyboard.
+- retry: # Maestro's own scroll starts in the middle of the screen. That is inside the box here, and the phone takes it for a tap that opens the keyboard.
+    maxRetries: 3
     commands:
-      - tapOn: "Your message|Ubutumwa bwawe|Votre message"
-      - scrollUntilVisible: { element: "Send|Ohereza|Envoyer" }
+      - swipe: { start: "90%,34%", end: "90%,16%", duration: 600 }
+      - waitForAnimationToEnd
+      - assertVisible: "Send|Ohereza|Envoyer"
 - waitForAnimationToEnd
 - tapOn: "Send|Ohereza|Envoyer"
 - extendedWaitUntil: { visible: ".*PM-[0-9]+.*", timeout: 60000 }

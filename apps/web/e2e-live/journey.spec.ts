@@ -56,6 +56,16 @@ for (const run of RUNS) test(`${run.l}, ${run.dark ? 'dark' : 'light'}${run.slow
   await worker.getByRole('button', { name: s('save'), exact: true }).click();
   await expect(worker).toHaveURL(/\/app\/work$/);
 
+  // Once is enough for the plan. On the test site this goes through MTN's sandbox, which moves no real money.
+  if (l === 'en') {
+    await worker.goto('/plan');
+    const paid = worker.waitForResponse(async (r) => r.url().endsWith('/confirm') && (await r.json() as { status: string }).status === 'paid', { timeout: 120_000 });
+    await worker.getByRole('button', { name: s('paySandbox') }).first().click();
+    await paid;
+    await expect(worker.getByText(quoted(s('planActive', { date: '' }).trim())).last()).toBeVisible();
+    await see(worker, `${mark}-paid`);
+  }
+
   const post = async (words: string) => {
     await client.goto('/app/new');
     await client.getByLabel(s('ownWords')).fill(words);
