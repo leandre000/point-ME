@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "nest build",
-    "dev": "nest start --watch",
-    "start": "node dist/main.js",
+    "build": "node initiate && nest build",
+    "dev": "node initiate && nest start --watch",
+    "start": "node initiate && node dist/main.js",
     "lint": "oxlint src test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
