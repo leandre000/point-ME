@@ -1,13 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  /* The brand itself: the logo, the first screen and the footer look the same in every theme. */
+  /* The brand itself, the same in every theme. For drawings only: bars and pages use the roles below. */
   --color-pine: #0B3B2E; --color-pine-deep: #06261D; --color-hivis: #D8F24A;
   /* Everything else is named by its job. The values come from themes in packages/shared, see lib/look.ts. */
   --color-background: var(--c-background); --color-surface: var(--c-surface); --color-ink: var(--c-text); --color-quiet: var(--c-quiet);
   --color-line: var(--c-line); --color-edge: var(--c-edge); --color-main: var(--c-main); --color-on-main: var(--c-onMain);
   --color-action: var(--c-action); --color-on-action: var(--c-onAction); --color-accent: var(--c-accent); --color-tint: var(--c-tint);
   --color-urgent: var(--c-urgent); --color-urgent-soft: var(--c-urgentSoft); --color-info: var(--c-info); --color-info-soft: var(--c-infoSoft);
+  --color-bar: var(--c-bar); --color-on-bar: var(--c-onBar); --color-bar-quiet: var(--c-barQuiet); --color-bar-mark: var(--c-barMark); --color-bar-logo: var(--c-barLogo);
   --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
   --font-sans: "Figtree Variable", system-ui, sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -15,7 +16,8 @@
 @layer base {
   body { @apply bg-surface font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display font-bold tracking-tight text-balance; }
-  html { scroll-behavior: smooth; }
+  /* What is scrolled to, by a link or the Tab key, must not end up under the bars. */
+  html { scroll-behavior: smooth; scroll-padding: 5rem 0 6rem; }
   /* With very large text a long word must break, not push the page sideways. */
   body { overflow-wrap: break-word; }
   .grid > * { min-width: 0; }

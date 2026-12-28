@@ -5,7 +5,9 @@ import './globals.css';
 import { ProblemWatch } from '@/components/problem-watch';
 import { LanguageProvider } from '@/lib/i18n';
 import { pageLocale } from '@/lib/language';
-import { lookCss } from '@/lib/look';
+import { lookCss, pageTheme } from '@/lib/look';
+import { ThemeProvider } from '@/lib/theme';
+import { themes } from '@pointme/shared';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
@@ -13,5 +15,5 @@ export const metadata: Metadata = {
   description: 'Find someone near you in Kigali for any everyday job. Agree the price together. Workers keep everything they earn.',
   openGraph: { siteName: 'PointMe', type: 'website', images: ['/share/en.png'] },
 };
-export const viewport: Viewport = { themeColor: '#0B3B2E' };
-export default async function RootLayout({ children }: { children: React.ReactNode }) { const locale = await pageLocale(); return <html lang={locale}><head><style dangerouslySetInnerHTML={{ __html: await lookCss() }} /></head><body><ProblemWatch /><LanguageProvider initial={locale}>{children}</LanguageProvider></body></html>; }
+export const generateViewport = async (): Promise<Viewport> => ({ themeColor: themes[await pageTheme()].bar });
+export default async function RootLayout({ children }: { children: React.ReactNode }) { const [locale, theme] = await Promise.all([pageLocale(), pageTheme()]); return <html lang={locale} data-theme={theme}><head><style dangerouslySetInnerHTML={{ __html: lookCss }} /></head><body><ProblemWatch /><ThemeProvider initial={theme}><LanguageProvider initial={locale}>{children}</LanguageProvider></ThemeProvider></body></html>; }

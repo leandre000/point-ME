@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { AskPim } from '@/components/ask-pim';
+import { TabBar } from '@/components/tab-bar';
 import { Button, Pim, SupportMark, T } from '@/components/ui';
 import { openAlert } from '@/lib/alert-open';
 import { ALERT_TEST, AlertTest } from '@/lib/alert-test';
@@ -45,26 +46,26 @@ function Screens() {
     done.current = tapped.notification.date;
     const text = (name: string) => { const v = tapped.notification.request.content.data?.[name]; return typeof v === 'string' ? v : ''; };
     if (text('alertId')) void api('POST', `/alerts/${text('alertId')}/read`, {}).then(reload).catch(() => undefined);
-    openAlert({ key: text('key'), jobId: text('jobId') || null, values: { kind: text('kind') } }, (to) => router.push(to));
+    openAlert({ key: text('key'), jobId: text('jobId') || null, values: { kind: text('kind'), n: text('n') } }, (to) => router.push(to));
   }, [show, signedIn, tapped, router, reload]);
   if (!show) return fonts && slow ? <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }} live>{t('waking')}</T></View> : null;
   if (start === 'offline') return <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }}>{t('error.NETWORK')}</T><Button title={t('retry')} tone="main" onPress={() => void begin()} /></View>;
-  return <>
-    <Stack screenOptions={{ headerShadowVisible: false, headerTitle: '', headerTintColor: c.text, headerStyle: { backgroundColor: c.background }, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.background }, headerRight: () => <SupportMark /> }}>
+  return <View style={{ flex: 1, backgroundColor: c.background }}>
+    <View style={{ flex: 1 }}><Stack screenOptions={{ headerShadowVisible: false, headerTitle: '', headerTintColor: c.onBar, headerStyle: { backgroundColor: c.bar }, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.background }, headerRight: () => <SupportMark /> }}>
       {/* Without redirectTo the router picks the first open screen by its own order, and that was Help. */}
       <Stack.Protected guard={!signedIn} redirectTo="(tabs)"><Stack.Screen name="login" options={{ headerShown: false }} /></Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="login">
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="display" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" /><Stack.Screen name="request/[number]" />
       </Stack.Protected>
       {/* What people do for themselves. The server refuses staff accounts here too. */}
       <Stack.Protected guard={signedIn && !isStaff(me)} redirectTo="(tabs)"><Stack.Screen name="new" /><Stack.Screen name="worker" /><Stack.Screen name="verify" /><Stack.Screen name="details" /><Stack.Screen name="invite" /><Stack.Screen name="find" /></Stack.Protected>
       <Stack.Screen name="help" options={{ headerRight: undefined }} /><Stack.Screen name="contact" options={{ headerRight: undefined }} />
       <Stack.Screen name="google" options={{ headerShown: false }} />
-    </Stack>
-    <AskPim />{ALERT_TEST && signedIn ? <AlertTest /> : null}
-  </>;
+    </Stack></View>
+    <TabBar /><AskPim />{ALERT_TEST && signedIn ? <AlertTest /> : null}
+  </View>;
 }
-function Bar() { return <StatusBar style={useLook().shade === 'dark' ? 'light' : 'dark'} />; }
+function Bar() { return <StatusBar style={useLook().bar === 'dark' ? 'light' : 'dark'} />; }
 export default function Root() { return <LookProvider><SessionProvider><Bar /><Screens /><WakingNote /></SessionProvider></LookProvider>; }
 
 /** Instead of an empty screen when a part of the app breaks. */

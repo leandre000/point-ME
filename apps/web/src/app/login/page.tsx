@@ -15,8 +15,8 @@ export default function Login() {
   useEffect(() => { const p = new URLSearchParams(location.search); const next = p.get('next'); setQ({ next: next && /^\/[a-z]/i.test(next) ? next : '/app', error: p.get('error') }); }, []); // same-site paths only
   return (
     <><SandboxBar /><WakingNote />
-      <main className="mx-auto grid min-h-[90dvh] max-w-sm content-center gap-6 px-5 py-8">
-        <div className="flex items-center justify-between"><Logo /><LanguagePicker /></div>
+      <header className="sticky top-0 z-30 border-b border-on-bar/12 bg-bar text-on-bar"><div className="mx-auto flex min-h-14 max-w-7xl items-center justify-between px-4"><Link href="/" aria-label="PointMe" className="flex min-h-11 items-center"><Logo /></Link><LanguagePicker light /></div></header>
+      <main className="mx-auto grid min-h-[80dvh] max-w-sm content-center gap-6 px-5 py-8">
         <div><h1 className="text-4xl">{t(sent ? 'enterCode' : 'signInTitle')}</h1>{!sent && <p className="mt-2 text-quiet">{t('signInHint')}</p>}</div>
         {!sent && <ErrorNote code={q.error} />}
         <CodeForm onSent={setSent} onDone={() => router.push(q.next)} />

@@ -22,6 +22,7 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Account | `/app/account` | `profile` | With the account | Cannot happen | Yes | - |
 | Your profile | `/app/account/profile` | `edit` | With the account | First letter instead of a photo | Yes, form stays | "Saved." |
 | Settings | `/app/account/settings` | `settings` | Devices and blocked people | "You are signed in only here.", "Nobody." | In each card | Switch or list changes |
+| Display | `/app/account/settings/display` | `display` | None needed | One theme is always chosen | None: it needs no server | Colours change at once |
 | Privacy and data | `/app/account/privacy` | `privacy` | Button waits | Cannot happen | Yes | File downloads |
 | Plan | `/plan` | Status only (FR-46) | Yes | Cannot happen | Yes | "Plan active until" |
 | Google return | `/login/google/done` | `google` | Spinner | Cannot happen | Says it did not finish | Opens the app |
@@ -35,8 +36,10 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Invited by a friend | `/i/[code]` | Opens the website | Made on the server | An unknown code still lets the person join | Works without the name | The name and one button |
 | Find | `/app/find` | `find` | Grey shapes | "Nothing found", with a button to post a job | The reason. The words stay | Services, then people nearby |
 | Talk to a person | Inside Ask Pim | Inside `help` | The button waits | An empty message, the box to send the conversation is off | The text stays, with the reason | The request number and "My requests" |
-| Contact support | `/contact` | `contact` | The form is there at once | Cannot happen | Under the form, with our email address. What was typed stays | "We have your request: PM-0042" and what happens next |
-| My requests | `/app/account/requests` | `requests` | Yes | "You have not written to us yet." | Yes | The new message in the list |
+| Contact support | `/contact` | `contact` | The form is there at once | Cannot happen | Under the form, with our email address. What was typed stays | "We received it. Your number: PM-0042" and what happens next |
+| Report a security problem | `/security` | - | It is there at once | Cannot happen | Cannot happen | Our address, what to send, and what we promise |
+| My requests | `/app/account/requests` | `requests` | Yes | "You have not written to us yet.", or "No request like that." for a search | Yes | The list, with "New answer" where our team wrote |
+| One request | `/app/account/requests/42` | `request/[number]` | Yes | "We could not find that." | Yes. A typed message stays | The new message, or "Cancelled" |
 | Support inbox (staff) | `/admin/support` | `support` tab, staff only | Yes | "Nothing here." | Yes | The answer in the list |
 | Staff: Today | `/admin` | First tab, `today.tsx`, staff only | Yes | "Nothing is waiting. Well done." | Yes, with "Try again" | The numbers, the oldest first |
 | Staff: reports | `/admin/reports` | `reports` tab, admins only | Yes | "None open." | Yes, with "Sign in again" when the sign-in is too old | The report leaves the list |

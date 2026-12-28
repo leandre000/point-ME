@@ -1,12 +1,22 @@
 'use client';
 import { KIGALI, mapStyle, nearestArea, searchAreas, type MessageKey } from '@pointme/shared';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useId, useRef, useState } from 'react';
+import type { Map as GlMap } from 'maplibre-gl';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
+import { useTheme } from '@/lib/theme';
 import { Notice } from './ui';
 
 export type Spot = { lat: number; lng: number };
-export const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark';
+/** The map changes its colours together with the page. The pins stay where they are. */
+export function useMapTheme(map: { setStyle(style: string): unknown } | null) {
+  const dark = useTheme() === 'dark';
+  const drawn = useRef(dark);
+  const now = useRef(dark);
+  useEffect(() => { now.current = dark; if (map && drawn.current !== dark) { drawn.current = dark; map.setStyle(mapStyle(dark)); } }, [map, dark]);
+  /** The style for a new map. */
+  return useCallback(() => { drawn.current = now.current; return mapStyle(now.current); }, []);
+}
 export const loadGl = async () => { const gl = await import('maplibre-gl'); gl.setWorkerUrl(`/map-worker.mjs?v=${gl.getVersion()}`); return gl; }; // Copied there by scripts/map-worker.mjs.
 export const gestureText = (t: (k: MessageKey) => string) => ({ 'CooperativeGesturesHandler.MobileHelpText': t('twoFingers'), 'CooperativeGesturesHandler.WindowsHelpText': t('ctrlScroll'), 'CooperativeGesturesHandler.MacHelpText': t('cmdScroll') });
 
@@ -21,13 +31,16 @@ export function MapPicker({ value, onChange, label }: { value: Spot | null; onCh
   const words = useRef(t);
   const [query, setQuery] = useState('');
   const [failed, setFailed] = useState(false);
+  const [live, setLive] = useState<GlMap | null>(null);
+  const style = useMapTheme(live);
   useEffect(() => { cb.current = onChange; words.current = t; }, [onChange, t]);
   useEffect(() => {
     let stop = () => {};
     let gone = false;
     void loadGl().then((gl) => {
       if (gone || !box.current) return;
-      const map = new gl.Map({ container: box.current, style: mapStyle(isDark()), center: [KIGALI.lng, KIGALI.lat], zoom: 12, cooperativeGestures: true, locale: gestureText(words.current) });
+      const map = new gl.Map({ container: box.current, style: style(), center: [KIGALI.lng, KIGALI.lat], zoom: 12, cooperativeGestures: true, locale: gestureText(words.current) });
+      setLive(map);
       map.addControl(new gl.NavigationControl({ showCompass: false }));
       const pin = new gl.Marker({ color: '#FF6A3D', draggable: true });
       pin.on('dragend', () => { const p = pin.getLngLat(); cb.current({ lat: p.lat, lng: p.lng }); });
@@ -42,7 +55,7 @@ export function MapPicker({ value, onChange, label }: { value: Spot | null; onCh
       stop = () => map.remove();
     }).catch(() => { if (!gone) setFailed(true); });
     return () => { gone = true; stop(); };
-  }, []);
+  }, [style]);
   useEffect(() => { first.current = value; if (value) place.current(value); }, [value]);
   const near = value && nearestArea(value);
   const found = searchAreas(query);

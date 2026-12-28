@@ -70,4 +70,25 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 10 | iPhone simulator: the full journey with its own server | Built. A real iPhone is still not tested |
 | 10 | Real phones: lab run prepared, `PHONE-TEST.md` | **Owner**: key for the lab, and 15 minutes with your phone (B7) |
 | 10 | OWASP lists, ZAP scan, page to report a problem, brief for an expert | Built. An outside expert has not looked yet |
-| 11 | Payment cases, Dependabot, full journey, documents, "go" or "not yet" | Open |
+| 11 | Ten payment cases against a stand-in for MTN, and MTN's test numbers by hand | Built |
+| 11 | Dependabot: four of five updates taken, one refused because of its licence (D135) | Built |
+| 11 | Full journey as client, worker, endorser and staff, in three languages and three themes | Built |
+| 11 | Documents, and "go" or "not yet" | Built. The answer is "not yet": see `LAUNCH.md` |
+
+## The next eleven phases (from 28 December 2026)
+
+One branch and one pull request for each phase. **Open** means not started.
+
+| Phase | Task | State |
+|---|---|---|
+| 1 | Themes that change at once, in every page, tab and bar. Settings, Display, Theme | Built |
+| 2 | One clean navbar, every page belongs to one tab, "Sign out of PointMe?" | Built |
+| 3 | Pim on every page, better answers, 60 test questions for each language | Built |
+| 4 | My requests: a page for each number, search, filters, cancel | Built |
+| 5 | Email and password, forgot password, a password for the staff area | Open |
+| 6 | PointMe Gold | Open |
+| 7 | Invite friends, save on Gold | Open |
+| 8 | Get the app, rate PointMe | Open |
+| 9 | Kiswahili | Open |
+| 10 | The phone on the landing page | Open |
+| 11 | Test and release | Open |

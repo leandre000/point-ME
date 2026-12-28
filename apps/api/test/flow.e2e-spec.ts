@@ -521,6 +521,27 @@ describe('help requests', () => {
     expect((await me.post(`/support/${x.id}/messages`, { body: 'It happened again' }).expect(201)).body.status).toBe('open');
     expect(JSON.stringify((await me.get('/me/export')).body.requests)).toMatch(/It happened again/); expect(JSON.stringify((await me.get('/me/export')).body)).not.toContain('angry');
   });
+  it('shows a request by its number to its owner only, says when an answer is new, and lets them cancel it', async () => {
+    const [me, other, staff] = [await login('Number Owner'), await login('Number Guesser'), await staffer('Number Helper')];
+    const { body: x } = await me.post('/support', ask({ message: 'The first words of it' })).expect(201); const page = `/support/requests/${x.number}`;
+    const line = async () => (await me.get('/support/requests').expect(200)).body[0];
+    expect(await line()).toEqual({ id: x.id, number: x.number, topic: x.topic, status: 'new', cancelled: false, newAnswer: false, createdAt: x.createdAt });
+    await staff.post(`/admin/support/${x.id}/note`, { body: 'Only for us' }).expect(204); expect((await line()).newAnswer).toBe(false);
+    await staff.post(`/admin/support/${x.id}/reply`, { body: 'Here is how' }).expect(204); expect((await line()).newAnswer).toBe(true);
+    expect((await me.get(page).expect(200)).body.messages).toHaveLength(2);
+    // A stranger, a visitor and a member of staff on this road learn nothing, not even that it exists.
+    for (const no of [other, staff]) { await no.get(page).expect(404); await no.post(`/support/${x.id}/seen`, {}).expect(404); await no.post(`/support/${x.id}/cancel`, {}).expect(404); expect((await no.get('/support/requests')).body).toEqual([]); }
+    await api().get(`/v1${page}`).expect(401); await api().post(`/v1/support/${x.id}/cancel`).expect(401); await me.get('/support/requests/0x1').expect(404); await me.get('/support/requests/99999999').expect(404);
+    await me.post(`/support/${x.id}/seen`, {}).expect(204); expect((await line()).newAnswer).toBe(false);
+    expect((await me.post(`/support/${x.id}/cancel`, {}).expect(200)).body).toMatchObject({ status: 'solved', cancelled: true }); await me.post(`/support/${x.id}/cancel`, {}).expect(200);
+    const listed = async (status: string) => (await staff.get(`/admin/support?status=${status}&q=${x.number}`).expect(200)).body.map((r: { id: string }) => r.id);
+    expect(await listed('cancelled')).toContain(x.id); expect(await listed('solved')).not.toContain(x.id); expect(await listed('open')).not.toContain(x.id);
+    await staff.post(`/admin/support/${x.id}/reply`, { body: 'Too late' }).expect(409); await staff.post(`/admin/support/${x.id}/status`, { status: 'open', reason: 'Wants it back' }).expect(409); await staff.post(`/admin/support/${x.id}/note`, { body: 'They called' }).expect(204);
+    expect(await db.query('SELECT data FROM audit_logs WHERE "targetId" = $1 AND action = $2', [x.id, 'support.cancelled'])).toHaveLength(1);
+    expect((await me.post(`/support/${x.id}/messages`, { body: 'It is back' }).expect(201)).body).toMatchObject({ status: 'open', cancelled: false });
+    await staff.post(`/admin/support/${x.id}/status`, { status: 'solved', reason: 'Answered now' }).expect(204); expect((await me.post(`/support/${x.id}/cancel`, {}).expect(409)).body.code).toBe('REQUEST_CLOSED');
+    expect(await line()).toMatchObject({ status: 'solved', cancelled: false });
+  });
   it('opens the inbox to staff only, and writes every change in the record without the text', async () => {
     const [me, staff] = [await login('Outsider'), await staffer('Inbox Staff')];
     const { body: x } = await me.post('/support', ask()).expect(201);
@@ -1222,7 +1243,7 @@ describe('one person cannot reach another by changing an id', () => {
     'GET /jobs/:id': {}, 'POST /jobs/:id/offers': { body: { price: 5000, etaMinutes: 30 } }, 'POST /jobs/:id/offers/:offerId/accept': {}, 'POST /jobs/:id/done': {}, 'POST /jobs/:id/cancel': {},
     'POST /jobs/:id/reviews': { body: { stars: 1, comment: 'Not my job' } }, 'GET /jobs/:id/messages': {}, 'POST /jobs/:id/messages': { body: { body: 'Let me in' } },
     'POST /jobs/:id/photos': {}, 'GET /jobs/:id/photos/:photoId': {}, 'DELETE /jobs/:id/photos/:photoId': {}, 'POST /jobs/:id/voice': {}, 'GET /jobs/:id/voice': {}, 'DELETE /jobs/:id/voice': {},
-    'POST /billing/payments/:id/confirm': {}, 'POST /alerts/:id/read': {}, 'DELETE /me/sessions/:id': {}, 'POST /support/:id/messages': { body: { body: 'Let me in too' } },
+    'POST /billing/payments/:id/confirm': {}, 'POST /alerts/:id/read': {}, 'DELETE /me/sessions/:id': {}, 'POST /support/:id/messages': { body: { body: 'Let me in too' } }, 'POST /support/:id/seen': {}, 'POST /support/:id/cancel': {}, 'GET /support/requests/:number': {},
     'GET /people/:id': { open: true }, 'GET /people/:id/photo/:photoId': { open: true },
     'PUT /me/blocked/:id': { alone: true }, 'DELETE /me/blocked/:id': { alone: true }, 'PUT /me/saved/:id': { alone: true }, 'DELETE /me/saved/:id': { alone: true }, 'DELETE /me/waits/:category': { alone: true }, 'PUT /me/saved-jobs/:id': {}, 'DELETE /me/saved-jobs/:id': { alone: true },
     'PUT /me/experiences/:id': { body: { title: 'Changed', employer: '', from: '2020-01', to: null, description: '' } }, 'DELETE /me/experiences/:id': {}, 'DELETE /me/certificates/:id': {}, 'POST /me/endorsements/:id/show': {}, 'POST /me/endorsements/:id/hide': {}, 'POST /endorsements/:id/report': { body: { details: 'Let me see it' } },
@@ -1254,7 +1275,7 @@ describe('one person cannot reach another by changing an id', () => {
       const [method, path] = route.split(' ') as [string, string];
       if (rule.open || rule.alone) continue;
       const id = path.startsWith('/alerts') ? alert.id : path.startsWith('/billing') ? pay.id : path.startsWith('/me/sessions') ? session.id : path.startsWith('/support') ? ticket.id : path.includes('/experiences') ? past : path.includes('/certificates') ? paper : path.includes('/endorsements') ? praise : j.id;
-      const url = path.replace(':id', id).replace(':offerId', offered.offers[0].id).replace(':photoId', withPhoto.photos[0]);
+      const url = path.replace(':number', String(ticket.number)).replace(':id', id).replace(':offerId', offered.offers[0].id).replace(':photoId', withPhoto.photos[0]);
       const res = method === 'POST' && path.endsWith('/photos') ? await upload(stranger, j.id, JPEG) : method === 'POST' && path.endsWith('/voice') ? await say(stranger, j.id, VOICE) : method === 'GET' ? await stranger.get(url) : method === 'DELETE' ? await stranger.del(url) : method === 'PUT' ? await stranger.put(url, (rule.body as object) ?? {}) : await stranger.post(url, (rule.body as object) ?? {});
       expect([403, 404, 409], `${route}: ${res.status} ${JSON.stringify(res.body)}`).toContain(res.status);
       expect(JSON.stringify(res.body), route).not.toMatch(/gate is blue|\+25078|30\.12624/);
