@@ -2,13 +2,13 @@ import { type AlertView, inviteBadge, type InviteRow, type InvitesView, nextInvi
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { InvitesService } from '../src/invites/invites.js';
-import { api, app, as, db, finish, login, matched, NOBODY, useServer, worker, type Actor } from './kit.js';
+import { api, app, as, db, finish, login, matched, NOBODY, openStaffPages, useServer, worker, type Actor } from './kit.js';
 
 useServer();
 
 type On = Extract<InvitesView, { on: true }>;
 const view = async (a: Actor) => (await a.get('/me/invites').expect(200)).body as On;
-const staffMember = async (name: string, role = 'admin') => { const p = await login(name); await db.query(`UPDATE users SET role = $2, "isAdmin" = true WHERE id = $1`, [p.id, role]); return p; };
+const staffMember = async (name: string, role = 'admin') => { const p = await login(name); await db.query(`UPDATE users SET role = $2, "isAdmin" = true WHERE id = $1`, [p.id, role]); await openStaffPages(p.id); return p; };
 const rules = { on: true, pointsPerInvite: 100, pointsForDays: 300, freeDays: 7, monthlyLimit: 10, reason: 'Agreed with the owner' };
 const claim = async (who: Actor, by: Actor) => who.post('/me/invites/claim', { code: (await view(by)).code });
 /** A job that took a normal time, not seconds. */

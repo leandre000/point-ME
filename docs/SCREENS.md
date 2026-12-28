@@ -11,6 +11,7 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Screen | Website | Phone app | Loading | Empty | Error and offline | Success |
 |---|---|---|---|---|---|---|
 | Sign in | `/login` | `login` | Button waits | Cannot happen | Under the field. The address stays | Opens the app |
+| Join, forgot password | `/login`, then a button | `login`, then a button | Button waits | Cannot happen | Under the field. What was typed stays | Opens the app |
 | First question | after the name | `login` | Button waits | Cannot happen | Under the name | Opens the chosen page |
 | Home, my jobs | `/app` | `(tabs)/index`, `(tabs)/jobs` | Yes | "Nothing here yet" | Yes | Live list |
 | Post a job | `/app/new` | `new` | Button waits | "Nobody near you offers this yet", with "Tell me" | Yes, text stays | Opens the job |
@@ -42,5 +43,6 @@ Every screen of the website app and the phone app, checked for five states. A st
 | One request | `/app/account/requests/42` | `request/[number]` | Yes | "We could not find that." | Yes. A typed message stays | The new message, or "Cancelled" |
 | Support inbox (staff) | `/admin/support` | `support` tab, staff only | Yes | "Nothing here." | Yes | The answer in the list |
 | Staff: Today | `/admin` | First tab, `today.tsx`, staff only | Yes | "Nothing is waiting. Well done." | Yes, with "Try again" | The numbers, the oldest first |
+| Staff: the door (super admin) | Before every `/admin` page | Before the staff tabs, `staff/door.tsx` | Yes | Asks to choose a password | Under the field | The page they wanted |
 | Staff: reports | `/admin/reports` | `reports` tab, admins only | Yes | "None open." | Yes, with "Sign in again" when the sign-in is too old | The report leaves the list |
 | Staff pages: endorsements, invites, people, ID checks, jobs, plans, services, staff, activity log, system | `/admin/...` | No | Yes | One sentence | Yes, with "Sign in again" when the sign-in is too old | The list or the person shows the new state |

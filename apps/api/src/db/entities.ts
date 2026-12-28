@@ -270,7 +270,39 @@ export class RefreshToken {
   @Column({ type: 'varchar', length: 40, default: '' }) device: string;
   /** When the person proved who they are. Renewing the token does not change it. Empty: from before this was kept. */
   @Column({ type: TZ, nullable: true }) signedInAt: Date | null;
+  /** When a super admin gave the password for the staff pages in this session. */
+  @Column({ type: TZ, nullable: true }) staffAt: Date | null;
   @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+/** Apart from the account, so no other query can carry a hash along. */
+@Entity('passwords')
+export class Password {
+  @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_passwords' }) userId: string;
+  @OneToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_passwords_user' }) user: User;
+  @Column({ type: 'varchar', length: 200 }) hash: string;
+  /** Long enough for a super admin. */
+  @Column({ type: 'boolean' }) long: boolean;
+  @Column({ type: TZ, default: () => 'now()' }) changedAt: Date;
+}
+
+/** Tries with a password in the last quarter of an hour, by keyed hash. */
+@Entity('password_tries')
+export class PasswordTry {
+  @PrimaryColumn({ type: 'varchar', length: 64, primaryKeyConstraintName: 'PK_password_tries' }) key: string;
+  @Column({ type: 'int' }) tries: number;
+  @Column({ type: TZ }) until: Date;
+}
+
+/** Phones and browsers where a super admin has opened the staff pages. */
+@Entity('staff_devices')
+export class StaffDevice {
+  @PrimaryColumn({ type: 'varchar', length: 64, primaryKeyConstraintName: 'PK_staff_devices' }) tokenHash: string;
+  @Index('IDX_staff_devices_user') @Column('uuid') userId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_staff_devices_user' }) user: User;
+  @Column({ type: 'varchar', length: 40, default: '' }) name: string;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+  @Column({ type: TZ, default: () => 'now()' }) usedAt: Date;
 }
 
 @Entity('push_tokens')
@@ -574,4 +606,4 @@ export class PointEntry {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [InviteRule, Invite, PointEntry, Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedJob, SavedWorker, ServiceWait];
+export const ENTITIES = [Password, PasswordTry, StaffDevice, InviteRule, Invite, PointEntry, Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedJob, SavedWorker, ServiceWait];

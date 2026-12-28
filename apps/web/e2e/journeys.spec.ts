@@ -37,6 +37,7 @@ async function person(browser: Browser, phone: string, name: string, viewport = 
   const page = await context.newPage();
   page.on('dialog', (d) => void d.accept());
   await page.goto('/login');
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Email address').fill(mail(phone));
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('6-digit code').fill(CODE);
@@ -187,6 +188,7 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
 test('ask Pim: one button after sign-in, away from forms, fitting questions, and a person when asked', async ({ browser }) => {
   test.setTimeout(120_000);
   const p = await person(browser, '+250788300008', 'Tom Target');
+  await becomeWorker(p); // Without a work profile /app/work leads to its long form, where the button steps aside.
   const open = p.getByRole('button', { name: 'Ask Pim' });
   await p.goto('/app/account');
   await expect(open).toBeVisible();
@@ -380,6 +382,7 @@ test('invites: closed at first, then a code is used, a first job gives points, a
     await look(guest, 'invite-welcome');
     sql(`UPDATE users SET "createdAt" = now() WHERE "loginEmail" = '${mail('6')}'; DELETE FROM otp_codes WHERE phone = '${mail('6')}'`);
     await guest.getByRole('link', { name: 'Join PointMe' }).click();
+    await guest.getByRole('button', { name: 'Email me a code' }).click();
     await guest.getByLabel('Email address').fill(mail('6'));
     await guest.getByRole('button', { name: 'Send code' }).click();
     await guest.getByLabel('6-digit code').fill(CODE);
@@ -742,7 +745,8 @@ test('support: a visitor writes without an account, staff answer, and a member f
   sql(`UPDATE users SET "isAdmin" = false WHERE "loginEmail" = '${mail('7')}'`);
 });
 
-const role = (phone: string, to: string) => sql(`UPDATE users SET role = '${to}', "isAdmin" = ${to === 'admin' || to === 'super'} WHERE "loginEmail" = '${mail(phone)}'`);
+/** A super admin made here has already opened the staff pages. The journey "staff actions" goes through that door itself. */
+const role = (phone: string, to: string) => sql(`UPDATE users SET role = '${to}', "isAdmin" = ${to === 'admin' || to === 'super'} WHERE "loginEmail" = '${mail(phone)}'; UPDATE refresh_tokens SET "staffAt" = now() WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail(phone)}')`);
 test('staff pages: each role sees its own, on a phone and a wide screen', async ({ browser }) => {
   test.setTimeout(150_000);
   const boss = await person(browser, '+250788300007', 'Sam Staff', DESK);
@@ -805,12 +809,35 @@ test('staff actions: a suspension needs a reason and a recent sign-in, and works
   await box.getByRole('button', { name: 'Suspend' }).click();
   await expect(box.getByRole('alert')).toHaveText('For your safety, sign in again to do this.');
   await box.getByRole('button', { name: 'Sign in again' }).click();
+  await boss.getByRole('button', { name: 'Email me a code' }).click();
   await boss.getByLabel('Email address').fill(mail('9'));
   sql(`DELETE FROM otp_codes WHERE phone = '${mail('9')}'`);
   await boss.getByRole('button', { name: 'Send code' }).click();
   await boss.getByLabel('6-digit code').fill(CODE);
   await boss.getByRole('button', { name: 'Sign in' }).click();
+  // Signed in, but the staff pages want their own password. The first time it is chosen here, after a code.
+  await expect(boss.getByRole('heading', { name: 'Choose your staff password' })).toBeVisible();
+  await expect(boss.getByRole('navigation', { name: 'Staff pages' })).toHaveCount(0);
+  await look(boss, 'staff-door-new');
+  await boss.getByLabel('New password').fill('blue goats 9');
+  await boss.getByRole('button', { name: 'Send code' }).click();
+  await expect(boss.getByRole('alert').first()).toHaveText('A super admin needs at least 14 characters.');
+  await boss.getByLabel('New password').fill('blue goats walk home');
+  sql(`DELETE FROM otp_codes WHERE phone = '${mail('9')}'`);
+  await boss.getByRole('button', { name: 'Send code' }).click();
+  await boss.getByLabel(/^6-digit code/).fill(CODE);
+  await boss.getByRole('button', { name: 'Confirm' }).click();
   await expect(boss.getByRole('heading', { name: 'Tom Target' })).toBeVisible(); // Back where they were.
+  // Later the door is shut again. This browser is known, so the password is enough.
+  sql(`UPDATE refresh_tokens SET "staffAt" = NULL WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('9')}')`);
+  await boss.reload();
+  await boss.getByLabel('Password', { exact: true }).fill('not the right one');
+  await boss.getByRole('button', { name: 'Open' }).click();
+  await expect(boss.getByRole('alert').first()).toBeVisible();
+  await look(boss, 'staff-door');
+  await boss.getByLabel('Password', { exact: true }).fill('blue goats walk home');
+  await boss.getByRole('button', { name: 'Open' }).click();
+  await expect(boss.getByRole('heading', { name: 'Tom Target' })).toBeVisible();
   await boss.getByRole('button', { name: 'Suspend' }).click();
   await box.getByLabel('Reason, for the permanent record').fill('Browser test');
   await box.getByRole('button', { name: 'Suspend' }).click();
@@ -845,6 +872,7 @@ test('an error on a page reaches staff, without what the person wrote', async ({
 test('a sleeping server: a note explains the wait, and what was typed stays', async ({ page }) => {
   await page.route('**/api/auth/**', async (route) => { await new Promise((r) => { setTimeout(r, 6000); }); await route.fulfill({ status: 502, json: { code: 'API_DOWN', message: '' } }); });
   await page.goto('/login?lang=en');
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Email address').fill('someone@pointme.test');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByText('PointMe is waking up. This can take a minute.')).toBeVisible();
@@ -857,8 +885,9 @@ test('a slow phone: what is typed before the page is ready stays, and the button
   await page.route('**/_next/static/**/*.js', async (route) => { await new Promise((r) => { setTimeout(r, 3000); }); await route.continue(); });
   await page.goto('/login?lang=en', { waitUntil: 'commit' });
   await page.getByLabel('Email address').fill('early@pointme.test');
-  await expect(page.getByRole('button', { name: 'Send code' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Send code' })).toBeEnabled({ timeout: 20_000 });
+  for (const name of ['Sign in', 'Email me a code']) await expect(page.getByRole('button', { name })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await expect(page.getByLabel('Email address')).toHaveValue('early@pointme.test');
   const sent = page.waitForRequest('**/api/auth/otp');
   await page.getByRole('button', { name: 'Send code' }).click();
@@ -872,6 +901,7 @@ test('a slow phone: what is typed before the page is ready stays, and the button
 test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Email address').fill('stranger@example.com');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.locator('p[role=alert]')).toBeVisible();
@@ -1114,6 +1144,7 @@ test('join by email: correct the address, ask for a new code, paste it, then add
   await page.setViewportSize(PHONE);
   await page.goto('/login?next=/app/new');
   await look(page, 'login-email');
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Email address').fill('person8@pointme.test');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByText(/^You can ask for a new code in \d+ s$/)).toBeVisible();
@@ -1140,6 +1171,54 @@ test('join by email: correct the address, ask for a new code, paste it, then add
   await page.goto('/app/account/settings');
   await expect(page.getByText('email@pointme.test').first()).toBeVisible();
   await look(page, 'account-ways-in');
+});
+
+test('passwords: join with one, sign in, forget it, choose another, and change it in Settings', async ({ page }) => {
+  test.setTimeout(120_000);
+  const fresh = () => sql(`DELETE FROM otp_codes WHERE phone = 'email@pointme.test'; DELETE FROM password_tries`);
+  const enter = async (password: string) => { await page.getByLabel('Email address').fill('email@pointme.test'); await page.getByLabel('Password', { exact: true }).fill(password); await page.getByRole('button', { name: 'Sign in' }).click(); };
+  const code = async (button: string) => { await page.getByLabel('6-digit code').fill(CODE); await page.getByRole('button', { name: button }).click(); };
+  sql(`DELETE FROM users WHERE "loginEmail" = 'email@pointme.test'`); fresh();
+  await page.setViewportSize(PHONE);
+  await page.goto('/login?lang=en&next=/app/alerts');
+  await look(page, 'login-password');
+  await enter('quiet hens 7');
+  await expect(page.locator('p[role=alert]')).toHaveText('The email address or the password is not right.');
+  await page.getByRole('button', { name: 'New here? Make an account' }).click();
+  await expect(page.getByLabel('Email address')).toHaveValue('email@pointme.test'); // Not typed twice.
+  await page.getByLabel('Password', { exact: true }).fill('password123');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(page.locator('p[role=alert]')).toHaveText('That password is easy to guess. Choose another one.');
+  await page.getByRole('button', { name: 'Show the password' }).click();
+  await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
+  await look(page, 'login-join');
+  await page.getByLabel('Password', { exact: true }).fill('quiet hens 7');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await code('Make my account');
+  await page.getByLabel('Your name').fill('Diane Email');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/app\/alerts/);
+  await page.context().clearCookies(); await page.goto('/app/account/settings'); // They come back to the page they wanted.
+  await enter('quiet hens 7');
+  await expect(page).toHaveURL(/\/app\/account\/settings/);
+  // A change ends the other sessions, not this one.
+  fresh(); await page.getByRole('button', { name: 'Change: Password' }).click();
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('New password').fill('a wet road home');
+  await look(page, 'account-password');
+  await code('Save password');
+  await expect(page.getByText('Password saved. Your other devices are signed out.')).toBeVisible();
+  await page.context().clearCookies(); await page.goto('/login?lang=en');
+  await enter('quiet hens 7'); await expect(page.locator('p[role=alert]')).toBeVisible();
+  fresh(); await page.getByRole('button', { name: 'Forgot password?' }).click();
+  await look(page, 'login-forgot');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('New password').fill('three brown cows');
+  await look(page, 'login-forgot-code');
+  await code('Save password');
+  await expect(page).toHaveURL(/\/app$/);
+  await page.context().clearCookies(); await page.goto('/login?lang=en');
+  await enter('three brown cows'); await expect(page).toHaveURL(/\/app$/);
 });
 
 test('Google: the button leads to Google, and an answer this browser did not ask for is refused', async ({ page }) => {
@@ -1278,12 +1357,12 @@ test('navigation: one bar on every page, one tab for each, every link leads some
     await expect(nav.locator('[aria-current]'), path).toHaveCount(1); await expect(nav.locator('[aria-current]'), path).toContainText(tab);
     await expect(me.getByRole('heading', { level: 1 }).or(me.locator('main h2')).first(), path).toBeVisible();
     for (const [width, height] of [[320, 640], [360, 740], [768, 1024], [1024, 768], [1280, 800]] as const) {
-      await me.setViewportSize({ width, height }); expect(await wide(), `${path} at ${width}`).toEqual([]);
+      await me.setViewportSize({ width, height }); await expect.poll(wide, `${path} at ${width}`).toEqual([]);
       const bar = (await me.locator('header').boundingBox())!; expect(bar.height, `${path} at ${width}`).toBeLessThanOrEqual(60); expect(bar.width).toBe(width);
       const box = (await nav.boundingBox())!; if (width < 768) expect(Math.round(box.y + box.height), `the tabs are at the bottom at ${width}`).toBe(height); else expect(box.y).toBeGreaterThanOrEqual(bar.y - 1);
     }
     // Twice the text size, as a person with weak eyes sets it.
-    await me.setViewportSize(PHONE); await me.addStyleTag({ content: 'html{font-size:200%}' }); expect(await wide(), `${path} with large text`).toEqual([]);
+    await me.setViewportSize(PHONE); await me.addStyleTag({ content: 'html{font-size:200%}' }); await expect.poll(wide, `${path} with large text`).toEqual([]); // The page needs a moment to notice its new width.
     for (const href of await me.locator('a[href^="/"]').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))) if (!found.has(href)) found.set(href, path);
   }
   const dead: string[] = [];
@@ -1304,6 +1383,7 @@ test('navigation: one bar on every page, one tab for each, every link leads some
   await ask.getByRole('button', { name: 'Cancel' }).click(); await expect(ask).toBeHidden(); await expect(me).toHaveURL(/account$/);
   await me.getByRole('button', { name: 'Sign out' }).click(); await ask.getByRole('button', { name: 'Sign out' }).click(); await expect(me).toHaveURL(`${SITE}/`);
   await me.goto('/app/account/settings/display'); await expect(me).toHaveURL(/\/login\?next=/);
+  await me.getByRole('button', { name: 'Email me a code' }).click();
   await me.getByLabel('Email address').fill(mail('0780000006')); await me.getByRole('button', { name: 'Send code' }).click();
   await me.getByLabel('6-digit code').fill(CODE); await me.getByRole('button', { name: 'Sign in' }).click(); await expect(me).toHaveURL(/settings\/display$/);
 });

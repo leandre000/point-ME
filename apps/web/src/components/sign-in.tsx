@@ -1,10 +1,11 @@
 'use client';
-import { askUntilAnswered, type MeView, type SiteView } from '@pointme/shared';
+import { askUntilAnswered, PASSWORD_MIN, passwordProblem, SUPER_PASSWORD_MIN, type MeView, type SiteView } from '@pointme/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/me';
-import { ErrorNote, useAction, useEarlyForm } from './ui';
+import { CodeField, PasswordField } from './password';
+import { ErrorNote, Notice, useAction, useEarlyForm } from './ui';
 
 /** Whether Google is switched on. Off until the server answers, so no button appears that cannot work. Email is always there. */
 export function useSite(): SiteView {
@@ -15,35 +16,66 @@ export function useSite(): SiteView {
 
 const WAIT = 60; // The server sends one code a minute to each address.
 
-/** Emails a code and checks it. The same steps sign in and make a new account. `add` puts the address on the account that is signed in. */
-export function CodeForm({ add = false, onSent, onDone }: { add?: boolean; onSent?: (sent: boolean) => void; onDone: () => Promise<void> | void }) {
+/** What the code is for. `join` and `forgot` end the same way on the server: the code proves the address, then the password is kept. */
+type Way = 'code' | 'join' | 'forgot' | 'add' | 'mine';
+const DONE = { code: 'signIn', join: 'joinDone', forgot: 'savePassword', add: 'confirmCode', mine: 'savePassword' } as const;
+
+/** Emails a code and checks it. `add` puts the address on the account that is signed in, `mine` gives that account a password. */
+export function CodeForm({ way = 'code', email = '', min = PASSWORD_MIN, onEmail, onSent, onDone }: { way?: Way; email?: string; min?: number; onEmail?: (email: string) => void; onSent?: (sent: boolean) => void; onDone: () => Promise<void> | void }) {
   const { t, locale } = useT();
   const { busy, error, setError, run } = useAction();
-  const [to, setTo] = useState('');
+  const [to, setTo] = useState(email);
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [wait, setWait] = useState(0);
   const form = useRef<HTMLFormElement>(null);
   const ready = useEarlyForm(form, { email: setTo });
   useEffect(() => { if (!wait) return; const id = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(id); }, [wait]);
+  const inside = way === 'add' || way === 'mine';
+  const change = (v: string) => { setTo(v); onEmail?.(v); };
   const show = (on: boolean) => { setSent(on); setCode(''); onSent?.(on); };
-  const ask = async () => { await api('POST', add ? '/me/contact' : '/auth/otp', { email: to, locale }); setWait(WAIT); show(true); };
+  const ask = async () => { await api('POST', inside ? '/me/contact' : '/auth/otp', { email: to, locale }); setWait(WAIT); show(true); };
   const submit = () => run(async () => {
+    // Said before a code is sent or used. The server decides again.
+    const problem = way === (sent ? 'forgot' : 'join') || (sent && way === 'mine') ? passwordProblem(password, { email: to, min }) : null;
+    if (problem) { setError(problem); return; }
     if (!sent) return ask();
-    await api('POST', add ? '/me/contact/verify' : '/auth/verify', { email: to, code });
+    if (way === 'mine') await api('POST', '/me/password', { code, password });
+    else await api('POST', way === 'add' ? '/me/contact/verify' : way === 'code' ? '/auth/verify' : '/auth/password/set', { email: to, code, ...(way === 'join' || way === 'forgot' ? { password } : {}) });
     await onDone();
   });
   return (
     <form method="post" ref={form} className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      {/* A pasted code may hold a space or a dash, so the length is cut after cleaning, not by the browser. */}
-      {sent ? <div key="code" className="grid gap-2"><label className="grid gap-2 font-medium"><span className="break-words">{t('codeSent', { to })}</span><input className="field text-2xl tracking-[.3em]" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus required /></label><p className="text-sm text-quiet">{t('codeSpam')}</p></div>
-        : <label key="email" className="grid gap-2 font-medium">{t('emailAddress')}<input className="field" type="email" name="email" autoComplete="email" maxLength={254} value={to} onChange={(e) => setTo(e.target.value)} required /></label>}
+      {sent ? <div key="code" className="grid gap-2"><CodeField label={t('codeSent', { to })} value={code} onChange={setCode} /><p className="text-sm text-quiet">{t('codeSpam')}</p></div>
+        : way === 'mine' ? <p className="text-sm text-quiet">{t('forgotHint')}</p>
+        : <label key="email" className="grid gap-2 font-medium">{t('emailAddress')}<input className="field" type="email" name="email" autoComplete="email" maxLength={254} value={to} onChange={(e) => change(e.target.value)} required /></label>}
+      {way === 'join' && !sent && <PasswordField label={t('password')} value={password} onChange={setPassword} fresh />}
+      {sent && (way === 'forgot' || way === 'mine') && <><input type="email" autoComplete="username" value={to} readOnly hidden /><PasswordField label={t('newPassword')} value={password} onChange={setPassword} fresh min={min} /></>}
       <ErrorNote code={error} />
-      <button className="btn btn-main" disabled={busy || !ready}>{busy ? t('loading') : t(!sent ? 'sendCode' : add ? 'confirmCode' : 'signIn')}</button>
+      <button className="btn btn-main" disabled={busy || !ready}>{busy ? t('loading') : t(sent ? DONE[way] : 'sendCode')}</button>
       {sent && <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm font-medium">
-        <button type="button" className="min-h-11 text-accent" onClick={() => { show(false); setError(null); }}>{t('otherEmail')}</button>
+        {way === 'mine' ? <span /> : <button type="button" className="min-h-11 text-accent" onClick={() => { show(false); setError(null); }}>{t('otherEmail')}</button>}
         {wait ? <span className="text-quiet">{t('sendAgainIn', { n: wait })}</span> : <button type="button" className="min-h-11 text-accent" disabled={busy} onClick={() => void run(ask)}>{t('sendAgain')}</button>}
       </div>}
+    </form>
+  );
+}
+
+/** Email and password. */
+export function PasswordForm({ email, onEmail, onForgot, onDone }: { email: string; onEmail: (email: string) => void; onForgot: () => void; onDone: () => void }) {
+  const { t } = useT();
+  const { busy, error, run } = useAction();
+  const [password, setPassword] = useState('');
+  const form = useRef<HTMLFormElement>(null);
+  const ready = useEarlyForm(form, { email: onEmail, password: setPassword });
+  return (
+    <form method="post" ref={form} className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', '/auth/password', { email, password }); onDone(); }); }}>
+      <label className="grid gap-2 font-medium">{t('emailAddress')}<input className="field" type="email" name="email" autoComplete="username" maxLength={254} value={email} onChange={(e) => onEmail(e.target.value)} required /></label>
+      <PasswordField label={t('password')} value={password} onChange={setPassword} />
+      <button type="button" className="-mt-2 min-h-11 justify-self-start text-sm font-medium text-accent" disabled={!ready} onClick={onForgot}>{t('forgotPassword')}</button>
+      <ErrorNote code={error} />
+      <button className="btn btn-main" disabled={busy || !ready}>{t(busy ? 'loading' : 'signIn')}</button>
     </form>
   );
 }
@@ -80,12 +112,16 @@ export function WaysIn({ error }: { error: string | null }) {
   const { me, reload } = useMe();
   const site = useSite();
   const [open, setOpen] = useState(false);
+  const [setting, setSetting] = useState(false);
+  const [saved, setSaved] = useState(false);
   return (
     <section className="card grid gap-2"><h2 className="text-2xl">{t('waysIn')}</h2>{!(me.loginEmail && me.google) && site.google && <p className="text-quiet">{t('waysInHint')}</p>}
       <ErrorNote code={error} />
       <ul className="divide-y divide-line">
         <li className="grid gap-4 py-3"><div className="flex flex-wrap items-center justify-between gap-3"><span className="min-w-0"><span className="block font-medium">{t('byEmail')}</span><span className="block break-words text-sm text-quiet">{me.loginEmail ?? t('notAdded')}</span></span><button type="button" className="btn btn-line shrink-0" aria-expanded={open} aria-label={`${t(me.loginEmail ? 'change' : 'add')}: ${t('byEmail')}`} onClick={() => setOpen(!open)}>{t(open ? 'goBack' : me.loginEmail ? 'change' : 'add')}</button></div>
-          {open && <CodeForm add onDone={async () => { await reload(); setOpen(false); }} />}</li>
+          {open && <CodeForm way="add" onDone={async () => { await reload(); setOpen(false); }} />}</li>
+        {me.hasPassword !== undefined && <li className="grid gap-4 py-3"><div className="flex flex-wrap items-center justify-between gap-3"><span className="min-w-0"><span className="block font-medium">{t('password')}</span><span className="block text-sm text-quiet">{t(me.hasPassword ? 'passwordOn' : me.loginEmail ? 'notAdded' : 'passwordNeedsEmail')}</span></span>{me.loginEmail && <button type="button" className="btn btn-line shrink-0" aria-expanded={setting} aria-label={`${t(me.hasPassword ? 'change' : 'add')}: ${t('password')}`} onClick={() => { setSetting(!setting); setSaved(false); }}>{t(setting ? 'goBack' : me.hasPassword ? 'change' : 'add')}</button>}</div>
+          {setting && me.loginEmail && <CodeForm way="mine" email={me.loginEmail} min={me.role === 'super' ? SUPER_PASSWORD_MIN : PASSWORD_MIN} onDone={async () => { await reload(); setSetting(false); setSaved(true); }} />}{saved && <Notice tone="info">{t('passwordSaved')}</Notice>}</li>}
         {(site.google || me.google) && <li className="flex flex-wrap items-center justify-between gap-3 py-3"><span><span className="block font-medium">Google</span><span className="block text-sm text-quiet">{t(me.google ? 'connected' : 'notAdded')}</span></span>{!me.google && <GoogleLink href="/login/google?add=1">{t('add')}<span className="sr-only">: Google</span></GoogleLink>}</li>}
       </ul>
     </section>

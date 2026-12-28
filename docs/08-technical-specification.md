@@ -89,6 +89,9 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | otp_codes | Hashed code, tries, expiry | One for each phone number or email address |
 | google_codes | What Google said about someone, for two minutes | One-time, hashed |
 | refresh_tokens | Hashed token, session family | |
+| passwords | Argon2id hash, whether it is long enough for a super admin, when it changed | One for each user. Never read together with the user |
+| password_tries | Tries in the last quarter of an hour | Keyed hash of the address or the visitor |
+| staff_devices | Phones and browsers where a super admin opened the staff pages | Hashed token, removed when the password changes |
 | push_tokens | Device address for alerts | |
 | audit_logs | Who did what, when | Never edited by the app |
 

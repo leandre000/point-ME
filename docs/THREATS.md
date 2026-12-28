@@ -7,6 +7,11 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 | Threat | What stops it | Test |
 |---|---|---|
 | Guessing a code | 5 tries for each code, which lives for 5 minutes, one code a minute, limits for each address and visitor | API: sign-in, email limits |
+| Guessing a password | 10 tries for each address and 60 for each visitor in 15 minutes, counted before the check, also for addresses without an account. A code by email still works | API: passwords |
+| Finding out who has an account | The same answer, after the same work, for a wrong password, no password and no account | API: passwords |
+| Stealing the stored passwords | Argon2id with its own salt for each, in a table no other query reads. Never in a log or an export | API: passwords |
+| Putting a password on somebody else's account | A code to that address comes first. An old password ends every other session and an email tells the owner | API: passwords |
+| A stolen session or Google account of the super admin | The staff pages want a password of 14 characters, and a code on a new device. An email reports each new device | API: the door of the staff pages. Browser: staff actions |
 | Using a stolen session for long | 15 minutes for each access token. A refresh token works once, and a second use ends the session everywhere | API: refresh tokens |
 | Inventing or changing a token | Signed tokens, one allowed method | API: a token with a changed signature |
 | The shared test code opening a real account | It works only for the listed test addresses. The server does not start if the super admin is one of them | API: sandbox. Unit: config |
@@ -73,7 +78,7 @@ The first ZAP scan ran the same day. The attack on a copy of the API found nothi
 | A04 Cryptographic failures | HTTPS only. Codes and refresh tokens are stored as hashes. Backups are encrypted | `attack.mjs`, restore drill |
 | A05 Injection | Values never become part of a query. React writes text as text | ZAP attacks a copy of the API, `attack.mjs` |
 | A06 Insecure design | This list, rounded places, limits for each person and visitor | API: limits, places |
-| A07 Authentication failures | 5 tries for each code, short sessions, a refresh token works once | API: sign-in, refresh tokens |
+| A07 Authentication failures | 5 tries for each code, limits on passwords, Argon2id, short sessions, a refresh token works once | API: sign-in, refresh tokens |
 | A08 Data integrity | Payments are asked at MTN, not believed. The record of staff actions cannot change | API: billing, audit log |
 | A09 Logging and alerting | Errors without personal data, a System page, an issue after a failed live check | API: errors |
 | A10 Errors handled badly | Every failure has its own answer. A failed alert or email never breaks the action | API: errors. The scan checks that no error of our own appeared |

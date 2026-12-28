@@ -9,6 +9,8 @@ import { TodayController } from './admin/today.js';
 import { AdminController } from './admin/admin.js';
 import { AlertsController, AlertsService } from './alerts/alerts.js';
 import { AuthController, AuthService, SignInController } from './auth/auth.js';
+import { PasswordService } from './auth/passwords.js';
+import { StaffDoor, StaffDoorController } from './auth/staff-door.js';
 import { BillingController, BillingService } from './billing/billing.js';
 import { ProfilesController, ProfilesService, PublicProfilesController, StaffProfilesController } from './profiles/profiles.js';
 import { ChecksController, ChecksService, StaffChecksController } from './checks/checks.js';
@@ -54,9 +56,9 @@ class SiteController { @Get() site() { return { sandbox: isSandbox(), email: can
     JwtModule.registerAsync({ useFactory: () => ({ secret: config().JWT_SECRET, signOptions: { expiresIn: '15m' } }) }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
   ],
-  controllers: [InvitesController, PublicInvitesController, StaffInvitesController, ProfilesController, PublicProfilesController, StaffProfilesController, ChecksController, StaffChecksController, HealthController, ProblemsController, SiteController, AuthController, SignInController, WaitsController, BlocksController, FaceController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController, StaffController, TodayController, SupportController, SupportInboxController],
+  controllers: [InvitesController, PublicInvitesController, StaffInvitesController, ProfilesController, PublicProfilesController, StaffProfilesController, ChecksController, StaffChecksController, HealthController, ProblemsController, SiteController, StaffDoorController, AuthController, SignInController, WaitsController, BlocksController, FaceController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController, StaffController, TodayController, SupportController, SupportInboxController],
   providers: [
-    AuthGuard, InvitesService, ProblemsService, AuthService, WaitsService, BlocksService, FaceService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService, SupportService, ChecksService, ProfilesService,
+    AuthGuard, InvitesService, ProblemsService, PasswordService, StaffDoor, AuthService, WaitsService, BlocksService, FaceService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService, SupportService, ChecksService, ProfilesService,
     { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter }, { provide: APP_INTERCEPTOR, useClass: CatalogInterceptor },
   ],
 })

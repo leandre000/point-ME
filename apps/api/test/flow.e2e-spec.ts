@@ -587,7 +587,7 @@ describe('roles', () => {
   };
   const DANGEROUS = ['POST /admin/reports/:id/resolve', 'POST /admin/people/:id/suspend', 'POST /admin/people/:id/restore', 'POST /admin/people/:id/role', 'POST /admin/export/:table'];
   const ORDER = ['member', 'support', 'admin', 'super'] as const;
-  const withRole = async (role: (typeof ORDER)[number], name: string = role) => { const p = await login(name); await db.query('UPDATE users SET role = $2, "isAdmin" = $3 WHERE id = $1', [p.id, role, role === 'admin' || role === 'super']); return p; };
+  const withRole = async (role: (typeof ORDER)[number], name: string = role) => { const p = await login(name); await db.query('UPDATE users SET role = $2, "isAdmin" = $3 WHERE id = $1', [p.id, role, role === 'admin' || role === 'super']); await db.query('UPDATE refresh_tokens SET "staffAt" = now() WHERE "userId" = $1', [p.id]); return p; };
   const roleNow = async (id: string) => (await db.query('SELECT role, "isAdmin" FROM users WHERE id = $1', [id]))[0];
   const older = (p: Actor) => db.query(`UPDATE refresh_tokens SET "signedInAt" = now() - interval '31 minutes' WHERE "userId" = $1`, [p.id]);
   const why = { reason: 'Because of a test' };
@@ -621,6 +621,7 @@ describe('roles', () => {
     expect((await owner.get('/me')).body).toMatchObject({ role: 'super', isAdmin: true });
     expect(await db.query(`SELECT data FROM audit_logs WHERE action = 'role.changed' AND "targetId" = $1`, [owner.id])).toHaveLength(1);
     expect(await roleNow((await signIn('else@example.com')).id)).toEqual({ role: 'member', isAdmin: false });
+    expect((await owner.get('/admin/staff').expect(403)).body.code).toBe('STAFF_LOCKED'); await db.query('UPDATE refresh_tokens SET "staffAt" = now() WHERE "userId" = $1', [owner.id]);
     await owner.post(`/admin/people/${typed.id}/role`, { role: 'super', ...why }).expect(422); // Nobody can give it.
   });
   it('lets only the super admin change staff, with a reason, in the record', async () => {

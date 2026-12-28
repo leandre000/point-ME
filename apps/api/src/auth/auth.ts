@@ -3,19 +3,20 @@ import { JwtService } from '@nestjs/jwt';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { googleFinishSchema, googleStartSchema, refreshSchema, requestOtpSchema, verifyOtpSchema, type Contact, type Locale, type SessionView, type Tokens } from '@pointme/shared';
+import { googleFinishSchema, googleStartSchema, myPasswordSchema, passwordProblem, passwordSetSchema, passwordSignInSchema, refreshSchema, requestOtpSchema, SUPER_PASSWORD_MIN, t, verifyOtpSchema, type Contact, type Locale, type MyPassword, type PasswordSet, type PasswordSignIn, type SessionView, type Tokens } from '@pointme/shared';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { In, IsNull, MoreThan, Repository } from 'typeorm';
 import { CurrentUser, Public, SessionId } from '../common/auth.js';
 import { deviceName } from '../common/device.js';
 import { AppError, visitor, ZBody, ZQuery } from '../common/http.js';
-import { asRole, isNamedSuperAdmin } from '../common/roles.js';
+import { asRole, isNamedSuperAdmin, roleOf } from '../common/roles.js';
 import { config, webUrl } from '../config.js';
-import { AuditLog, GoogleCode, OtpCode, PushToken, RefreshToken, User } from '../db/entities.js';
+import { AuditLog, GoogleCode, OtpCode, PushToken, RefreshToken, StaffDevice, User } from '../db/entities.js';
 import { EmailBudget } from '../integrations/email-budget.js';
 import { EmailService, GoogleService, SmsService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
+import { PasswordService } from './passwords.js';
 
 const MIN = 60_000;
 const TRIES = { default: { limit: 30, ttl: 10 * MIN } }, CHECKS = { default: { limit: 60, ttl: 10 * MIN } };
@@ -30,7 +31,7 @@ const clash = (e: unknown) => (e as { code?: string } | null)?.code === '23505';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly jwt: JwtService, private readonly sms: SmsService, private readonly mail: EmailService, private readonly budget: EmailBudget, private readonly google: GoogleService, private readonly live: RealtimeGateway, @InjectRepository(PushToken) private readonly pushes: Repository<PushToken>, @InjectRepository(OtpCode) private readonly otps: Repository<OtpCode>, @InjectRepository(GoogleCode) private readonly googles: Repository<GoogleCode>, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(RefreshToken) private readonly refresh: Repository<RefreshToken>) {}
+  constructor(private readonly passwords: PasswordService, private readonly jwt: JwtService, private readonly sms: SmsService, private readonly mail: EmailService, private readonly budget: EmailBudget, private readonly google: GoogleService, private readonly live: RealtimeGateway, @InjectRepository(PushToken) private readonly pushes: Repository<PushToken>, @InjectRepository(OtpCode) private readonly otps: Repository<OtpCode>, @InjectRepository(GoogleCode) private readonly googles: Repository<GoogleCode>, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(RefreshToken) private readonly refresh: Repository<RefreshToken>) {}
 
   /** With a user, the code only adds the contact to that account. It cannot sign anyone in, and a sign-in code cannot add. */
   async requestOtp(c: Contact & { locale?: Locale }, from: string, addTo?: string): Promise<{ sent: true }> {
@@ -48,7 +49,7 @@ export class AuthService {
     return { sent: true };
   }
 
-  private async useCode(to: string, code: string, addTo?: string): Promise<void> {
+  async useCode(to: string, code: string, addTo?: string): Promise<void> {
     // Count the attempt first, atomically, so parallel guesses cannot beat the limit.
     const counted = await this.otps.createQueryBuilder().update().set({ attempts: () => '"attempts" + 1' }).where('phone = :to AND attempts < 5 AND "expiresAt" > now()', { to }).execute();
     const row = counted.affected ? await this.otps.findOneBy({ phone: to }) : null;
@@ -63,6 +64,52 @@ export class AuthService {
     await this.useCode(to, code);
     await this.users.createQueryBuilder().insert().values(c.phone !== undefined ? { phone: to } : { loginEmail: to, email: to }).orIgnore().execute();
     return this.enter(await this.users.findOneByOrFail(c.phone !== undefined ? { phone: to } : { loginEmail: to }), device);
+  }
+
+  // Passwords. The code by email always proves the address first, so nobody can put a password on somebody else's account.
+
+  /** The same answer for a wrong password, an address without an account and an account without a password. */
+  async passwordSignIn(b: PasswordSignIn, from: string, device: string): Promise<Tokens> {
+    await this.passwords.countTry(b.email, from);
+    const user = await this.users.findOneBy({ loginEmail: b.email });
+    if (!await this.passwords.matches(user?.id ?? null, b.password) || !user) throw new AppError(401, 'PASSWORD_WRONG', 'The email address or the password is not right.');
+    await this.passwords.forgive(b.email, from);
+    return this.enter(user, device);
+  }
+  /** Joining, and a new password for someone who forgot it. What the person learns about an existing account, they learn after proving the address. */
+  async passwordSet(b: PasswordSet, device: string): Promise<Tokens> {
+    this.goodPassword(b.password, { email: b.email });
+    await this.useCode(b.email, b.code);
+    await this.users.createQueryBuilder().insert().values({ loginEmail: b.email, email: b.email }).orIgnore().execute();
+    const user = await this.users.findOneByOrFail({ loginEmail: b.email });
+    if (user.suspendedAt) return this.enter(user, device); // Refuses.
+    await this.keepPassword(user, b.password, null);
+    return this.enter(user, device);
+  }
+  /** From Settings. A super admin needs a longer one, which opens the staff pages. */
+  async myPassword(user: User, b: MyPassword, sessionId: string | null): Promise<void> {
+    if (!user.loginEmail) throw new AppError(409, 'ACCOUNT_STATE', 'Add your email address first.');
+    this.goodPassword(b.password, { email: user.loginEmail, name: user.name, ...(roleOf(user) === 'super' ? { min: SUPER_PASSWORD_MIN } : {}) });
+    await this.useCode(user.loginEmail, b.code, user.id);
+    await this.keepPassword(user, b.password, sessionId);
+  }
+  goodPassword(password: string, about: Parameters<typeof passwordProblem>[1]): void {
+    const problem = passwordProblem(password, about);
+    if (problem) throw new AppError(422, problem, 'Choose another password.');
+  }
+  /** A changed password ends every other session. The staff pages then ask for the new one, and every device counts as new. */
+  async keepPassword(user: User, password: string, sessionId: string | null): Promise<void> {
+    const before = await this.passwords.of(user.id);
+    await this.passwords.save(this.users.manager, user.id, password);
+    if (before) { await this.signOutOthers(user.id, sessionId); await this.refresh.update({ userId: user.id }, { staffAt: null }); await this.users.manager.delete(StaffDevice, { userId: user.id }); }
+    if (before || user.name) void this.tellByEmail(user, 'password');
+  }
+  /** Something about the account changed. A mail that fails never stops the person. */
+  async tellByEmail(user: User, what: 'password' | 'device', device = ''): Promise<void> {
+    if (!user.loginEmail || this.mail.isTest(user.loginEmail)) return;
+    const when = new Date().toLocaleString('en-GB', { timeZone: 'Africa/Kigali', dateStyle: 'medium', timeStyle: 'short' });
+    const [subject, text] = what === 'password' ? ['mailPasswordSubject', 'mailPasswordText'] as const : ['mailDeviceSubject', 'mailDeviceText'] as const;
+    try { await this.budget.count(); await this.mail.send(user.loginEmail, t(user.locale, subject), `${t(user.locale, text, { when, device: device || '?', url: `${webUrl()}/login` })}\n\nPointMe`); } catch { /* The change itself is done. */ }
   }
 
   /** Adds a proven phone number or email address to the account, or replaces the one it had. */
@@ -124,9 +171,9 @@ export class AuthService {
     return this.issue(user.id, randomUUID(), device, new Date());
   }
 
-  private async issue(userId: string, familyId: string, device: string, signedInAt: Date | null): Promise<Tokens> {
+  private async issue(userId: string, familyId: string, device: string, signedInAt: Date | null, staffAt: Date | null = null): Promise<Tokens> {
     const refreshToken = randomBytes(32).toString('base64url');
-    await this.refresh.insert({ tokenHash: hash(refreshToken), familyId, userId, device, signedInAt, expiresAt: new Date(Date.now() + 30 * 24 * 60 * MIN), usedAt: null });
+    await this.refresh.insert({ tokenHash: hash(refreshToken), familyId, userId, device, signedInAt, staffAt, expiresAt: new Date(Date.now() + 30 * 24 * 60 * MIN), usedAt: null });
     return { accessToken: await this.jwt.signAsync({ sub: userId, sid: familyId }), refreshToken };
   }
 
@@ -137,7 +184,7 @@ export class AuthService {
     if (!row || row.expiresAt < new Date()) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in again.');
     const claimed = await this.refresh.update({ tokenHash, usedAt: IsNull() }, { usedAt: new Date() });
     if (!claimed.affected) { await this.refresh.delete({ familyId: row.familyId }); throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in again.'); }
-    return this.issue(row.userId, row.familyId, row.device, row.signedInAt);
+    return this.issue(row.userId, row.familyId, row.device, row.signedInAt, row.staffAt);
   }
 
   async logout(token: string): Promise<void> {
@@ -174,6 +221,8 @@ export class AuthController {
   @Get('google/start') @Redirect() @Header('cache-control', 'no-store') @Throttle(CHECKS) async start(@ZQuery(googleStartSchema) q: { challenge: string; to: 'web' | 'app' }) { return { url: await this.auth.googlePage(q) }; }
   @Get('google/callback') @Redirect() @Header('cache-control', 'no-store') @Throttle(CHECKS) async back(@Query() q: Record<string, unknown>) { return { url: await this.auth.googleBack(q) }; }
   @Post('google') @HttpCode(200) @Throttle(CHECKS) google(@ZBody(googleFinishSchema) b: { code: string; verifier: string }, @Req() req: Request) { return this.auth.googleSignIn(b, deviceName(req.headers)); }
+  @Post('password') @HttpCode(200) @Throttle(CHECKS) password(@ZBody(passwordSignInSchema) b: PasswordSignIn, @Req() req: Request) { return this.auth.passwordSignIn(b, visitor(req), deviceName(req.headers)); }
+  @Post('password/set') @HttpCode(200) @Throttle(CHECKS) passwordSet(@ZBody(passwordSetSchema) b: PasswordSet, @Req() req: Request) { return this.auth.passwordSet(b, deviceName(req.headers)); }
   @Post('refresh') @HttpCode(200) rotate(@ZBody(refreshSchema) b: { refreshToken: string }) { return this.auth.rotate(b.refreshToken); }
   @Post('logout') @HttpCode(204) logout(@ZBody(refreshSchema) b: { refreshToken: string }) { return this.auth.logout(b.refreshToken); }
 }
@@ -185,6 +234,7 @@ export class SignInController {
   @Post('contact') @HttpCode(200) @Throttle(TRIES) request(@CurrentUser() u: User, @ZBody(requestOtpSchema) b: Contact & { locale?: Locale }, @Req() req: Request) { return this.auth.requestOtp({ ...b, locale: b.locale ?? u.locale }, visitor(req), u.id); }
   @Post('contact/verify') @HttpCode(204) @Throttle(CHECKS) verify(@CurrentUser() u: User, @ZBody(verifyOtpSchema) b: Contact & { code: string }) { return this.auth.addContact(u, b, b.code); }
   @Post('google') @HttpCode(204) @Throttle(CHECKS) google(@CurrentUser() u: User, @ZBody(googleFinishSchema) b: { code: string; verifier: string }) { return this.auth.addGoogle(u, b); }
+  @Post('password') @HttpCode(204) @Throttle(CHECKS) password(@CurrentUser() u: User, @SessionId() sid: string | null, @ZBody(myPasswordSchema) b: MyPassword) { return this.auth.myPassword(u, b, sid); }
   @Get('sessions') sessions(@CurrentUser() u: User, @SessionId() sid: string | null) { return this.auth.sessions(u.id, sid); }
   /** Everywhere but here. */
   @Delete('sessions') @HttpCode(204) endOthers(@CurrentUser() u: User, @SessionId() sid: string | null) { return this.auth.signOutOthers(u.id, sid); }

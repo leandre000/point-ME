@@ -1,10 +1,10 @@
 import type { StaffJobRow, StaffPersonRow, TodayView } from '@pointme/shared';
 import { describe, expect, it } from 'vitest';
-import { db, finish, job, KIMIRONKO, login, matched, NOBODY, useServer, worker, type Actor } from './kit.js';
+import { db, finish, job, KIMIRONKO, login, matched, NOBODY, openStaffPages, useServer, worker, type Actor } from './kit.js';
 
 useServer();
 const make = (p: Actor, role: string) => db.query('UPDATE users SET role = $2, "isAdmin" = $3 WHERE id = $1', [p.id, role, role === 'admin' || role === 'super']);
-const staffMember = async (name: string, role: 'support' | 'admin' | 'super') => { const p = await login(name); await make(p, role); return p; };
+const staffMember = async (name: string, role: 'support' | 'admin' | 'super') => { const p = await login(name); await make(p, role); await openStaffPages(p.id); return p; };
 const near = `lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}`;
 
 describe('a staff account', () => {

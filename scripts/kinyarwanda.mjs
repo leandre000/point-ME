@@ -13,7 +13,7 @@ const LANGS = ['en', 'rw', 'fr'];
 /** Words people may type in a search. They are never shown, so there is nothing to review. */
 const HIDDEN = new Set(['keywords', 'words']);
 /** The texts people see most: first screens, posting a job, choosing, working. They come first in the sheet. */
-const MOST_SEEN = ['text.tagline', 'text.intro', 'site.lead', 'site.search', 'site.go', 'text.signIn', 'text.signInHint', 'text.sendCode', 'text.needHelp', 'text.offerHelp', 'text.describe', 'text.ownWords', 'text.kindOfWork', 'text.when', 'text.wouldPay', 'text.guideHint', 'text.exactPlace', 'text.placeHint', 'text.post', 'text.asking',
+const MOST_SEEN = ['text.tagline', 'text.intro', 'site.lead', 'site.search', 'site.go', 'text.signIn', 'text.signInHint', 'text.emailCode', 'text.joinNew', 'text.forgotPassword', 'text.passwordHint', 'text.sendCode', 'text.needHelp', 'text.offerHelp', 'text.describe', 'text.ownWords', 'text.kindOfWork', 'text.when', 'text.wouldPay', 'text.guideHint', 'text.exactPlace', 'text.placeHint', 'text.post', 'text.asking',
   'text.statusOpen', 'text.offers', 'text.chooseWho', 'text.accept', 'text.confirmAccept', 'text.statusMatched', 'text.call', 'text.chat', 'text.done', 'text.bothConfirm', 'text.howWasIt', 'text.sendReview', 'text.jobsNear', 'text.offerSkills', 'text.offerSkillsHint', 'text.sendOffer', 'text.plan', 'text.alerts', 'text.waking', 'text.safety'];
 const rank = (key) => { const i = MOST_SEEN.indexOf(key.replace(/^[^:]*:/, '')); return i < 0 ? MOST_SEEN.length : i; };
 const slash = (p) => p.replaceAll('\\', '/');

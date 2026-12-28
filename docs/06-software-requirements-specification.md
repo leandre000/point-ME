@@ -211,6 +211,8 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-138 | Every page after signing in belongs to one marked tab, has a title and a way back, and signing out asks first | Must | Every page and link tested at five widths and with double text |
 | FR-139 | A complaint to Pim gets a kind reply and three questions: which job, what happened, what would help. It goes to our team only when the person agrees, and gives a request number. Pim never promises money back or takes sides | Must | Tested |
 | FR-140 | My requests shows number, topic, status, date and "New answer", never the messages. Each request has its own page by number, only for its owner. People search by number, filter, and cancel an open request after confirming. Staff see it as cancelled and cannot open it again | Must | Tested |
+| FR-141 | People join with Google, or with email, a password and a code. They sign in with a password, Google or a code, choose a new password when they forget it, and add or change one in Settings. A changed password signs out other devices and sends an email. A super admin also gives a password of at least 14 characters to open the staff pages, and a code on a new device | Must | Tested |
+| FR-141 | People join with Google, or with email and password and a code. They sign in with a password, Google or a code, choose a new password when they forget it, and add or change one in Settings. A changed password signs out other devices and sends an email. A super admin also gives a password of at least 14 characters to open the staff pages, and a code on a new device | Must |
 
 ## 4. Quality requirements
 

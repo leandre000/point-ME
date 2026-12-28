@@ -8,6 +8,7 @@ import { JobFilters, type Filters } from '@/components/job-filters';
 import { NearMap, type Around } from '@/components/near-map';
 import { OfferBox } from '@/components/offer-box';
 import { SaveJob } from '@/components/save-job';
+import { StaffDoor } from '@/components/staff/door';
 import { Today } from '@/components/staff/today';
 import { Button, Card, Empty, ErrorNote, Heading, JobCard, Notice, Person, PhotoStrip, ServiceTile, Switcher, T, URGENCY, Waiting } from '@/components/ui';
 import { JobVoice } from '@/components/voice';
@@ -22,7 +23,7 @@ import { useSandbox } from '@/lib/site';
 const TILES = CATEGORIES.filter((x) => x.common).slice(0, 6);
 
 /** Staff start at their own first page. */
-export default function Index() { return isStaff(useSession().me) ? <Today /> : <Home />; }
+export default function Index() { return isStaff(useSession().me) ? <StaffDoor><Today /></StaffDoor> : <Home />; }
 
 function Home() {
   const router = useRouter();

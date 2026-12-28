@@ -10,6 +10,7 @@ import { config } from '../config.js';
 import { JobPhoto, JobVoice } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
 import { ProblemsService } from '../problems/problems.js';
+import { PasswordService } from '../auth/passwords.js';
 import { SupportService } from '../support/support.js';
 import { WaitsService } from '../users/waits.js';
 
@@ -23,7 +24,7 @@ const EVERY = 10 * 60_000;
 export class MaintenanceService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly log = new Logger('Maintenance');
   private timer?: NodeJS.Timeout;
-  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly billing: BillingService, private readonly invites: InvitesService, private readonly storage: StorageService, private readonly waits: WaitsService, private readonly support: SupportService, private readonly problems: ProblemsService, private readonly checks: ChecksService) {}
+  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly billing: BillingService, private readonly invites: InvitesService, private readonly storage: StorageService, private readonly waits: WaitsService, private readonly support: SupportService, private readonly problems: ProblemsService, private readonly checks: ChecksService, private readonly passwords: PasswordService) {}
 
   onApplicationBootstrap() {
     if (config().NODE_ENV === 'test') return;
@@ -35,7 +36,7 @@ export class MaintenanceService implements OnApplicationBootstrap, OnApplication
   onApplicationShutdown() { clearInterval(this.timer); }
 
   async run(): Promise<void> {
-    for (const [name, step] of Object.entries({ problems: () => this.problems.watch(), oldProblems: () => this.problems.forgetOld(), expire: () => this.expireJobs(), reminders: () => this.remind(), checks: () => this.checks.remind(), invites: () => this.invites.settle(), oldChecks: () => this.checks.forgetOld(), payments: () => this.billing.settlePending(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), waits: () => this.waits.forgetOld(), support: () => this.support.sendWaiting(), requests: () => this.support.forgetOld(KEEP_TICKET_DAYS), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
+    for (const [name, step] of Object.entries({ problems: () => this.problems.watch(), oldProblems: () => this.problems.forgetOld(), expire: () => this.expireJobs(), reminders: () => this.remind(), checks: () => this.checks.remind(), invites: () => this.invites.settle(), oldChecks: () => this.checks.forgetOld(), oldTries: () => this.passwords.forgetTries(), payments: () => this.billing.settlePending(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), waits: () => this.waits.forgetOld(), support: () => this.support.sendWaiting(), requests: () => this.support.forgetOld(KEEP_TICKET_DAYS), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
       try { const n = await step(); if (n) this.log.log(JSON.stringify({ step: name, rows: n })); } catch (e) { this.log.error(JSON.stringify({ step: name, error: safeError(e) })); }
     }
   }

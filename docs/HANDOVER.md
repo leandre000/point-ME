@@ -30,11 +30,11 @@ The free API sleeps after 15 minutes. The first request then takes about a minut
 | Worker (plumber) | worker@pointme.test |
 | Second worker | worker2@pointme.test |
 
-There are no passwords. All of these use one sign-in code: open https://dashboard.render.com, choose `pointme-api-staging`, then **Environment**, and show `SANDBOX_CODE`. The addresses do not exist, so nothing is ever sent to them. The tests delete and make the client's account again and again.
+These accounts have no password. Press **Email me a code**. All of them use one sign-in code: open https://dashboard.render.com, choose `pointme-api-staging`, then **Environment**, and show `SANDBOX_CODE`. The addresses do not exist, so nothing is ever sent to them. The tests delete and make the client's account again and again.
 
 Real people can sign in with their own email address or with Google. While the Google app is in testing, only the addresses you listed there can use Google.
 
-You are the super admin: sign in with your own address, then open the staff pages. Only you can give someone a staff role ([RUNBOOK](RUNBOOK.md#make-someone-staff)).
+You are the super admin: sign in with your own address, then open the staff pages. The first time you choose a staff password there, after a code by email. Choose it yourself and tell nobody. Only you can give someone a staff role ([RUNBOOK](RUNBOOK.md#make-someone-staff)).
 
 ## 4. What is new in this round
 

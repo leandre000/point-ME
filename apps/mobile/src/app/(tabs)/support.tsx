@@ -2,6 +2,7 @@ import { space, SUPPORT_STATUSES, ticketName, type AdminTicketRow, type AdminTic
 import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Pressable, View } from 'react-native';
 import { StaffPage, when } from '@/components/staff';
+import { StaffDoor } from '@/components/staff/door';
 import { Button, Card, Chip, ErrorNote, Field, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
@@ -30,7 +31,8 @@ function Ticket({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-export default function Support() {
+export default function Support() { return <StaffDoor><WaitingSupport /></StaffDoor>; }
+function WaitingSupport() {
   const [status, setStatus] = useState<Show>('new');
   const [open, setOpen] = useState<string | null>(null);
   const { data, error, reload } = useApi<AdminTicketRow[]>(`/admin/support?status=${status}`);
