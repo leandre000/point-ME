@@ -112,15 +112,23 @@ for (const run of RUNS) test(`${run.l}, ${run.theme}${run.slow ? ', slow connect
   // The person who hired them opens the private link and endorses them. The worker reads it first.
   const link = await worker.evaluate(async () => ((await (await fetch('/api/me/endorse-link', { method: 'POST' })).json()) as { endorseToken: string }).endorseToken);
   await client.goto(`/app/endorse/${link}`);
-  await client.getByRole('button', { name: s('enClient') }).click();
-  await client.getByRole('button', { name: getCategory('plumbing').label[l], exact: true }).click();
-  await client.getByLabel(s('enNote')).fill('On time and careful (test).');
-  await client.getByRole('button', { name: s('enSend') }).click();
-  await expect(client.getByText(s('enThanks', { name: 'Eric (test)' }))).toBeVisible();
+  const [mayWrite, already] = [client.getByRole('button', { name: s('enClient') }), client.getByText(s('error.ALREADY_ENDORSED'))];
+  await expect(mayWrite.or(already)).toBeVisible();
+  // Each person may endorse once. A run that was cut off leaves its words, and the next one goes on from there. The end of this journey deletes them.
+  if (await mayWrite.isVisible()) {
+    await mayWrite.click();
+    await client.getByRole('button', { name: getCategory('plumbing').label[l], exact: true }).click();
+    await client.getByLabel(s('enNote')).fill('On time and careful (test).');
+    await client.getByRole('button', { name: s('enSend') }).click();
+    // The worker's account stays between runs and keeps the name it has.
+    const { name } = await worker.evaluate(async () => (await (await fetch('/api/me')).json()) as { name: string });
+    await expect(client.getByText(s('enThanks', { name }))).toBeVisible();
+  }
   await worker.goto('/app/work/details');
   const mine = worker.getByRole('region', { name: s('pfEndorsements') });
   await expect(mine.getByText(s('pfHired'))).toBeVisible(); // A finished job proves it.
-  await mine.getByRole('button', { name: s('pfShow') }).click();
+  const show = mine.getByRole('button', { name: s('pfShow') });
+  if (await show.isVisible()) await show.click();
   await expect(mine.getByText(s('pfShown'))).toBeVisible();
   await see(worker, `${mark}-endorsed`);
 
