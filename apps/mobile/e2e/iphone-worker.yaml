@@ -1,0 +1,52 @@
+# iPhone simulator: the worker offers, gets the job and finishes it, then looks at what was earned and signs out.
+# An iPhone has no Back button, so the finger comes in from the left edge.
+appId: rw.pointme.app
+---
+- runScript: { file: other.js, env: { STEP: clientPosts } }
+- launchApp: { clearState: true, clearKeychain: true, permissions: { all: allow } }
+- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- tapOn: "English"
+- extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
+- tapOn: { below: "Email address" }
+- inputText: "worker@pointme.test"
+- retry: # The first tap closes the keyboard.
+    maxRetries: 2
+    commands:
+      - tapOn: "Email address"
+      - tapOn: "Send code"
+- extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
+- inputText: ${CODE}
+- tapOn: "Enter your code"
+- tapOn: "Sign in"
+- extendedWaitUntil: { visible: "Jobs near you", timeout: 60000 }
+- takeScreenshot: iphone-worker-home
+- scrollUntilVisible: { element: "Accept RWF 6,000", centerElement: true } # Not behind the bar at the bottom.
+- waitForAnimationToEnd
+- tapOn: "Accept RWF 6,000"
+- extendedWaitUntil: { notVisible: "Accept RWF 6,000", timeout: 30000 }
+- scrollUntilVisible: { element: "I offer help.*", direction: UP }
+- runScript: { file: other.js, env: { STEP: clientAccepts } }
+- extendedWaitUntil: { visible: ".*In progress.*", timeout: 30000 } # Arrives live.
+- scrollUntilVisible: { element: "Bathroom tap is broken.*", direction: UP }
+- waitForAnimationToEnd
+- tapOn: "Bathroom tap is broken.*"
+- extendedWaitUntil: { visible: "Directions", timeout: 30000 }
+- takeScreenshot: iphone-worker-matched
+- scrollUntilVisible: { element: "Mark as done" }
+- waitForAnimationToEnd
+- tapOn: "Mark as done"
+- tapOn: "(?i)yes"
+- extendedWaitUntil: { visible: "You confirmed.*", timeout: 30000 }
+- runScript: { file: other.js, env: { STEP: clientDone } }
+- extendedWaitUntil: { visible: "All done!", timeout: 30000 }
+- swipe: { start: "1%,50%", end: "90%,50%", duration: 400 }
+- extendedWaitUntil: { visible: "Account.*", timeout: 20000 }
+- tapOn: "Account.*"
+- extendedWaitUntil: { visible: "Finished jobs: .*", timeout: 30000 }
+- waitForAnimationToEnd
+- takeScreenshot: iphone-earned
+- assertNotVisible: "Choose a plan.*"
+- scrollUntilVisible: { element: "Sign out" }
+- waitForAnimationToEnd
+- tapOn: "Sign out"
+- extendedWaitUntil: { visible: "Email address", timeout: 30000 }

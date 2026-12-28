@@ -1,0 +1,75 @@
+name: Security scan
+# ZAP looks at the test site without attacking it, and attacks a copy of the API that lives as long as this job. Never production.
+on:
+  workflow_dispatch:
+  schedule: [{ cron: "41 3 * * 3" }]
+  pull_request:
+    paths: ["scripts/zap*.mjs", ".github/workflows/scan.yml", "apps/api/src/setup.ts", "apps/web/next.config.ts"]
+permissions: { contents: read }
+env: { ZAP: "ghcr.io/zaproxy/zaproxy:stable" }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      API: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
+      WEB: ${{ vars.WEB_URL || 'https://pointme-web-pi.vercel.app' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc }
+      - run: curl -sSf --retry 30 --retry-delay 5 --retry-all-errors --max-time 60 "$API/health/ready"
+      - run: |
+          mkdir -m 777 zap
+          docker run --rm -v "$PWD/zap:/zap/wrk" "$ZAP" zap-baseline.py -t "$WEB" -m 4 -I -J web.json -r web.html
+          docker run --rm -v "$PWD/zap:/zap/wrk" "$ZAP" zap-baseline.py -t "$API/v1/site" -m 1 -I -J api.json -r api.html
+          node scripts/zap.mjs zap/web.json zap/api.json
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: zap-look, path: "zap/*.html", retention-days: 30 }
+  attack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: pointme, POSTGRES_PASSWORD: pointme, POSTGRES_DB: pointme }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U pointme" --health-interval 3s --health-retries 20
+    env: { DATABASE_URL: "postgres://pointme:pointme@localhost:5432/pointme" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - name: Start a copy of the API with made-up people
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @pointme/shared --filter @pointme/api build
+          export JWT_SECRET=$(openssl rand -hex 32) OTP_PEPPER=$(openssl rand -hex 16)
+          pnpm --filter @pointme/api migration:run:prod
+          (cd apps/api && node dist/db/seed.js)
+          SANDBOX_CODE=246810 SANDBOX_EMAILS=client@pointme.test PORT=4000 nohup pnpm --filter @pointme/api start > api.log 2>&1 &
+          for i in $(seq 60); do curl -sf localhost:4000/health/ready && exit 0; sleep 1; done; cat api.log; exit 1
+      - name: Attack it as a signed-in person
+        run: |
+          mkdir -m 777 zap
+          ask() { curl -sf "localhost:4000/v1/auth/$1" -H 'content-type: application/json' -d "$2"; }
+          ask otp '{"email":"client@pointme.test"}'
+          TOKEN=$(ask verify '{"email":"client@pointme.test","code":"246810"}' | jq -r .accessToken)
+          # Without the actions that end the session, or the rest would only find a closed door.
+          curl -sf localhost:4000/docs-json | jq 'del(.paths["/v1/me"].delete, .paths["/v1/auth/logout"], .paths["/v1/me/sessions"].delete, .paths["/v1/me/sessions/{id}"].delete)' > zap/api.json
+          jq '.paths | length' zap/api.json
+          # Slow enough for the API's own limit of 600 requests a minute.
+          docker run --rm --network host -e ZAP_AUTH_HEADER_VALUE="Bearer $TOKEN" -v "$PWD/zap:/zap/wrk" "$ZAP" zap-api-scan.py -t api.json -f openapi -O http://localhost:4000 -I -J attack.json -r attack.html -z "-config scanner.threadPerHost=1 -config scanner.delayInMs=110 -config scanner.maxScanDurationInMins=13"
+          node scripts/zap.mjs zap/attack.json
+      - name: The API must still be up, with no error of its own
+        run: |
+          curl -sf localhost:4000/health/ready
+          psql "$DATABASE_URL" -c 'SELECT what, place, count(*) FROM problems GROUP BY 1, 2 ORDER BY 3 DESC'
+          [ "$(psql "$DATABASE_URL" -Atc 'SELECT count(*) FROM problems')" = 0 ]
+      - if: failure()
+        run: tail -n 60 api.log
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: zap-attack, path: "zap/*.html", retention-days: 30 }

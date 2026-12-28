@@ -1,0 +1,37 @@
+# iPhone simulator: an alert from outside opens the right page although the app is closed. Then the account is deleted.
+appId: rw.pointme.app
+---
+- launchApp: { clearState: true, clearKeychain: true, permissions: { all: allow } }
+- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- tapOn: "English"
+- extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
+- tapOn: { below: "Email address" }
+- inputText: "client@pointme.test"
+- retry: # The first tap closes the keyboard.
+    maxRetries: 2
+    commands:
+      - tapOn: "Email address"
+      - tapOn: "Send code"
+- extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
+- inputText: ${CODE}
+- tapOn: "Enter your code"
+- tapOn: "Sign in"
+- extendedWaitUntil: { visible: "I need help", timeout: 60000 }
+- stopApp
+- waitForAnimationToEnd
+# ios.yml sends the alert again and again while this waits.
+- extendedWaitUntil: { visible: ".*PointMe answered your request.*", timeout: 60000 }
+- takeScreenshot: iphone-alert
+- tapOn: ".*PointMe answered your request.*"
+- extendedWaitUntil: { visible: "You have not written to us yet.*|My requests", timeout: 90000 }
+- takeScreenshot: iphone-alert-opened
+- openLink: "pointme://privacy"
+- runFlow: { when: { visible: "Open" }, commands: [{ tapOn: "Open" }] } # iOS asks before a link opens an app.
+- extendedWaitUntil: { visible: "Privacy and data", timeout: 30000 }
+- scrollUntilVisible: { element: "Delete account" }
+- waitForAnimationToEnd
+- tapOn: "Delete account"
+- extendedWaitUntil: { visible: "Go back", timeout: 10000 }
+- takeScreenshot: iphone-delete
+- tapOn: { text: "Delete account", index: 1 }
+- extendedWaitUntil: { visible: "Email address", timeout: 60000 }

@@ -39,7 +39,7 @@ const schema = z.object({
   /** During the launch: everyone may send offers, and nobody can pay. The owner decides when it starts and ends. */
   PLANS_FREE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   MOMO_BASE_URL: optional, MOMO_SUBSCRIPTION_KEY: optional, MOMO_API_USER: optional, MOMO_API_KEY: optional, MOMO_TARGET_ENV: optional,
-  RESEND_API_KEY: optional, BREVO_API_KEY: optional, EMAIL_FROM: z.string().default('PointMe <onboarding@resend.dev>'),
+  EXPO_ACCESS_TOKEN: optional, RESEND_API_KEY: optional, BREVO_API_KEY: optional, EMAIL_FROM: z.string().default('PointMe <onboarding@resend.dev>'),
   /** What the email plan allows in a day. Brevo's free plan: 300. */
   EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).default(300),
   S3_ENDPOINT: optional, S3_REGION: z.string().default('auto'), S3_BUCKET: optional, S3_ACCESS_KEY_ID: optional, S3_SECRET_ACCESS_KEY: optional,

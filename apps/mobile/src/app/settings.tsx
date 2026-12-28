@@ -1,12 +1,13 @@
 import { ALERT_TYPES, LOCALE_NAMES, LOCALES, sessionsToShow, space, WEB_URL, type AlertType, type BlockedView, type MessageKey, type MeView, type SessionView } from '@pointme/shared';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Linking, Switch, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, AppState, Linking, Switch, View } from 'react-native';
 import { Appearance } from '@/components/appearance';
 import { WaysIn } from '@/components/sign-in';
-import { Button, Card, Chip, ErrorNote, Form, T, Waiting } from '@/components/ui';
+import { Button, Card, Chip, ErrorNote, Form, Notice, T, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
+import { enablePush, pushState } from '@/lib/device';
 import { useAction, useApi } from '@/lib/hooks';
 import { useColors } from '@/lib/look';
 import { useSession } from '@/lib/session';
@@ -24,7 +25,7 @@ export default function Settings() {
     <Form contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 60 }}><T v="title">{t('settings')}</T><ErrorNote code={error} />
       <Card style={{ gap: 12 }}><T v="h2">{t('language')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{LOCALES.map((l) => <Chip key={l} label={LOCALE_NAMES[l]} on={locale === l} onPress={() => void run(async () => { setMe(await api<MeView>('PATCH', '/me', { locale: l })); setLocale(l); })} />)}</View></Card>
       <Appearance />
-      <Card style={{ gap: space.sm }}><T v="h2">{t('phoneAlerts')}</T><T v="small">{t('phoneAlertsHint')}</T>
+      <Card style={{ gap: space.sm }}><T v="h2">{t('phoneAlerts')}</T><T v="small">{t('phoneAlertsHint')}</T><AlertsHere />
         {ALERT_TYPES.map((a) => <View key={a} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.md }}><T style={{ flex: 1 }}>{t(LABEL[a])}</T><Switch accessibilityLabel={t(LABEL[a])} value={!muted.includes(a)} disabled={busy} trackColor={{ false: c.edge, true: c.accent }} thumbColor={c.surface} onValueChange={(on) => void run(async () => setMe(await api<MeView>('PATCH', '/me', { mutedAlerts: on ? muted.filter((x) => x !== a) : [...muted, a] })))} /></View>)}</Card>
       <WaysIn me={me} />
       <Devices />
@@ -34,6 +35,22 @@ export default function Settings() {
           <Chip label={t('help')} icon="help" on={false} onPress={() => router.push('/help')} /><Chip label={t('privacy')} icon="shield" on={false} onPress={() => void Linking.openURL(`${WEB_URL}/privacy?plain=1`)} /><Chip label={t('terms')} on={false} onPress={() => void Linking.openURL(`${WEB_URL}/terms?plain=1`)} /></View></Card>
     </Form>
   );
+}
+
+/** Shown only while this phone stays quiet. Looks again when the person comes back from the phone's settings. */
+function AlertsHere() {
+  const { t } = useSession();
+  const { busy, error, run } = useAction();
+  const [state, setState] = useState<Awaited<ReturnType<typeof pushState>>>(null);
+  useEffect(() => {
+    const look = () => void pushState().then(setState).catch(() => undefined);
+    look();
+    const front = AppState.addEventListener('change', (s) => { if (s === 'active') look(); });
+    return () => front.remove();
+  }, []);
+  if (state !== 'off' && state !== 'blocked') return null;
+  const press = () => run(async () => { if (state === 'blocked') await Linking.openSettings(); else { await enablePush(); setState(await pushState()); } });
+  return <><Notice>{t('alertsOffHere')}</Notice><ErrorNote code={error} /><Button title={t('alertsTurnOn')} icon="bell" busy={busy} onPress={() => void press()} /></>;
 }
 
 const line = { gap: space.sm, paddingVertical: space.sm, borderTopWidth: 1 } as const;

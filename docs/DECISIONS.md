@@ -129,3 +129,9 @@ Choices made while building without the owner present. Newest last.
 | D123 | An export has no phone number, no email and no exact place, at most 10,000 rows, and only the super admin can make one | A file leaves PointMe and cannot be called back |
 | D124 | Staff lists have pages with a number. Search, order and filter happen on the server | A list of 50 newest people hid everyone else |
 | D125 | The app gives staff four tabs: Today, Support, Reports, Account. The rest opens the website | Urgent things fit a phone. Tables do not |
+| D126 | An alert on a locked phone says the service and the neighbourhood, not the title people typed. The app shows the title | People type addresses and phone numbers into titles |
+| D127 | Ten messages in one chat are one line on the phone, and an alert is thrown away after a day | Less noise, and nothing old at night |
+| D128 | The build of a pull request shows alerts by itself, so taps are tested without Firebase. What people download does not have this | The emulator cannot receive real alerts without the owner's keys |
+| D129 | The iPhone test runs with its own server on the same Mac | The test site sleeps, and two tests shared the same accounts |
+| D130 | ZAP only looks at the test site. It attacks a copy that is thrown away | An attack fills the test site with rubbish, and the hosting is shared |
+| D131 | On real phones the lab only signs in and writes a draft. It does not press buttons by itself | A robot could write to support or delete the test account |

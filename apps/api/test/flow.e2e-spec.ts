@@ -66,7 +66,7 @@ beforeAll(async () => {
     .overrideProvider(SmsService).useValue({ code: (_: string, random: string) => random, send: async (to: string, text: string) => { codes.set(to, text.slice(0, 6)); } })
     .overrideProvider(EmailService).useValue({ check: () => undefined, isTest: (to: string) => /^person\d+@/.test(to), code: (_: string, random: string) => random, sendCode: async (to: string, code: string) => { codes.set(to, code); }, send: async () => true })
     .overrideProvider(GoogleService).useValue({ page: (state: string) => `https://accounts.google.com/?state=${state}`, identity: async (code: string) => people.get(code) ?? null })
-    .overrideProvider(PushService).useValue({ send: async (rows: typeof pushed) => { pushed.push(...rows); } }).compile();
+    .overrideProvider(PushService).useValue({ send: async (rows: typeof pushed) => { pushed.push(...rows); return rows.filter((r) => r.to.includes('gone')).map((r) => r.to); } }).compile();
   app = mod.createNestApplication<NestExpressApplication>();
   setup(app);
   db = app.get(DataSource);
@@ -421,6 +421,17 @@ describe('alerts', () => {
     await c.post('/alerts/read').expect(204);
     expect((await c.get('/me')).body.unreadAlerts).toBe(0);
     expect((await w.get('/alerts')).body.map((a: { key: string }) => a.key)).toContain('alertAccepted');
+  });
+
+  it('shows no title, address or number on a locked phone, and forgets a phone without the app', async () => {
+    const [c, w] = [await login('Lock Client'), await worker('Lock Worker')];
+    for (const token of ['ExponentPushToken[lock]', 'ExponentPushToken[gone]']) await w.post('/me/push-tokens', { token }).expect(204);
+    const { body: made } = await c.post('/jobs', { ...job, title: 'Come to KG 11 Ave 7, call 0788123456', area: 'KG 11 Ave 7' }).expect(201);
+    await expect.poll(() => pushed.filter((p) => p.to === 'ExponentPushToken[lock]').map((p) => p.body)).toEqual(['Akazi gashya hafi ya Kibagabaga: Gusana amazi']);
+    expect(JSON.stringify(pushed.filter((p) => p.to.includes('lock')))).not.toMatch(/KG 11|0788/);
+    expect((await w.get('/alerts')).body[0].values.title).toContain('KG 11'); // In the app, after signing in, the title is there.
+    await expect.poll(() => db.query(`SELECT token FROM push_tokens WHERE token LIKE '%gone%' OR token LIKE '%[lock]%'`)).toEqual([{ token: 'ExponentPushToken[lock]' }]);
+    await c.post(`/jobs/${made.id}/cancel`).expect(200);
   });
 
   it('marks one alert as read when it is opened, a chat when it is read, and tells the phone what to open', async () => {
@@ -1091,7 +1102,7 @@ describe('profile, devices and blocked people', () => {
     await c.patch('/me', { mutedAlerts: ['offers'], locale: 'en' }).expect(200); await w.patch('/me', { mutedAlerts: ['jobs', 'offers', 'messages', 'reminders'], locale: 'en' }).expect(200);
     const before = pushed.length; await matched(c, w);
     const sent = pushed.slice(before).map((p) => p.body);
-    expect(sent.some((b) => b.includes('Quiet Worker sent an offer'))).toBe(false); expect(sent).toContain('You got the job: Kitchen pipe is leaking');
+    expect(sent.some((b) => b.includes('Quiet Worker sent an offer'))).toBe(false); expect(sent).toContain('You got the job: Plumbing');
     expect((await c.get('/alerts')).body[0].key).toBe('alertNewOffer');
     await c.patch('/me', { mutedAlerts: ['account'] }).expect(422);
   });

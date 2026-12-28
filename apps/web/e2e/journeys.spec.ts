@@ -76,7 +76,7 @@ async function postJob(page: Page, words: string): Promise<string> {
 
 for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) test(`public pages at ${size} width`, async ({ page }) => {
   await page.setViewportSize(viewport);
-  for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
+  for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/security', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
 });
 
 test('public pages: what is typed never goes into the address, also before the script has loaded', async ({ browser }) => {

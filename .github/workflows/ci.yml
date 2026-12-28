@@ -27,7 +27,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - name: Every text exists in three languages, and the review sheet is up to date
-        run: node --test scripts/kinyarwanda.test.mjs && node scripts/kinyarwanda.mjs check
+        run: node --test scripts/kinyarwanda.test.mjs scripts/zap.test.mjs && node scripts/kinyarwanda.mjs check
       - name: Start a real S3 server for the storage tests
         run: sh scripts/test-bucket.sh
       - run: pnpm test:e2e

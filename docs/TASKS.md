@@ -66,5 +66,8 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 8 | Place picker, directions, list when the map fails | Built. Directions on a real phone: Phase 10 |
 | 9 | Staff dashboard as its own product, on the website and small in the app | Built |
 | 9 | Staff accounts cannot act as members, tables with filters and export | Built |
-| 10 | Real phones, alerts on a locked phone, security tests | Open |
+| 10 | Alerts on a locked phone: private words, taps, permission at a useful moment | Built. **Owner**: keys for Firebase and Expo (B4) |
+| 10 | iPhone simulator: the full journey with its own server | Built. A real iPhone is still not tested |
+| 10 | Real phones: lab run prepared, `PHONE-TEST.md` | **Owner**: key for the lab, and 15 minutes with your phone (B7) |
+| 10 | OWASP lists, ZAP scan, page to report a problem, brief for an expert | Built. An outside expert has not looked yet |
 | 11 | Payment cases, Dependabot, full journey, documents, "go" or "not yet" | Open |

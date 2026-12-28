@@ -23,11 +23,22 @@ function position(accuracy: Location.Accuracy, ms: number): Promise<Location.Loc
     new Promise<null>((done) => { setTimeout(() => done(null), ms); }),
   ]);
 }
-/** Asked only after the person posts a job or becomes a worker, when the reason is obvious. */
-export async function enablePush(): Promise<void> {
-  const projectId = Constants.expoConfig?.extra?.['eas']?.projectId as string | undefined;
-  if (!Device.isDevice || !projectId) return;
-  if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Jobs and messages', importance: Notifications.AndroidImportance.HIGH });
-  if (!(await Notifications.requestPermissionsAsync()).granted) return;
+const projectId = Constants.expoConfig?.extra?.['eas']?.projectId as string | undefined;
+/** On a locked phone Android follows the person's own choice: the words, or only "PointMe". */
+export const makeChannel = () => (Platform.OS === 'android' ? Notifications.setNotificationChannelAsync('default', { name: 'Jobs and messages', importance: Notifications.AndroidImportance.HIGH, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE }) : null);
+/** Asked only after the person posts a job, becomes a worker or presses the button in Settings, when the reason is obvious. True when alerts are on. */
+export async function enablePush(): Promise<boolean> {
+  if (!Device.isDevice || !projectId) return false;
+  await makeChannel();
+  if (!(await Notifications.requestPermissionsAsync()).granted) return false;
   await savePushToken((await Notifications.getExpoPushTokenAsync({ projectId })).data);
+  return true;
+}
+/** After signing in on a phone that already said yes, or alerts would stop until the next job. Never asks. */
+export async function renewPush(): Promise<void> { if ((await Notifications.getPermissionsAsync()).granted) await enablePush(); }
+/** blocked: the phone no longer lets the app ask. Null when this build cannot receive alerts. */
+export async function pushState(): Promise<'on' | 'off' | 'blocked' | null> {
+  if (!Device.isDevice || !projectId) return null;
+  const p = await Notifications.getPermissionsAsync();
+  return p.granted ? 'on' : p.canAskAgain ? 'off' : 'blocked';
 }

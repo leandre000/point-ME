@@ -1,0 +1,38 @@
+name: Real phones
+# Two real phones in Firebase Test Lab, one old and one new. By hand only: the free plan gives 5 runs a day on real phones.
+# Needs the secret FIREBASE_TEST_KEY (docs/BLOCKERS.md, B7). Without it the run stops and says so.
+on:
+  workflow_dispatch:
+    inputs:
+      old: { description: "Older phone, as model=...,version=... Empty: the oldest real phone in the list", default: "" }
+      new: { description: "Newer phone. Empty: the newest in the list", default: "" }
+permissions: { contents: read }
+concurrency: { group: live-test-accounts, cancel-in-progress: false, queue: max }
+jobs:
+  phones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - env: { KEY: "${{ secrets.FIREBASE_TEST_KEY }}" }
+        run: |
+          [ -n "$KEY" ] || { echo "::error::FIREBASE_TEST_KEY is not set. The steps are in docs/BLOCKERS.md, B7."; exit 1; }
+          echo "PROJECT=$(printf '%s' "$KEY" | jq -r .project_id)" >> "$GITHUB_ENV"
+      - uses: google-github-actions/auth@v3
+        with: { credentials_json: "${{ secrets.FIREBASE_TEST_KEY }}" }
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: The app that people download, on two real phones
+        env: { CODE: "${{ secrets.STAGING_SANDBOX_CODE }}", OLD: "${{ inputs.old }}", NEW: "${{ inputs.new }}" }
+        run: |
+          curl -sSf --retry 30 --retry-delay 5 --retry-all-errors --max-time 60 -o /dev/null "${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}/health/ready"
+          gh release download android-test --repo "$GITHUB_REPOSITORY" --pattern pointme-test.apk
+          node apps/mobile/e2e/lab.mjs > steps.json
+          gcloud config set project "$PROJECT"
+          gcloud firebase test android models list --filter=form=PHYSICAL --format=json > models.json
+          phones() { jq -r '[.[] | select(.formFactor == "PHONE") | . as $m | .supportedVersionIds[] | select(test("^[0-9]+$")) | {id: $m.id, v: tonumber}] | sort_by(.v)' models.json; }
+          OLD=${OLD:-$(phones | jq -r 'map(select(.v >= 26))[0] | "model=\(.id),version=\(.v)"')}
+          NEW=${NEW:-$(phones | jq -r '.[-1] | "model=\(.id),version=\(.v)"')}
+          echo "Older: $OLD. Newer: $NEW"
+          # Pictures and video stay in the owner's own Firebase project. They show the sign-in code.
+          gcloud firebase test android run --type robo --app pointme-test.apk --robo-script steps.json --timeout 6m --device "$OLD,locale=en,orientation=portrait" --device "$NEW,locale=en,orientation=portrait"

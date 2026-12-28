@@ -10,8 +10,10 @@ export function profileStrength(p: Pick<ProfileView, 'photo' | 'languages' | 'id
   return { percent: Math.round((done / STRENGTH_STEPS.length) * 100), next: STRENGTH_STEPS.find((s) => !has[s]) ?? null };
 }
 
-const CONTACT = /[^\s@]+@[^\s@]+\.[^\s@]+|https?:\/\/\S+|\bwww\.\S+|\+?\d(?:[\s().-]?\d){8,}/gi;
+const CONTACT = /https?:\/\/\S+|\bwww\.\S+|\+?\d(?:[\s().-]?\d){8,}/gi;
+/** An email address. Read word by word, because one pattern for the whole text becomes very slow on a long text without spaces. */
+const isEmail = (word: string): boolean => word.split('@').some((part, i, all) => { const dot = part.indexOf('.', 1); return i > 0 && all[i - 1] !== '' && dot > 0 && dot < part.length - 1; });
 /** Phone numbers, email addresses and links belong in the contact fields, where only the matched person sees them. */
-export const hasContact = (text: string): boolean => text.search(CONTACT) >= 0;
+export const hasContact = (text: string): boolean => text.search(CONTACT) >= 0 || text.split(/\s/).some(isEmail);
 /** For the public page, in case something slipped past an older version. */
-export const withoutContact = (text: string): string => text.replace(CONTACT, '…');
+export const withoutContact = (text: string): string => text.replace(/\S+/g, (word) => (isEmail(word) ? '…' : word)).replace(CONTACT, '…');

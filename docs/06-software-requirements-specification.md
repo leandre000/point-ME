@@ -200,6 +200,10 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-127 | Staff lists have search, a filter, an order and pages. The super admin can export people, jobs, payments and the record, with a reason | Should | Tested |
 | FR-128 | Every staff action asks for a reason and is recorded | Must | Tested |
 | FR-129 | In the app, staff have Today, Support, Reports and Account | Should | Tested |
+| FR-130 | An alert on a locked phone never shows a title, an address, a phone number or the words of a message | Must | Tested |
+| FR-131 | A tap on an alert opens the right page with the app open, behind, closed and on a locked phone | Must | Tested on an Android emulator with alerts the phone shows itself. The way through Firebase needs the owner (B4) |
+| FR-132 | The app asks for permission only after posting a job, becoming a worker or pressing "Turn on alerts" | Must | Built. Seen in the code, needs a real phone (B4) |
+| FR-133 | A public page and `/.well-known/security.txt` say how to report a security problem | Must | Tested |
 
 ## 4. Quality requirements
 

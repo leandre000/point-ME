@@ -20,6 +20,7 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 | Finding where someone lives | Strangers get a rounded place. Photos lose their GPS data. Exact places go after 90 days | API: place, photos |
 | A file that is not what it says | Only JPEG, WAV and M4A, checked by content, with a size limit and a limit for each job | API: photos, voice. Unit: jpeg, voice |
 | A script inside a message | React writes text as text, and the website allows scripts only from itself | Browser: security rules |
+| Someone else reads the screen of a locked phone | Alerts name the service and the neighbourhood, never the title, the address or the message. Numbers are cut from names | Unit: alerts. API: alerts. Phone: `alerts.yaml` |
 
 ## The website and the API from outside
 
@@ -57,6 +58,38 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 | A package with a known hole | Locked versions, weekly updates, new packages checked, image scanned | CI: security, image |
 | A bad release | The live check runs after every merge. Production needs it green, and a person's approval | `live.yml`, `release.yml` |
 | Losing the database | An encrypted backup every night, restored the same night to prove it | `backup.yml`, `drill.yml` |
+
+## Against the OWASP lists
+
+Looked at on 28 December 2026. This is our own look, not the word of an outside expert: the [brief](SECURITY-BRIEF.md) is ready for one.
+
+| OWASP Top 10 (2025) | What we do | How it is tested |
+|---|---|---|
+| A01 Broken access control | Every query asks who is calling. A role for every staff route. Staff cannot act as members | A stranger tries every route with an ID, and a new route without that rule fails the build |
+| A02 Security misconfiguration | Security headers, no error details, production refuses test settings | `attack.mjs`, unit: config, ZAP each week |
+| A03 Software supply chain | Locked versions, new packages checked, hidden-code guard | CI: security, image, guard |
+| A04 Cryptographic failures | HTTPS only. Codes and refresh tokens are stored as hashes. Backups are encrypted | `attack.mjs`, restore drill |
+| A05 Injection | Values never become part of a query. React writes text as text | ZAP attacks a copy of the API, `attack.mjs` |
+| A06 Insecure design | This list, rounded places, limits for each person and visitor | API: limits, places |
+| A07 Authentication failures | 5 tries for each code, short sessions, a refresh token works once | API: sign-in, refresh tokens |
+| A08 Data integrity | Payments are asked at MTN, not believed. The record of staff actions cannot change | API: billing, audit log |
+| A09 Logging and alerting | Errors without personal data, a System page, an issue after a failed live check | API: errors |
+| A10 Errors handled badly | Every failure has its own answer. A failed alert or email never breaks the action | API: errors. The scan checks that no error of our own appeared |
+
+| OWASP Mobile Top 10 (2024) | What we do | How it is tested |
+|---|---|---|
+| M1 Credentials | No key in the app. The session lies in the phone's own safe | Read by hand |
+| M2 Supply chain | As A03. The build checks the permissions of the finished app | `mobile.yml` |
+| M3 Sign-in and rights | The server decides. A Google link this phone did not ask for is refused | Phone: `signin.yaml` |
+| M4 Input and output | The server checks everything again | API: refusals |
+| M5 Communication | HTTPS only | `mobile.yml` reads the manifest |
+| M6 Privacy | A locked phone shows no title, address, number or message | Unit: alerts. Phone: `alerts.yaml` |
+| M7 Protection of the program | Not done: the code is public anyway | - |
+| M8 Configuration | No backup of app data, no debugging, few permissions | `mobile.yml` |
+| M9 Stored data | Only the session, the language and the look stay on the phone | Read by hand |
+| M10 Cryptography | None of our own | - |
+
+**Not covered:** certificate pinning, phones with root rights, and a test of the finished app by someone else.
 
 ## What happened on 26 and 27 December 2026
 

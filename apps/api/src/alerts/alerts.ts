@@ -1,13 +1,13 @@
 import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
-import { t, type AlertType, type AlertView, type MessageKey } from '@pointme/shared';
+import { lockText, type AlertType, type AlertView, type MessageKey } from '@pointme/shared';
 import type { Request } from 'express';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { CurrentUser } from '../common/auth.js';
 import { catalogOf } from '../common/catalog.js';
 import { AppError } from '../common/http.js';
-import { Alert, PushToken, User } from '../db/entities.js';
+import { Alert, Job, PushToken, User } from '../db/entities.js';
 import { PushService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
 
@@ -18,7 +18,7 @@ const tooNew = (version: number): MessageKey[] => [...(version < 2 ? ['alertServ
 /** Stored first, then sent. A phone that misses the push still finds the alert in the app. */
 @Injectable()
 export class AlertsService {
-  constructor(private readonly push: PushService, private readonly live: RealtimeGateway, @InjectRepository(Alert) private readonly alerts: Repository<Alert>, @InjectRepository(PushToken) private readonly tokens: Repository<PushToken>) {}
+  constructor(private readonly push: PushService, private readonly live: RealtimeGateway, @InjectRepository(Alert) private readonly alerts: Repository<Alert>, @InjectRepository(PushToken) private readonly tokens: Repository<PushToken>, @InjectRepository(Job) private readonly jobs: Repository<Job>) {}
 
   async tell(userIds: string[], key: MessageKey, values: Record<string, string>, jobId: string | null): Promise<void> {
     if (!userIds.length) return;
@@ -30,7 +30,11 @@ export class AlertsService {
     const data: Record<string, string> = { key, ...(jobId ? { jobId } : {}), ...(values['kind'] ? { kind: values['kind'] } : {}) };
     // A silenced kind still waits in the app. Only the phone stays quiet.
     const type = TYPE[key];
-    void this.push.send(devices.filter((d) => !type || !d.user.mutedAlerts.includes(type)).map((d) => ({ to: d.token, body: t(d.user.locale, key, values), data: { ...data, alertId: alertOf.get(d.userId) ?? '' } })));
+    const loud = devices.filter((d) => !type || !d.user.mutedAlerts.includes(type));
+    if (!loud.length) return;
+    const job = jobId ? await this.jobs.findOne({ where: { id: jobId }, select: { id: true, category: true, lat: true, lng: true } }) : null;
+    void this.push.send(loud.map((d) => ({ to: d.token, body: lockText(d.user.locale, key, values, job), data: { ...data, alertId: alertOf.get(d.userId) ?? '' } })))
+      .then((gone) => (gone.length ? this.tokens.delete({ token: In(gone) }) : undefined)).catch(() => undefined);
   }
 
   async list(userId: string, version: number): Promise<AlertView[]> {

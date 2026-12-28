@@ -6,10 +6,10 @@ Things only the owner can do. Each one has a working sandbox behind the same int
 |---|---|---|---|
 | B1 | SMS provider account (paid). Not needed now (D33) | People sign in by email or Google | Only if you want phone sign-in later: open an Africa's Talking live app for Rwanda, set `AT_USERNAME` and `AT_API_KEY` in Render, then `SMS_PROVIDER=africastalking`. The screens for it would have to be put back. |
 | B2 | MTN MoMo merchant account | Sandbox payment adapter, labelled on screen | See [MTN MoMo, step by step](#mtn-momo-step-by-step) below. |
-| B4 | Expo account token and Firebase project for push alerts | Alerts are stored and shown inside the apps | 1. Run `npx eas-cli init` in `apps/mobile`. 2. Add `EXPO_TOKEN` to GitHub secrets. 3. Upload an FCM V1 key with `npx eas-cli credentials`. |
+| B4 | A free Firebase project and an Expo project, for alerts on a locked phone | Alerts are stored and shown inside the apps | See [Alerts on a locked phone, step by step](#alerts-on-a-locked-phone-step-by-step). |
 | B5 | Always-on hosting (paid) for NF-02 and NF-03 | Free Render service, which sleeps after 15 minutes | Move the Render service to Starter and Vercel to a plan that allows business use before real users. |
 | B6 | Native Kinyarwanda speaker (FR-08) | Every string exists as a first draft | See [Kinyarwanda, step by step](#kinyarwanda-step-by-step). |
-| B7 | Two low-cost Android phones (NF-02) | See HANDOVER for what was run | Install the APK and time the first usable screen. |
+| B7 | Two real Android phones (NF-02) | Emulators passed | Your own phone: [PHONE-TEST](PHONE-TEST.md), 15 minutes. Google's phones: see [Real phones in the lab](#real-phones-in-the-lab-step-by-step). |
 | B8 | Data protection registration and lawyer review | Pages are marked as drafts | See your legal starter pack. |
 | B15 | Find out how someone got into GitHub | The account is secured and the secrets were changed on 27 December 2026 | In the security log, look at 27 December, 02:28 UTC. It names the token or app. Remove it if it is still there. |
 | B16 | Decide who checks an electrician's papers | Electrical jobs ask for a checked ID, not for a licence | Ask the regulator (RURA) what the law wants, then tell me the rule. |
@@ -103,6 +103,32 @@ The private bucket `pointme-backups` exists in its own Neon project, also named 
 4. On GitHub, open **Settings**, **Secrets and variables**, **Actions**, and add four secrets: `BACKUP_DATABASE_URL` (step 2), `BACKUP_PASSPHRASE` (step 3), `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY` (step 1).
 5. On the **Variables** tab, set `BACKUPS_ENABLED` to `true`.
 6. Open **Actions**, **Nightly backup**, **Run workflow**. It must end with "Stored daily/…". It has then also restored that backup and compared it.
+
+## Alerts on a locked phone, step by step
+
+Free. About 20 minutes, all in the browser. Never send a file or key in a chat.
+
+1. **Firebase.** Open https://console.firebase.google.com, choose **Create a project**, name it `PointMe`. Analytics may stay off. Stay on the free plan, Spark.
+2. In the project, choose **Add app**, then **Android**. Package name: `rw.pointme.app`. Download `google-services.json` and skip the other steps.
+3. **Expo.** Sign in at https://expo.dev as `leandre000`, or make that account. Create a project named `pointme`. Copy its **Project ID**. It is not a secret.
+4. **GitHub.** Open the repository, **Settings**, **Secrets and variables**, **Actions**. On **Variables**, add `EAS_PROJECT_ID` with the Project ID. On **Secrets**, add `GOOGLE_SERVICES_JSON` and paste the whole content of the file from step 2.
+5. **The key that lets Expo send.** In Firebase, open **Project settings**, **Service accounts**, **Generate new private key**. This file is a secret. In Expo, open the project, **Project settings**, **Credentials**, **Android**, add the application `rw.pointme.app`, then **FCM V1 service account key**, and upload the file. Delete it from your computer.
+6. In GitHub, open **Actions**, **Android app**, **Run workflow** on `main`. After about an hour, install the new app from the website.
+7. Do the alert row of [PHONE-TEST](PHONE-TEST.md).
+
+iPhone alerts also need the paid Apple account (B12).
+
+## Real phones in the lab, step by step
+
+Free: the Spark plan allows 5 runs a day on real phones. One start of our test uses 2.
+
+1. Do steps 1 and 2 above, so the Firebase project exists.
+2. Open https://console.cloud.google.com/apis/library with that project chosen. Turn on **Cloud Testing API** and **Cloud Tool Results API**.
+3. Open **IAM & Admin**, **Service accounts**, **Create service account**. Name it `phone-tests`, role **Editor**. Google asks for this role. Use this Firebase project for nothing else.
+4. Open the account, **Keys**, **Add key**, **JSON**. In GitHub, add the content as the secret `FIREBASE_TEST_KEY`. Delete the file.
+5. In GitHub, open **Actions**, **Real phones**, **Run workflow**. Pictures and video are in Firebase under **Test Lab**.
+
+This run was written from Google's documents and has never run, because it needs your key. Expect one or two corrections.
 
 ## MTN MoMo, step by step
 

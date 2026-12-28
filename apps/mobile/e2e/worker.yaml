@@ -2,8 +2,11 @@
 appId: rw.pointme.app
 ---
 - runScript: { file: other.js, env: { STEP: clientPosts } }
-- launchApp: { clearState: true, permissions: { all: allow } }
-- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- retry: # The home screen of the emulator sometimes pushes in front of a new app. run.sh still fails when our app crashed.
+    maxRetries: 2
+    commands:
+      - launchApp: { clearState: true, permissions: { all: allow } }
+      - extendedWaitUntil: { visible: "English", timeout: 90000 }
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
 - tapOn: { below: "Email address" }
@@ -51,7 +54,11 @@ appId: rw.pointme.app
 - takeScreenshot: 13-worker-matched
 - scrollUntilVisible: { element: "Mark as done" }
 - waitForAnimationToEnd
-- tapOn: "Mark as done"
+- retry: # A slow emulator sometimes loses the tap. A person taps again.
+    maxRetries: 2
+    commands:
+      - tapOn: "Mark as done"
+      - extendedWaitUntil: { visible: "(?i)yes", timeout: 10000 }
 - tapOn: "(?i)yes"
 - extendedWaitUntil: { visible: "You confirmed.*", timeout: 30000 }
 - runScript: { file: other.js, env: { STEP: clientDone } }

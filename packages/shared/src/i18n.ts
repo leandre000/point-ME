@@ -374,6 +374,8 @@ const text = {
   dayRange: ['{from} to {to}', '{from} kugeza {to}', '{from} à {to}'],
   pastWork: ['Work done through PointMe', 'Akazi yakoze kuri PointMe', 'Travaux faits avec PointMe'],
   phoneAlerts: ['Alerts on your phone', 'Imenyesha kuri telefone', 'Alertes sur votre téléphone'],
+  alertsOffHere: ['Alerts are off on this phone. You could miss a job or a message.', 'Imenyesha rifunze kuri iyi telefone. Ushobora gucikanwa n’akazi cyangwa ubutumwa.', 'Les alertes sont coupées sur ce téléphone. Vous pourriez manquer un travail ou un message.'],
+  alertsTurnOn: ['Turn on alerts', 'Fungura imenyesha', 'Activer les alertes'],
   phoneAlertsHint: ['Alerts you turn off still wait for you under Alerts. News about a job you agreed always reaches you.', 'Ibyo uhagaritse ukomeza kubisanga mu Imenyesha. Amakuru y’akazi mwemeranyije akugeraho buri gihe.', 'Les alertes coupées restent visibles dans Alertes. Les nouvelles d’un travail convenu vous parviennent toujours.'],
   alertsJobs: ['New jobs and services near you', 'Akazi na serivisi bishya hafi yawe', 'Nouveaux travaux et services proches'],
   alertsOffers: ['Offers on your jobs', 'Ibiciro ku kazi watanze', 'Offres sur vos demandes'],

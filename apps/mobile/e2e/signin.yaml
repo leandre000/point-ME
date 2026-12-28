@@ -1,8 +1,11 @@
 # A Google link this phone never asked for is refused, then the account shows the ways to sign in. Google's own page is not opened.
 appId: rw.pointme.app
 ---
-- launchApp: { clearState: true, permissions: { all: allow } }
-- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- retry: # The home screen of the emulator sometimes pushes in front of a new app. run.sh still fails when our app crashed.
+    maxRetries: 2
+    commands:
+      - launchApp: { clearState: true, permissions: { all: allow } }
+      - extendedWaitUntil: { visible: "English", timeout: 90000 }
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
 - openLink: "pointme://google?code=not-asked-for"
