@@ -84,7 +84,7 @@ appId: rw.pointme.app
 - tapOn: "Save worker"
 - extendedWaitUntil: { visible: "Saved", timeout: 20000 }
 - takeScreenshot: 25-saved-worker
-- tapOn: "Ask .* again"
+- tapOn: "Ask .*test.*" # Not the button "Ask Pim".
 - extendedWaitUntil: { visible: "You are asking .* first.*", timeout: 30000 }
 - tapOn: "Describe it in your own words"
 - inputText: "Fit a new kitchen tap"

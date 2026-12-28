@@ -608,7 +608,7 @@ test('client, worker and staff: from request to review, then a report', async ({
   await client.getByRole('radio', { name: '5 of 5' }).check({ force: true });
   await client.getByRole('button', { name: 'Send review' }).click();
   await expect(client.getByText('Finished and reviewed.')).toBeVisible();
-  await client.getByRole('link', { name: 'Ask Eric Plumber again' }).click();
+  await client.getByRole('link', { name: 'Ask Eric Plumber' }).click();
   await expect(client.getByText('You are asking Eric Plumber first.')).toBeVisible();
   await client.goto('/app/alerts');
   await expect(client.getByRole('heading', { name: 'Today' })).toBeVisible();
@@ -743,7 +743,7 @@ test('hire again: save a worker, ask them by name for a chosen day', async ({ br
   await client.goto('/app');
   await expect(client.getByRole('heading', { name: 'Your saved workers' })).toBeVisible();
   await look(client, 'client-home-saved');
-  await client.getByRole('link', { name: 'Ask Eric Plumber again' }).click();
+  await client.getByRole('link', { name: 'Ask Eric Plumber' }).click();
   await client.getByLabel('Describe it in your own words').fill('Fit a new kitchen tap');
   await client.getByRole('button', { name: 'Continue' }).click();
   await client.getByLabel('When').selectOption('day');
@@ -890,12 +890,12 @@ test('account: profile, photo, alerts, devices, blocking, privacy and my data', 
   const other = await person(browser, '0780000005', 'Uwase Client');
   await other.goto(`/app/people/${id}`);
   await expect(other.getByText('Monday to Friday. 08:00 to 18:00')).toBeVisible();
-  await expect(other.getByRole('region', { name: 'Languages' })).toContainText('Kiswahili');
+  await expect(other.getByText('Kiswahili', { exact: true })).toBeVisible();
   await expect(other.getByText('Remera')).toBeVisible();
   await look(other, 'person-details');
   await other.getByRole('button', { name: 'Block Keza Account' }).click();
   await expect(other.getByText('You blocked this person.')).toBeVisible();
-  await expect(other.getByRole('link', { name: 'Ask Keza Account again' })).toHaveCount(0);
+  await expect(other.getByRole('link', { name: 'Ask Keza Account' })).toHaveCount(0);
   await other.goto('/app/account/settings');
   await other.getByRole('button', { name: 'Unblock Keza Account' }).click();
   await expect(other.getByText('Nobody. You can block someone from their profile.')).toBeVisible();

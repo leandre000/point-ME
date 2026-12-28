@@ -694,7 +694,7 @@ i18n:text.saveWorker,phone app: person/[id] | website: app/people/[id],Save work
 i18n:text.savedWorker,phone app: person/[id] | website: app/people/[id],Saved,Yabitswe,,
 i18n:text.savedWorkers,phone app: (tabs)/index | website: app,Your saved workers,Abakozi wabitse,,
 i18n:text.noSaved,shared,"Save a worker you like, and you can ask for them by name next time.","Bika umukozi wakunze, ubutaha uzamusabe mu izina.",,
-i18n:text.askAgain,phone app: (tabs)/index | phone app: job/[id] | phone app: person/[id],Ask {name} again,Ongera usabe {name},,
+i18n:text.askAgain,phone app: (tabs)/index | phone app: job/[id] | phone app: person/[id],Ask {name},Saba {name},,
 i18n:text.askingFor,phone app: new | website: app/new,You are asking {name} first. Others nearby can answer too.,Urabanza kubaza {name}. Abandi bari hafi na bo bashobora gusubiza.,,
 i18n:text.askedYou,phone app: (tabs)/index | website: app/work,Asked for you,Ni wowe basabye,,
 i18n:text.chooseDay,phone app: new | website: app/new,Choose a day,Hitamo umunsi,,

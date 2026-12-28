@@ -567,7 +567,7 @@ const text = {
   savedWorker: ['Saved', 'Yabitswe', 'Gardé'],
   savedWorkers: ['Your saved workers', 'Abakozi wabitse', 'Vos artisans gardés'],
   noSaved: ['Save a worker you like, and you can ask for them by name next time.', 'Bika umukozi wakunze, ubutaha uzamusabe mu izina.', 'Gardez un artisan que vous appréciez pour le redemander.'],
-  askAgain: ['Ask {name} again', 'Ongera usabe {name}', 'Redemander {name}'],
+  askAgain: ['Ask {name}', 'Saba {name}', 'Demander à {name}'],
   askingFor: ['You are asking {name} first. Others nearby can answer too.', 'Urabanza kubaza {name}. Abandi bari hafi na bo bashobora gusubiza.', 'Vous demandez d’abord {name}. D’autres peuvent aussi répondre.'],
   askedYou: ['Asked for you', 'Ni wowe basabye', 'Vous demande'],
   chooseDay: ['Choose a day', 'Hitamo umunsi', 'Choisir un jour'],
