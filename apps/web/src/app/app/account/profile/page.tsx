@@ -22,7 +22,7 @@ export default function Profile() {
   return (
     <div className="mx-auto grid max-w-xl gap-6"><AccountTitle title="editProfile" />
       <Photo />
-      <form className="card grid gap-5" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <form method="post" className="card grid gap-5" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <label className="grid gap-2 font-medium">{t('yourName')}<input className="field" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={60} autoComplete="name" required /></label>
         <label className="grid gap-2 font-medium"><span>{t('area')} <span className="font-normal text-quiet">({t('optional')})</span></span><input className="field" value={area} onChange={(e) => setArea(e.target.value)} maxLength={60} autoComplete="address-level3" /></label>
         <fieldset><legend className="mb-2 font-medium">{t('spoken')} <span className="font-normal text-quiet">({t('optional')})</span></legend><div className="flex flex-wrap gap-2">{SPOKEN_LANGUAGES.map((l) => { const on = languages.includes(l); return <button key={l} type="button" lang={l} aria-pressed={on} onClick={() => setLanguages(on ? languages.filter((x) => x !== l) : [...languages, l])} className={`min-h-11 cursor-pointer rounded-full border px-4 font-semibold ${on ? 'border-action bg-action text-on-action' : 'border-edge bg-surface'}`}>{SPOKEN_NAMES[l]}</button>; })}</div></fieldset>
