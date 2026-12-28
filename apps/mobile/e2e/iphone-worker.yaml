@@ -3,7 +3,7 @@
 appId: rw.pointme.app
 ---
 - runScript: { file: other.js, env: { STEP: clientPosts } }
-- launchApp: { clearState: true, permissions: { all: allow } }
+- launchApp: { clearState: true, clearKeychain: true, permissions: { all: allow } }
 - extendedWaitUntil: { visible: "English", timeout: 120000 }
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
