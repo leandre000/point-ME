@@ -44,6 +44,7 @@ end-en end English yes full
 end-fr end Français no full
 end-rw end Ikinyarwanda no edge
 FLOWS
+adb logcat -d -b crash | grep -q rw.pointme.app && { echo '== our app crashed'; adb logcat -d -b crash | tail -60; bad=1; }
 # Only the named pictures, for the same reason.
 find . "$RUNNER_TEMP" -name '[0-4][0-9]-*.png' -not -path './node_modules/*' -exec cp -n {} shots/ \;
 exit $bad

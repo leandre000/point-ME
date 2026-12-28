@@ -11,7 +11,8 @@ import { useColors } from '@/lib/look';
 /** Support and reports are dealt with here. The rest opens the full dashboard on the website. */
 const PAGE: Record<Exclude<TodayKey, 'support' | 'reports'>, string> = { checks: '/admin/workers', late: '/admin/workers', endorsements: '/admin/endorsements', invites: '/admin/invites?state=checking', payments: '/admin/payments?status=failed', errors: '/admin/system' };
 
-export default function Today() {
+/** The first tab of staff. */
+export function Today() {
   const c = useColors();
   const router = useRouter();
   const { data, error, reload } = useApi<TodayView>('/admin/today');
