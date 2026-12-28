@@ -49,6 +49,8 @@ export const as = (token: string, version = String(CATALOG_VERSION)) => ({
   patch: (p: string, b: object) => api().patch(`/v1${p}`).set('authorization', `Bearer ${token}`).send(b),
   del: (p: string) => api().delete(`/v1${p}`).set('authorization', `Bearer ${token}`),
 });
+/** An id that belongs to nobody. */
+export const NOBODY = '00000000-0000-4000-8000-000000000000';
 let n = 0;
 export async function login(name: string) {
   const phone = `+25078${String(1_000_000 + ++n)}`;

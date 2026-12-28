@@ -17,6 +17,7 @@ export default function Account() {
   const rows: Array<[string, IconName, string, string]> = [
     ['/app/account/profile', 'user', t('editProfile'), about],
     ['/app/work/profile', 'work', t(me.worker ? 'editWorker' : 'offerSkills'), me.worker ? t(levelKey(me.worker.trustLevel)) : ''],
+    ...(me.worker ? [['/app/work/details', 'star', t('pfTitle'), ''] as [string, IconName, string, string]] : []),
     ...(me.worker ? [['/plan', 'wallet', t('plan'), me.plan ? t('planActive', { date: date(me.plan.endsAt) }) : me.plansFree ? t('planFreeTitle') : t('freeLeft', { n: me.freeJobsLeft })] as [string, IconName, string, string]] : []),
     ['/app/account/settings', 'settings', t('settings'), LOCALE_NAMES[locale]],
     ['/app/account/privacy', 'shield', t('privacyData'), ''],

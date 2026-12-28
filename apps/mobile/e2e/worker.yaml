@@ -55,11 +55,39 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Choose a photo", timeout: 20000 }
 - takeScreenshot: 15-edit-profile
 - back
-- scrollUntilVisible: { element: "See profile", centerElement: true }
+- scrollUntilVisible: { element: "Your work profile", centerElement: true }
+- tapOn: "Your work profile"
+- extendedWaitUntil: { visible: "Your profile is .*", timeout: 30000 }
+- takeScreenshot: 20-work-profile
+- scrollUntilVisible: { element: "Add experience", centerElement: true }
+- tapOn: "Add experience"
+- extendedWaitUntil: { visible: "First month", timeout: 10000 }
+- takeScreenshot: 21-experience
+- scrollUntilVisible: { element: "Go back", centerElement: true }
+- tapOn: "Go back"
+- scrollUntilVisible: { element: "See profile", direction: UP, centerElement: true }
 - tapOn: "See profile"
-- extendedWaitUntil: { visible: "Work done through PointMe", timeout: 30000 }
+- extendedWaitUntil: { visible: "Services", timeout: 30000 }
+- scrollUntilVisible: { element: "Work done through PointMe", centerElement: true }
 - takeScreenshot: 16-own-profile
 - back
+- back
+# Pim leads to the page about the ID check. This worker is already checked.
+- tapOn: "Alerts.*"
+- extendedWaitUntil: { visible: "Ask Pim", timeout: 20000 }
+- tapOn: "Ask Pim"
+- extendedWaitUntil: { visible: "Hello, I am Pim.*", timeout: 20000 }
+- tapOn: "Ask a question"
+- inputText: "How do I get verified"
+- tapOn: "Send"
+- extendedWaitUntil: { visible: "Get verified", timeout: 20000 }
+- scrollUntilVisible: { element: "Get verified" }
+- waitForAnimationToEnd
+- tapOn: "Get verified"
+- extendedWaitUntil: { visible: "Everything is checked.*", timeout: 30000 }
+- takeScreenshot: 09-verify
+- back
+- tapOn: "Account.*"
 - scrollUntilVisible: { element: "Privacy and data", centerElement: true }
 - tapOn: "Privacy and data"
 - extendedWaitUntil: { visible: "Who sees what", timeout: 20000 }

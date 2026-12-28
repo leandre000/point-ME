@@ -36,6 +36,8 @@ export function checkNeeded(id: CategoryId, w: { idVerified: boolean; licences: 
   return needs === 'licence' && !w.licences.includes(id) ? 'licence' : null;
 }
 export const mayOffer = (id: CategoryId, w: { idVerified: boolean; licences: readonly CategoryId[] }): boolean => checkNeeded(id, w) === null;
+/** The services someone lists that still wait for a check. */
+export const toCheck = (w: { skills: readonly CategoryId[]; idVerified: boolean; licences: readonly CategoryId[] }): CategoryId[] => w.skills.filter((s) => !mayOffer(s, w));
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = (d: number) => (d * Math.PI) / 180;

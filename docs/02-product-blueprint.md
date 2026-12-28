@@ -63,6 +63,7 @@ These are planning examples, not real customers.
 | Worker levels | New, Trusted, Pro and Master, earned by finished jobs and ratings | Built |
 | Plans | Two free jobs, then RWF 1,000 a week or RWF 3,500 a month | Built. Live Mobile Money keys needed. |
 | Safety | 112 button, reports, staff review, suspension | Built. Staff process still to be written up. |
+| Get verified | A worker asks for a time and place, staff confirm, both are reminded | Built |
 | Staff tools | ID checks, reports, basic numbers | Built |
 | Data export and deletion | Inside the account | Built on mobile, planned for web |
 | Swipe job feed for workers | One job per screen | Designed in the prototype, not built |

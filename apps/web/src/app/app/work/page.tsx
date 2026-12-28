@@ -1,9 +1,10 @@
 'use client';
-import { formatRwf, getCategory, mayOffer, momentText, type JobView, type MeView } from '@pointme/shared';
+import { formatRwf, getCategory, momentText, toCheck, type JobView, type MeView } from '@pointme/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
+import { IdNotice } from '@/components/id-notice';
 import { OfferForm } from '@/components/offer-form';
 import { Empty, ErrorNote, Notice, PhotoStrip, useAction, useApi, Waiting } from '@/components/ui';
 import { WorkProgress } from '@/components/progress';
@@ -29,7 +30,7 @@ export default function Work() {
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-4xl">{t('jobsNear')}</h1><div className="flex flex-wrap gap-3"><button role="switch" aria-checked={w.isAvailable} className="btn btn-line" disabled={busy} onClick={() => void toggle()}><span aria-hidden="true" className={`size-3 rounded-full ${w.isAvailable ? 'bg-accent' : 'bg-quiet'}`} />{t(w.isAvailable ? 'available' : 'unavailable')}</button><Link className="btn btn-line" href="/app/work/profile">{t('editWorker')}</Link></div></div>
       <ErrorNote code={error} />
-      {w.skills.some((s) => !mayOffer(s, w)) && <Notice tone="info">{t('idNeeded')} {w.skills.filter((s) => !mayOffer(s, w)).map((s) => getCategory(s).label[locale]).join(', ')}.</Notice>}
+      <IdNotice services={toCheck(w)} idSeen={w.idVerified} />
       {me.needsPlan ? <Notice tone="info">{t('error.PLAN_REQUIRED')} <Link href="/plan" className="inline-block py-2 font-bold underline">{t('planNeeded')}</Link></Notice> : <p className="text-sm text-quiet">{me.plan ? t('planActive', { date: date(me.plan.endsAt) }) : t('freeLeft', { n: me.freeJobsLeft })}</p>}
       {w.isAvailable && !jobs && <Waiting error={feed.error} retry={feed.reload} />}
       {jobs && <ErrorNote code={feed.error} />}

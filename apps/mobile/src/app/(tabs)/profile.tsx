@@ -24,7 +24,7 @@ export default function Account() {
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
         <Row icon="user" label={t('editProfile')} hint={about} onPress={() => router.push('/edit')} />
         <Row icon="work" label={t(w ? 'editWorker' : 'offerSkills')} onPress={() => router.push('/worker')} />
-        {w ? <Row icon="star" label={t('seeProfile')} onPress={() => router.push({ pathname: '/person/[id]', params: { id: me.id } })} /> : null}
+        {w ? <Row icon="star" label={t('pfTitle')} onPress={() => router.push('/details')} /> : null}
         <Row icon="settings" label={t('settings')} hint={LOCALE_NAMES[locale]} onPress={() => router.push('/settings')} />
         <Row icon="shield" label={t('privacyData')} onPress={() => router.push('/privacy')} />
         <Row icon="chat" label={t('myRequests')} onPress={() => router.push('/requests')} />

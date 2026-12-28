@@ -55,7 +55,7 @@ function Level({ me, w }: { me: MeView; w: Worker }) {
   const { t } = useT();
   const next = nextLevel(w.trustLevel);
   const say = (s: LevelStep) => s.kind === 'jobs' ? t('stepJobs', { n: s.have, goal: s.goal }) : s.kind === 'id' ? t('stepId') : t('stepRating', { rating: s.goal });
-  const go = { jobs: '/app/work#jobs', id: '/app/work/profile', rating: `/app/people/${me.id}` };
+  const go = { jobs: '/app/work#jobs', id: '/app/verify', rating: `/app/people/${me.id}` };
   return (
     <section className="card grid content-start gap-4" aria-labelledby="level">
       <h2 id="level" className="text-xl">{t('yourLevel')}</h2>
@@ -75,7 +75,7 @@ function Start({ w, turnOn }: { w: Worker; turnOn: () => void }) {
   const text: MessageKey = ({ available: 'startAvailable', photo: 'startPhoto', id: 'startId', jobs: 'startJobs' } as const)[step];
   return (
     <section className="card grid justify-items-center gap-3 text-center" aria-labelledby="start"><Pim mood="happy" /><h2 id="start" className="text-2xl">{t('startTitle')}</h2><p className="max-w-sm text-quiet">{t(text)}</p>
-      {step === 'available' ? <button type="button" className="btn btn-main" onClick={turnOn}>{t('goAvailable')}</button> : <Link className="btn btn-main" href={{ photo: '/app/account/profile', id: '/app/work/profile', jobs: '#jobs' }[step]}>{t(({ photo: 'addPhoto', id: 'goId', jobs: 'jobsNear' } as const)[step])}</Link>}
+      {step === 'available' ? <button type="button" className="btn btn-main" onClick={turnOn}>{t('goAvailable')}</button> : <Link className="btn btn-main" href={{ photo: '/app/account/profile', id: '/app/verify', jobs: '#jobs' }[step]}>{t(({ photo: 'addPhoto', id: 'goId', jobs: 'jobsNear' } as const)[step])}</Link>}
       <HowLevels />
     </section>
   );

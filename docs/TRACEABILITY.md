@@ -147,3 +147,9 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-104 | Should | Done | `shared/src/help.ts`, `web/src/components/help/person.tsx`, `mobile/src/app/help.tsx` | Shared: help assistant. Browser: ask Pim. Phone: `signin.yaml` |
 | FR-105 | Should | Done | `api/src/users/earnings.ts`, `web/src/components/progress.tsx`, `mobile/src/components/progress.tsx` | API: earnings. Browser: earnings and level. Phone: `worker.yaml` |
 | FR-106 | Should | Done | `shared/src/domain.ts` `levelSteps`, `firstStep`, the same two components | Shared: levels. Browser: earnings and level. Phone: `worker.yaml` |
+| FR-107 | Must | Done | `api/src/checks/checks.ts`, `web/src/app/app/verify`, `mobile/src/app/verify.tsx`, `components/id-notice.tsx` on both | API: checks. Browser: get verified. Phone: `worker.yaml` |
+| FR-108 | Must | Done | `api/src/checks/checks.ts`, `web/src/components/staff/checks.tsx` | API: checks, staff rules. Browser: get verified, staff pages |
+| FR-109 | Must | Done | `api/src/profiles`, `web/src/app/app/work/details`, `web/src/components/profile.tsx`, `mobile/src/app/details.tsx`, `mobile/src/app/person` | API: profiles. Browser: work profile. Phone: `worker.yaml` |
+| FR-110 | Must | Done | `api/src/profiles/profiles.ts`, `web/src/app/app/endorse` | API: profiles, strangers. Browser: work profile |
+| FR-111 | Must | Done | `api/src/profiles/profiles.ts`, `web/src/app/p` | API: profiles. Browser: work profile |
+| FR-112 | Must | Done | `api/src/profiles/profiles.ts`, `web/src/app/admin/endorsements` | API: profiles, staff rules |

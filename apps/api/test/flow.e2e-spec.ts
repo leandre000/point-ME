@@ -548,6 +548,8 @@ describe('roles', () => {
     'GET /admin/workers/pending': 'admin', 'POST /admin/workers/:id/verify': 'admin', 'POST /admin/workers/:id/licences/:service': 'admin', 'GET /admin/reports': 'admin', 'POST /admin/reports/:id/resolve': 'admin', 'GET /admin/matches': 'admin', 'GET /admin/audit': 'admin',
     'POST /admin/people/:id/suspend': 'admin', 'POST /admin/people/:id/restore': 'admin', 'GET /admin/payments': 'admin', 'GET /admin/health': 'admin',
     'GET /admin/staff': 'super', 'POST /admin/people/:id/role': 'super',
+    'GET /admin/checks': 'admin', 'POST /admin/checks/:id/book': 'admin', 'POST /admin/checks/:id/cancel': 'admin', 'GET /admin/places': 'admin', 'POST /admin/places': 'super', 'POST /admin/places/:id': 'super',
+    'GET /admin/endorsements': 'admin', 'POST /admin/endorsements/:id/remove': 'admin', 'POST /admin/endorsements/:id/keep': 'admin', 'GET /admin/certificates': 'admin', 'POST /admin/certificates/:id/check': 'admin',
   };
   const DANGEROUS = ['POST /admin/reports/:id/resolve', 'POST /admin/people/:id/suspend', 'POST /admin/people/:id/restore', 'POST /admin/people/:id/role'];
   const ORDER = ['member', 'support', 'admin', 'super'] as const;
@@ -1210,10 +1212,13 @@ describe('one person cannot reach another by changing an id', () => {
     'POST /billing/payments/:id/confirm': {}, 'POST /alerts/:id/read': {}, 'DELETE /me/sessions/:id': {}, 'POST /support/:id/messages': { body: { body: 'Let me in too' } },
     'GET /people/:id': { open: true }, 'GET /people/:id/photo/:photoId': { open: true },
     'PUT /me/blocked/:id': { alone: true }, 'DELETE /me/blocked/:id': { alone: true }, 'PUT /me/saved/:id': { alone: true }, 'DELETE /me/saved/:id': { alone: true }, 'DELETE /me/waits/:category': { alone: true },
+    'PUT /me/experiences/:id': { body: { title: 'Changed', employer: '', from: '2020-01', to: null, description: '' } }, 'DELETE /me/experiences/:id': {}, 'DELETE /me/certificates/:id': {}, 'POST /me/endorsements/:id/show': {}, 'POST /me/endorsements/:id/hide': {}, 'POST /endorsements/:id/report': { body: { details: 'Let me see it' } },
+    // The end of these addresses is a secret the worker shares. profiles.e2e-spec.ts tests who may use them.
+    'GET /endorse/:token': { open: true }, 'POST /endorse/:token': { open: true }, 'GET /public/workers/:slug': { open: true }, 'GET /public/workers/:slug/photo': { open: true },
   };
   const routes = () => (app.getHttpAdapter().getInstance() as { router: { stack: Layer[] } }).router.stack.flatMap((l) => (l.route?.path.startsWith('/v1/') && l.route.path.includes(':') && !l.route.path.startsWith('/v1/admin') ? Object.keys(l.route.methods).map((m) => `${m.toUpperCase()} ${l.route!.path.slice(3)}`) : []));
   /** Everything a stranger could damage. The server itself notes when it sent an email. */
-  const everything = async () => Object.fromEntries(await Promise.all(['jobs', 'offers', 'messages', 'reviews', 'reports', 'job_photos', 'job_voices', 'payments', 'subscriptions', 'support_tickets', 'support_messages', 'refresh_tokens', 'alerts'].map(async (t) => [t, (await db.query(`SELECT md5(string_agg(r, ',' ORDER BY r)) AS sum FROM (SELECT (to_jsonb(x) - '{mailedAt,mailTries,mailAfter,updatedAt}'::text[])::text AS r FROM ${t} x) y`))[0].sum as string])));
+  const everything = async () => Object.fromEntries(await Promise.all(['jobs', 'offers', 'messages', 'reviews', 'reports', 'job_photos', 'job_voices', 'payments', 'subscriptions', 'support_tickets', 'support_messages', 'refresh_tokens', 'alerts', 'experiences', 'certificates', 'endorsements', 'endorsement_reports'].map(async (t) => [t, (await db.query(`SELECT md5(string_agg(r, ',' ORDER BY r)) AS sum FROM (SELECT (to_jsonb(x) - '{mailedAt,mailTries,mailAfter,updatedAt}'::text[])::text AS r FROM ${t} x) y`))[0].sum as string])));
 
   it('has a rule for every route with an id, and each refuses a stranger without a trace', async () => {
     expect(routes().toSorted()).toEqual(Object.keys(RULES).toSorted());
@@ -1227,13 +1232,17 @@ describe('one person cannot reach another by changing an id', () => {
     const [session] = await db.query('SELECT "familyId" AS id FROM refresh_tokens WHERE "userId" = $1', [client.id]);
     const { body: ticket } = await api().post('/v1/support').set('authorization', `Bearer ${client.tokens.accessToken}`).send({ topic: 'job', message: 'Please help me with this job', email: client.email, locale: 'en', requestKey: randomUUID() }).expect(201);
     const [alert] = await db.query('SELECT id FROM alerts WHERE "userId" = $1', [client.id]);
+    const past = (await w.post('/me/experiences', { title: 'Plumber', employer: '', from: '2020-01', to: null, description: '' }).expect(200)).body.experience[0].id as string;
+    const paper = (await w.post('/me/certificates', { name: 'Level 2', school: 'A school', year: 2020 }).expect(200)).body.certificates[0].id as string;
+    await client.post(`/endorse/${(await w.post('/me/endorse-link').expect(200)).body.endorseToken}`, { relation: 'client', skills: ['plumbing'], note: 'Good and quick work' }).expect(204);
+    const praise = (await w.get('/me/profile').expect(200)).body.endorsements[0].id as string;
     const before = await everything();
     for (const [route, rule] of Object.entries(RULES)) {
       const [method, path] = route.split(' ') as [string, string];
       if (rule.open || rule.alone) continue;
-      const id = path.startsWith('/alerts') ? alert.id : path.startsWith('/billing') ? pay.id : path.startsWith('/me/sessions') ? session.id : path.startsWith('/support') ? ticket.id : j.id;
+      const id = path.startsWith('/alerts') ? alert.id : path.startsWith('/billing') ? pay.id : path.startsWith('/me/sessions') ? session.id : path.startsWith('/support') ? ticket.id : path.includes('/experiences') ? past : path.includes('/certificates') ? paper : path.includes('/endorsements') ? praise : j.id;
       const url = path.replace(':id', id).replace(':offerId', offered.offers[0].id).replace(':photoId', withPhoto.photos[0]);
-      const res = method === 'POST' && path.endsWith('/photos') ? await upload(stranger, j.id, JPEG) : method === 'POST' && path.endsWith('/voice') ? await say(stranger, j.id, VOICE) : method === 'GET' ? await stranger.get(url) : method === 'DELETE' ? await stranger.del(url) : await stranger.post(url, (rule.body as object) ?? {});
+      const res = method === 'POST' && path.endsWith('/photos') ? await upload(stranger, j.id, JPEG) : method === 'POST' && path.endsWith('/voice') ? await say(stranger, j.id, VOICE) : method === 'GET' ? await stranger.get(url) : method === 'DELETE' ? await stranger.del(url) : method === 'PUT' ? await stranger.put(url, (rule.body as object) ?? {}) : await stranger.post(url, (rule.body as object) ?? {});
       expect([403, 404, 409], `${route}: ${res.status} ${JSON.stringify(res.body)}`).toContain(res.status);
       expect(JSON.stringify(res.body), route).not.toMatch(/gate is blue|\+25078|30\.12624/);
     }

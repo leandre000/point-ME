@@ -1,7 +1,8 @@
 import type { CategoryId, PlanId } from './catalog.js';
 import type { JobStatus, TrustLevel } from './domain.js';
 import type { Locale, MessageKey } from './i18n.js';
-import type { AlertType, EarningPeriod, SpokenLanguage, SupportStatus, SupportTopic } from './schemas.js';
+import type { AlertType, EarningPeriod, EndorseRelation, SpokenLanguage, SupportStatus, SupportTopic } from './schemas.js';
+import type { StrengthStep } from './profile.js';
 import type { Role } from './roles.js';
 import type { VoiceType } from './voice.js';
 
@@ -30,11 +31,25 @@ export interface MessageView { id: string; jobId: string; senderId: string; body
 export interface MeView { photo: string | null; area: string | null; languages: SpokenLanguage[]; mutedAlerts: AlertType[]; id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; role?: Role; worker: (PersonView & { skills: CategoryId[]; licences: CategoryId[]; hours: HoursView | null; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; /** Nobody pays for now. Older servers do not send it. */ plansFree?: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
 /** Money clients paid the worker directly. `bars` are days, or months for "all"; `from` is the first day of each, in Kigali. */
 export interface EarningsView { period: EarningPeriod; earned: number; jobs: number; bars: Array<{ from: string; earned: number }>; list: Array<{ id: string; title: string; category: CategoryId; price: number; finishedAt: string }> }
+/** Months are "2024-03". An empty employer means self-employed, and no end means it goes on. */
+export interface ExperienceView { id: string; title: string; employer: string; from: string; to: string | null; description: string }
+export interface CertificateView { id: string; name: string; school: string; year: number; checked: boolean }
+/** `hired` is true only when a finished job proves it. `skills` holds service ids and the worker's own words. */
+export interface EndorsementView { id: string; name: string; relation: EndorseRelation; skills: string[]; note: string; hired: boolean; createdAt: string; status: 'waiting' | 'shown' | 'hidden' | 'removed' }
+export interface MyProfileView { about: string; talents: string[]; experience: ExperienceView[]; certificates: CertificateView[]; endorsements: EndorsementView[]; strength: { percent: number; next: StrengthStep | null }; endorseToken: string | null; /** Null while the public page is off. */ publicSlug: string | null }
+export interface EndorseInviteView { name: string; headline: string; skills: CategoryId[]; talents: string[]; own: boolean; already: boolean }
+export interface PublicProfileView { name: string; hasPhoto: boolean; headline: string; area: string; trustLevel: PersonView['trustLevel']; idVerified: boolean; ratingAvg: number; ratingCount: number; jobsCompleted: number; memberSince: string; about: string; skills: CategoryId[]; licences: CategoryId[]; talents: string[]; done: ProfileView['done']; languages: SpokenLanguage[]; experience: ExperienceView[]; certificates: CertificateView[]; endorsements: EndorsementView[]; reviews: ReviewView[] }
+export interface StaffEndorsementView { id: string; author: { id: string; name: string }; worker: { id: string; name: string }; relation: EndorseRelation; skills: string[]; note: string; status: EndorsementView['status']; reports: Array<{ name: string; details: string; createdAt: string }> }
+export interface StaffCertificateView extends CertificateView { person: { id: string; name: string } }
+export interface PlaceView extends HoursView { id: string; name: string; area: string; directions: string; active: boolean }
+/** `place` is the agreed place in words. It is empty until staff confirm. */
+export interface VerificationView { status: 'none' | 'requested' | 'booked' | 'checked'; idChecked: boolean; places: PlaceView[]; request: { id: string; wantedAt: string; wish: string; placeId: string | null; meetAt: string | null; place: string } | null }
+export interface StaffCheckView { id: string; status: 'requested' | 'booked'; person: { id: string; name: string; phone: string | null }; skills: CategoryId[]; wantedAt: string; wish: string; wantedPlace: PlaceView | null; meetAt: string | null; place: string; staff: string | null; createdAt: string }
 export interface AlertView { id: string; key: MessageKey; values: Record<string, string>; jobId: string | null; createdAt: string; read: boolean }
 export interface WorkerNearView extends PersonView { skills: CategoryId[]; lat: number; lng: number }
 export interface ReviewView { id: string; stars: number; comment: string; createdAt: string }
 /** `saved` is about the person looking, not the profile. `memberSince` is a month, such as 2026-12. */
-export interface ProfileView extends PersonView { skills: CategoryId[]; reviews: ReviewView[]; saved: boolean; isWorker: boolean; memberSince: string; licences: CategoryId[]; area: string | null; languages: SpokenLanguage[]; hours: HoursView | null; /** Finished jobs by kind of work. Numbers only, never whose. */ done: Array<{ category: CategoryId; jobs: number }>; /** The person looking blocked this one. */ blocked: boolean }
+export interface ProfileView extends PersonView { skills: CategoryId[]; reviews: ReviewView[]; saved: boolean; isWorker: boolean; memberSince: string; licences: CategoryId[]; area: string | null; languages: SpokenLanguage[]; hours: HoursView | null; /** Finished jobs by kind of work. Numbers only, never whose. */ done: Array<{ category: CategoryId; jobs: number }>; /** The person looking blocked this one. */ blocked: boolean; /** Left out by older servers. */ about?: string; talents?: string[]; experience?: ExperienceView[]; certificates?: CertificateView[]; endorsements?: EndorsementView[] }
 /** Usual working hours. Days are 1 for Monday to 7 for Sunday. */
 export interface HoursView { days: number[]; opensAt: string; closesAt: string }
 export interface BlockedView { id: string; name: string }

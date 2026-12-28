@@ -1,6 +1,6 @@
 import { alertPlace, type AlertView } from '@pointme/shared';
 
-const PAGE = { verify: '/app/work/profile', requests: '/app/account/requests', staffPeople: '/admin/workers', staffSystem: '/admin/system', alerts: null } as const;
+const PAGE = { verify: '/app/verify', requests: '/app/account/requests', myProfile: '/app/work/details#endorsements', staffPeople: '/admin/workers', staffEndorsements: '/admin/endorsements', staffSystem: '/admin/system', alerts: null } as const;
 /** The page an alert opens. Null when it is only news. */
 export function alertHref(a: AlertView): string | null {
   const place = alertPlace(a);

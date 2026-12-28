@@ -12,8 +12,8 @@ import type { SupportTopic } from './schemas.js';
  */
 type Text = readonly [string, string, string];
 /** A screen an answer can open. Each app knows its own address for it. */
-export type Place = 'new' | 'jobs' | 'work' | 'worker' | 'profile' | 'settings' | 'privacy' | 'plan' | 'signIn';
-export const PLACE_LABEL: Record<Place, MessageKey> = { new: 'postJob', jobs: 'yourJobs', work: 'jobsNear', worker: 'workerProfile', profile: 'editProfile', settings: 'settings', privacy: 'privacyData', plan: 'plan', signIn: 'signIn' };
+export type Place = 'verify' | 'details' | 'new' | 'jobs' | 'work' | 'worker' | 'profile' | 'settings' | 'privacy' | 'plan' | 'signIn';
+export const PLACE_LABEL: Record<Place, MessageKey> = { verify: 'getVerified', details: 'pfTitle', new: 'postJob', jobs: 'yourJobs', work: 'jobsNear', worker: 'workerProfile', profile: 'editProfile', settings: 'settings', privacy: 'privacyData', plan: 'plan', signIn: 'signIn' };
 export type HelpGroup = 'client' | 'worker' | 'safety';
 export interface Topic {
   id: string; group: HelpGroup; q: Text; a: Text; to?: Place;
@@ -63,9 +63,12 @@ export const TOPICS: readonly Topic[] = [
   { id: 'planEnds', group: 'worker', to: 'work', words: ['plan ends', 'plan expired', 'ifatabuguzi rirangiye', 'forfait se termine', 'forfait expire'],
     q: ['What if my plan ends during a job?', 'Ifatabuguzi rirangiye nkiri mu kazi?', 'Et si mon forfait se termine pendant un travail ?'],
     a: ['You can always finish a job you already have.', 'Buri gihe ushobora kurangiza akazi usanganywe.', 'Vous pouvez toujours finir un travail en cours.'] },
-  { id: 'id', group: 'worker', to: 'worker', words: ['id check', 'id checked', 'verify', 'verified', 'licence', 'license', 'indangamuntu', 'uruhushya', 'piece d\'identite', 'verifier mon identite', 'identite'],
+  { id: 'id', group: 'worker', to: 'verify', words: ['id check', 'id checked', 'verify', 'verified', 'licence', 'license', 'indangamuntu', 'uruhushya', 'piece d\'identite', 'verifier mon identite', 'identite'],
     q: ['How do I get my ID or licence checked?', 'Indangamuntu cyangwa uruhushya birebwa bite?', 'Comment faire vérifier mon identité ou ma licence ?'],
-    a: ['Meet PointMe staff in person with your ID, and your licence if the work needs one. We record that we saw it. We do not keep a copy or the number.', 'Hura n’itsinda rya PointMe imbonankubone witwaje indangamuntu, n’uruhushya niba akazi karusaba. Twandika ko twabibonye. Ntitubika kopi cyangwa nimero.', 'Rencontrez l’équipe PointMe avec votre pièce d’identité, et votre licence si le travail l’exige. Nous notons l’avoir vue. Nous ne gardons ni copie ni numéro.'] },
+    a: ['Open Get verified and ask for a time and a place. You meet PointMe staff with your ID, and your licence if the work needs one. We record that we saw it. We do not keep a copy or the number.', 'Fungura “Emeza umwirondoro wawe” usabe igihe n’ahantu. Uhura n’itsinda rya PointMe witwaje indangamuntu, n’uruhushya niba akazi karusaba. Twandika ko twabibonye. Ntitubika kopi cyangwa nimero.', 'Ouvrez Se faire vérifier et demandez un moment et un lieu. Vous rencontrez l’équipe PointMe avec votre pièce d’identité, et votre licence si le travail l’exige. Nous notons l’avoir vue. Nous ne gardons ni copie ni numéro.'] },
+  { id: 'profile', group: 'worker', to: 'details', words: ['endorse', 'endorsement', 'my profile', 'work profile', 'experience', 'certificate', 'share my profile', 'ubuhamya', 'umwirondoro wanjye', 'impamyabumenyi', 'recommandation', 'mon profil', 'certificat'],
+    q: ['How do I make my work profile stronger?', 'Nakomeza nte umwirondoro wanjye w’akazi?', 'Comment améliorer mon profil de travail ?'],
+    a: ['Open Your work profile. Add your experience, skills and training, and send your private link to someone you worked for. You decide which endorsements appear.', 'Fungura “Umwirondoro wawe w’akazi”. Andika aho wakoze, ibyo uzi n’amahugurwa, wohereze umurongo wawe wihariye uwo wakoreye. Ni wowe uhitamo ubuhamya bugaragara.', 'Ouvrez « Votre profil de travail ». Ajoutez votre expérience, vos compétences et vos formations, puis envoyez votre lien privé à quelqu’un pour qui vous avez travaillé. Vous choisissez les recommandations affichées.'] },
   { id: 'level', group: 'worker', to: 'work', words: ['higher level', 'my level', 'next level', 'urwego', 'niveau superieur', 'mon niveau'],
     q: ['How do I reach a higher level?', 'Nagera ku rwego rwisumbuye nte?', 'Comment atteindre un niveau supérieur ?'],
     a: ['Finish jobs, earn good reviews and have your ID checked. Days off never lower your level.', 'Rangiza imirimo, ubone ibitekerezo byiza kandi indangamuntu irebwe. Iminsi y’ikiruhuko ntigabanya urwego.', 'Terminez des travaux, recevez de bons avis et faites vérifier votre identité. Les jours de repos ne font jamais baisser votre niveau.'] },

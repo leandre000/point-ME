@@ -1,10 +1,11 @@
 import { Camera, Map, Marker } from '@maplibre/maplibre-react-native';
-import { CATEGORIES, formatRwf, getCategory, KIGALI, mayOffer, radius, space, type JobView, type PersonView, type WorkerNearView } from '@pointme/shared';
+import { CATEGORIES, formatRwf, getCategory, KIGALI, radius, space, toCheck, type JobView, type PersonView, type WorkerNearView } from '@pointme/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
+import { IdNotice } from '@/components/id-notice';
 import { OfferBox } from '@/components/offer-box';
 import { useMapStyle } from '@/components/place';
 import { Button, Card, Empty, ErrorNote, font, Heading, JobCard, Notice, Person, PhotoStrip, ServiceTile, Switcher, T, URGENCY, Waiting } from '@/components/ui';
@@ -63,7 +64,7 @@ export default function Home() {
           {active.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}
           {/* Status only: plans are not sold or linked from the app. See docs/technical/payments.md */}
           {me?.needsPlan ? <Notice tone="info">{t('planNeededApp')}</Notice> : null}
-          {w?.skills.some((s) => !mayOffer(s, w)) ? <Notice tone="info">{t('idNeeded')}</Notice> : null}
+          {w ? <IdNotice services={toCheck(w)} idSeen={w.idVerified} /> : null}
           <T v="h2">{t('jobsNear')}</T>
           {w && !w.isAvailable ? <><T>{t('unavailable')}</T><Button title={t('editWorker')} tone="line" onPress={() => router.push('/worker')} /></> : null}
           {w?.isAvailable && !feed.data ? <Waiting error={feed.error} retry={feed.reload} /> : <ErrorNote code={feed.error} />}

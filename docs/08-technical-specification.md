@@ -67,6 +67,11 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 |---|---|---|
 | users | Phone, name, language, staff flag, suspension | Unique phone, sign-in email and Google account, each optional |
 | worker_profiles | Skills, base, range, ID check date, totals | One for each user |
+| meeting_places | Name, neighbourhood, directions, days and hours | Switched off, never deleted |
+| id_checks | Wished time and place, agreed time and place, staff member | One open for each worker. Nothing about the document |
+| experiences, certificates | What a worker says about past work and training | At most 10 of each. Staff can mark a certificate as seen |
+| endorsements | How they know the worker, skills, note, state | One for each pair of people. Waiting until the worker decides |
+| endorsement_reports | Who reported what, and why | One for each person and endorsement |
 | service_waits | Who wants to know when a service starts near them. Neighbourhood only | Many for each user, 90 days |
 | user_photos | The photo on a profile. Kept like job photos, one for each user | One for each user |
 | blocks | Who blocked whom | Many for each user, until unblocked or the account is deleted |
@@ -116,6 +121,14 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | POST /billing/payments/:id/confirm | Check a payment |
 | POST /files/presign | Get a link to upload a photo |
 | GET /admin/stats, /admin/reports, /admin/workers/pending | Staff lists |
+| GET, POST, DELETE /me/verification | My ID check: status and places, ask for a time, cancel |
+| GET, PUT /me/profile, POST, PUT, DELETE /me/experiences, POST, DELETE /me/certificates | My work profile. Each answers with the whole profile |
+| POST /me/endorse-link, GET, POST /endorse/:token | A new private link, and writing an endorsement with it |
+| POST /me/endorsements/:id/show, /hide, POST /endorsements/:id/report | The worker decides what appears. Anyone who sees one can report it |
+| PUT /me/public, GET /public/workers/:slug, /photo | Turn the public page on or off, and read it without signing in |
+| GET /admin/checks | Requests and meetings, oldest first |
+| POST /admin/checks/:id/book, /cancel | Agree a time and place, or cancel with a reason |
+| GET, POST /admin/places, POST /admin/places/:id | Meeting places. Only the super admin changes them |
 | POST /admin/workers/:id/verify | Record an ID check |
 | POST /admin/workers/:id/licences/:service | Record that staff saw the licence for one service |
 | POST /admin/reports/:id/resolve | Close a report. Needs a sign-in from the last 30 minutes |

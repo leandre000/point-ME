@@ -7,6 +7,8 @@ const DESK = { width: 1280, height: 850 };
 const SITE = process.env['WEB_URL'] ?? 'http://localhost:3000';
 const CODE = process.env['SANDBOX_CODE'] ?? '246810';
 const sql = (q: string) => execFileSync('psql', [process.env['E2E_DATABASE_URL']!, '-v', 'ON_ERROR_STOP=1', '-c', q]);
+/** One value out of the database. */
+const value = (q: string) => execFileSync('psql', [process.env['E2E_DATABASE_URL']!, '-Atc', q]).toString().trim();
 
 /** Every screen a test stops on is checked the same way: accessible, no sideways scroll, and pictured. */
 async function look(page: Page, name: string) {
@@ -235,6 +237,133 @@ test('earnings and level: one next step at first, then the money by day, the job
   } finally { sql(`DELETE FROM jobs WHERE "workerId" = ${me} AND "clientId" = ${me}`); sql(`DELETE FROM worker_profiles WHERE "userId" = ${me}`); }
 });
 
+test('work profile: built step by step, endorsed by a private link, opened to the public and closed again', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const w = await person(browser, '+250788300008', 'Tom Target');
+  await becomeWorker(w);
+  const friend = await person(browser, '+250788300006', 'Mia Member', DESK);
+  const visitor = await (await browser.newContext({ viewport: PHONE, locale: 'en' })).newPage();
+  try {
+    await w.goto('/app/account');
+    await w.getByRole('link', { name: 'Your work profile' }).click();
+    await expect(w.getByRole('heading', { name: /Your profile is \d+% ready/ })).toBeVisible();
+    await look(w, 'details-start');
+    await w.getByLabel(/How long you have worked/).fill('Call me on 0788123456');
+    await w.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(w.getByText('Leave out phone numbers', { exact: false })).toBeVisible();
+    await w.getByLabel(/How long you have worked/).fill('Eight years of pipes and pumps.');
+    await w.getByLabel('A skill').fill('Fixing pumps');
+    await w.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(w.getByRole('button', { name: 'Remove: Fixing pumps' })).toBeVisible();
+    await w.getByRole('button', { name: 'Add experience' }).click();
+    await w.getByLabel('Job title').fill('Hotel plumber');
+    await w.getByLabel('Employer', { exact: false }).fill('A hotel in Kigali');
+    await w.getByLabel('First month: 1-12').selectOption('March');
+    await w.getByLabel('First month: Year').selectOption('2019');
+    await look(w, 'details-experience');
+    await w.getByRole('region', { name: 'Experience' }).getByRole('button', { name: 'Save' }).click();
+    await expect(w.getByText('A hotel in Kigali. March 2019 – today')).toBeVisible();
+    await w.getByRole('button', { name: 'Make my link' }).click();
+    await expect(w.getByRole('button', { name: 'Share my link' })).toBeVisible();
+    const link = value(`SELECT "endorseToken" FROM worker_profiles WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('8')}')`);
+
+    await friend.goto(`/app/endorse/${link}`);
+    await expect(friend.getByRole('heading', { name: 'Endorse Tom Target' })).toBeVisible();
+    await friend.getByRole('button', { name: 'I was their boss' }).click();
+    await friend.getByRole('button', { name: 'Fixing pumps' }).click();
+    await friend.getByLabel('A short note').fill('Careful, on time, and honest about prices.');
+    await look(friend, 'endorse-form');
+    await friend.getByRole('button', { name: 'Send my endorsement' }).click();
+    await expect(friend.getByText('Thank you. Tom Target will read it.')).toBeVisible();
+    await look(friend, 'endorse-thanks');
+
+    await w.goto('/app/alerts');
+    await w.getByRole('link', { name: /Mia Member wrote an endorsement/ }).first().click();
+    await expect(w).toHaveURL(/\/app\/work\/details/);
+    await w.getByRole('button', { name: 'Show on my profile' }).click();
+    await expect(w.getByText('On your profile')).toBeVisible();
+    await w.getByRole('button', { name: 'Turn on my public page' }).click();
+    const page = await w.getByRole('link', { name: 'Open my page' }).getAttribute('href');
+    await look(w, 'details-full');
+
+    await visitor.goto(page!);
+    await expect(visitor.getByRole('heading', { name: 'Tom Target' })).toBeVisible();
+    await expect(visitor.getByText('Mia. Former boss')).toBeVisible(); // Only a first name outside.
+    await expect(visitor.getByText('Not checked by PointMe', { exact: true })).toBeVisible();
+    await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    expect(await visitor.content()).not.toMatch(/0788|\+250|pointme\.test/);
+    await look(visitor, 'public-profile');
+    await friend.getByRole('link', { name: 'Home' }).last().click();
+    const id = value(`SELECT id FROM users WHERE "loginEmail" = '${mail('8')}'`);
+    await friend.goto(`/app/people/${id}`);
+    await look(friend, 'person-full');
+
+    await w.getByRole('button', { name: 'Turn it off now' }).click();
+    await expect(w.getByRole('button', { name: 'Turn on my public page' })).toBeVisible();
+    await visitor.reload();
+    await expect(visitor.getByText('This page is not open.', { exact: false })).toBeVisible();
+    await look(visitor, 'public-closed');
+  } finally {
+    await visitor.context().close();
+    sql(`DELETE FROM endorsements; DELETE FROM experiences; DELETE FROM worker_profiles WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('8')}')`);
+  }
+});
+
+test('get verified: a worker asks for a time, staff agree a place, and the check is recorded', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const w = await person(browser, '+250788300008', 'Tom Target');
+  await becomeWorker(w);
+  const boss = await person(browser, '+250788300009', 'Bea Boss', DESK);
+  role('9', 'super');
+  try {
+    await w.goto('/app/work');
+    await expect(w.getByText('Before you can send offers for Plumbing', { exact: false })).toBeVisible();
+    await w.getByRole('link', { name: 'Get verified' }).click();
+    await expect(w.getByText('Not started')).toBeVisible();
+    await expect(w.getByText('We will contact you to agree a place.')).toBeVisible();
+    await look(w, 'verify-none');
+
+    await boss.goto('/admin/workers');
+    await boss.getByRole('button', { name: 'Add a place' }).click();
+    await boss.getByLabel('Name of the place').fill('Test desk');
+    await boss.getByLabel('Neighbourhood').fill('Kimironko');
+    await look(boss, 'staff-place');
+    await boss.getByRole('button', { name: 'Save' }).click();
+    await expect(boss.getByText('Test desk')).toBeVisible();
+
+    await w.reload();
+    await w.getByRole('button', { name: 'Ask for a time' }).click();
+    const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    await w.getByLabel('When suits you?').fill(`${day}T10:00`);
+    await expect(w.getByRole('radio', { name: /Test desk/ })).toBeChecked();
+    await look(w, 'verify-ask');
+    await w.getByRole('button', { name: 'Send the request' }).click();
+    await expect(w.getByText('Requested', { exact: true })).toBeVisible();
+
+    await boss.reload();
+    const meeting = boss.getByRole('listitem').filter({ hasText: 'Tom Target' }).first();
+    await meeting.getByRole('button', { name: 'Confirm a time' }).click();
+    await look(boss, 'staff-booking');
+    await meeting.getByRole('button', { name: 'Confirm and tell the worker' }).click();
+    await expect(meeting.getByText('Booked:', { exact: false })).toBeVisible();
+
+    await w.goto('/app/alerts');
+    await w.getByRole('link', { name: /Your ID check is booked/ }).first().click();
+    await expect(w).toHaveURL(/\/app\/verify/);
+    await expect(w.getByRole('main').getByText('Test desk, Kimironko', { exact: true }).first()).toBeVisible();
+    await look(w, 'verify-booked');
+
+    await meeting.getByRole('button', { name: 'ID checked' }).click();
+    await expect(boss.getByText('Nobody has asked for a time.')).toBeVisible();
+    await w.reload();
+    await expect(w.getByText('Checked', { exact: true })).toBeVisible();
+    await look(w, 'verify-checked');
+  } finally {
+    role('9', 'member');
+    sql(`DELETE FROM id_checks; DELETE FROM meeting_places; DELETE FROM worker_profiles WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('8')}')`);
+  }
+});
+
 test('support: a visitor writes without an account, staff answer, and a member finds the answer', async ({ browser, page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(PHONE);
@@ -317,7 +446,7 @@ test('staff pages: each role sees its own, on a phone and a wide screen', async 
   await expect(nav.getByRole('link')).toHaveText(['Overview', 'People', 'Jobs', 'Support', 'Services']);
   role('7', 'super');
   await boss.reload();
-  await expect(nav.getByRole('link')).toHaveCount(11);
+  await expect(nav.getByRole('link')).toHaveCount(12);
   for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) {
     await boss.setViewportSize(viewport);
     for (const page of ['', '/people', '/workers', '/jobs', '/reports', '/support', '/payments', '/services', '/staff', '/log', '/system']) { await boss.goto(`/admin${page}`); await expect(boss.getByRole('heading', { level: 1 })).toBeVisible(); await expect(boss.getByRole('main').getByRole('alert')).toHaveCount(0); await look(boss, `staff${page.replace('/', '-')}-${size}`); }
@@ -479,7 +608,7 @@ test('client, worker and staff: from request to review, then a report', async ({
   await client.getByRole('radio', { name: '5 of 5' }).check({ force: true });
   await client.getByRole('button', { name: 'Send review' }).click();
   await expect(client.getByText('Finished and reviewed.')).toBeVisible();
-  await client.getByRole('link', { name: 'Ask Eric Plumber again' }).click();
+  await client.getByRole('link', { name: 'Ask Eric Plumber' }).click();
   await expect(client.getByText('You are asking Eric Plumber first.')).toBeVisible();
   await client.goto('/app/alerts');
   await expect(client.getByRole('heading', { name: 'Today' })).toBeVisible();
@@ -614,7 +743,7 @@ test('hire again: save a worker, ask them by name for a chosen day', async ({ br
   await client.goto('/app');
   await expect(client.getByRole('heading', { name: 'Your saved workers' })).toBeVisible();
   await look(client, 'client-home-saved');
-  await client.getByRole('link', { name: 'Ask Eric Plumber again' }).click();
+  await client.getByRole('link', { name: 'Ask Eric Plumber' }).click();
   await client.getByLabel('Describe it in your own words').fill('Fit a new kitchen tap');
   await client.getByRole('button', { name: 'Continue' }).click();
   await client.getByLabel('When').selectOption('day');
@@ -718,7 +847,7 @@ test('any service: search, an honest answer when nobody is near, and an alert wh
   await look(worker, 'worker-services');
   await worker.getByRole('button', { name: 'Use my location' }).click();
   await worker.getByRole('button', { name: 'Save' }).click();
-  await expect(worker.getByText(/Some kinds of work need an ID check.*Nails and make-up/)).toBeVisible();
+  await expect(worker.getByText(/Before you can send offers for .*Nails and make-up.*we need to see your ID/)).toBeVisible();
   sql(`UPDATE worker_profiles SET "idVerifiedAt" = now() WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('0780000005')}')`);
   await worker.goto('/app/work/profile');
   await worker.getByRole('button', { name: 'Save' }).click();
@@ -761,12 +890,12 @@ test('account: profile, photo, alerts, devices, blocking, privacy and my data', 
   const other = await person(browser, '0780000005', 'Uwase Client');
   await other.goto(`/app/people/${id}`);
   await expect(other.getByText('Monday to Friday. 08:00 to 18:00')).toBeVisible();
-  await expect(other.getByText('Speaks Kiswahili')).toBeVisible();
+  await expect(other.getByText('Kiswahili', { exact: true })).toBeVisible();
   await expect(other.getByText('Remera')).toBeVisible();
   await look(other, 'person-details');
   await other.getByRole('button', { name: 'Block Keza Account' }).click();
   await expect(other.getByText('You blocked this person.')).toBeVisible();
-  await expect(other.getByRole('link', { name: 'Ask Keza Account again' })).toHaveCount(0);
+  await expect(other.getByRole('link', { name: 'Ask Keza Account' })).toHaveCount(0);
   await other.goto('/app/account/settings');
   await other.getByRole('button', { name: 'Unblock Keza Account' }).click();
   await expect(other.getByText('Nobody. You can block someone from their profile.')).toBeVisible();
