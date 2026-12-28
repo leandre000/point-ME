@@ -25,6 +25,8 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Settings | `/app/account/settings` | `settings` | Devices and blocked people | "You are signed in only here.", "Nobody." | In each card | Switch or list changes |
 | Display | `/app/account/settings/display` | `display` | None needed | One theme is always chosen | None: it needs no server | Colours change at once |
 | Privacy and data | `/app/account/privacy` | `privacy` | Button waits | Cannot happen | Yes | File downloads |
+| PointMe Gold | `/gold` | Status only, on the Account tab (FR-46) | Yes | Cannot happen. "Cannot be bought now" when it is off | Yes, and a new price is shown before paying | "You are a Gold member until" |
+| Staff: Gold | `/admin/gold` | On the website | Yes | "No payments found" | Yes | The new price and switch |
 | Plan | `/plan` | Status only (FR-46) | Yes | Cannot happen | Yes | "Plan active until" |
 | Google return | `/login/google/done` | `google` | Spinner | Cannot happen | Says it did not finish | Opens the app |
 | Ask Pim | Floating button after signing in, and "Ask a question" on the Help page | `help` | Its code loads on the first tap | Greeting and three questions that fit the page | Opens the Help page | An answer with one button and two more questions |

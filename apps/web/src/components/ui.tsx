@@ -103,6 +103,9 @@ export function Face({ id, name, photo, big = false }: { id: string; name: strin
   return <span className={`${size} grid shrink-0 place-items-center rounded-full bg-action font-display font-bold text-on-action`} aria-hidden="true">{name.slice(0, 1)}</span>;
 }
 
+/** Paid for, and it says so. Gold is used for nothing else, so nobody takes it for the ID check or a level. */
+export function GoldBadge() { const { t } = useT(); return <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-on-gold" title={t('goldMeans')}><Icon name="gem" size={14} />{t('goldMember')}</span>; }
+
 export function Person({ p, link = false }: { p: PersonView; link?: boolean }) {
   const { t } = useT();
   return (
@@ -114,6 +117,7 @@ export function Person({ p, link = false }: { p: PersonView; link?: boolean }) {
           <span className="inline-flex items-center gap-1">{p.ratingCount > 0 && <Icon name="starFill" size={14} className="text-accent" />}{p.ratingCount ? t('rating', { avg: p.ratingAvg, n: p.ratingCount }) : t('newHere')}</span>
           {p.trustLevel !== 'new' && <span>{t(LEVEL[p.trustLevel])}</span>}
           {p.idVerified && <span className="inline-flex items-center gap-1 font-semibold text-accent"><Icon name="shieldFill" size={16} />{t('idChecked')}</span>}
+          {p.gold && <GoldBadge />}
         </p>
       </div>
     </div>

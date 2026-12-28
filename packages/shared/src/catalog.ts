@@ -40,7 +40,7 @@ export const GROUPS: ReadonlyArray<{ id: GroupId; label: Label }> = [
 ];
 
 /** Apps send the version they know. An older app gets "Something else" for a service that came later. */
-export const CATALOG_VERSION = 7; // 3 to 7 add no service, only new alerts: the reminder, support, ID checks, endorsements and invites.
+export const CATALOG_VERSION = 8; // 3 to 8 add no service, only new alerts: the reminder, support, ID checks, endorsements, invites and the end of Gold.
 export const CATALOG_HEADER = 'x-pm-catalog';
 
 export const CATEGORIES: readonly Category[] = [
@@ -105,5 +105,5 @@ export const PLANS = {
 } as const;
 export type PlanId = keyof typeof PLANS;
 
-/** Completed jobs a worker gets before a plan is needed to send NEW offers. Clients never pay. */
+/** Completed jobs a worker gets before a plan is needed to send NEW offers. Asking for help is always free. */
 export const FREE_WORKER_JOBS = 2;

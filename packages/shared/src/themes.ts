@@ -19,6 +19,7 @@ export interface Roles {
   /** The bars at the top and bottom, the first screen of the website and its footer. */ bar: string; onBar: string; barQuiet: string;
   /** The line under the chosen tab, and other marks on a bar. */ barMark: string;
   /** The pin of the logo on a bar. */ barLogo: string;
+  /** The badge of a paying member. Used for nothing else. */ gold: string; onGold: string;
 }
 /** Three simple choices, in the order they are offered. White is for everyone who has not chosen, also when their phone is dark. */
 export const THEMES = ['white', 'dark', 'green'] as const;
@@ -31,10 +32,12 @@ const meaning = {
   dark: { urgent: '#FFB4A6', urgentSoft: '#4B1B14', info: '#A9D8F0', infoSoft: '#12384C', success: '#7FD0AE' },
 } as const;
 
+const paid = { gold: '#F4C542', onGold: '#3B2A00' } as const;
+
 export const themes: Record<ThemeName, Roles> = {
-  white: { background: '#F6F7F7', surface: '#FFFFFF', text: '#111A17', quiet: '#55625C', line: '#E2E7E4', edge: '#76837D', main: '#D8F24A', onMain: '#06261D', action: '#0B3B2E', onAction: '#FFFFFF', accent: '#1F6B50', tint: '#EDF3F0', ...meaning.light, bar: '#FFFFFF', onBar: '#111A17', barQuiet: '#55625C', barMark: '#1F6B50', barLogo: '#0B3B2E' },
-  green: { background: '#F1F5F2', surface: '#FFFFFF', text: '#0B1F18', quiet: '#4C5E55', line: '#D5E1DA', edge: '#6C7D74', main: '#D8F24A', onMain: '#06261D', action: '#0B3B2E', onAction: '#FFFFFF', accent: '#17593F', tint: '#DDEBE3', ...meaning.light, success: '#17593F', bar: '#0B3B2E', onBar: '#FFFFFF', barQuiet: '#C3D9CF', barMark: '#D8F24A', barLogo: '#D8F24A' },
-  dark: { background: '#0C1512', surface: '#16221D', text: '#EEF5F1', quiet: '#A9BAB2', line: '#2A3933', edge: '#74897F', main: '#D8F24A', onMain: '#06261D', action: '#2A7459', onAction: '#FFFFFF', accent: '#7FD0AE', tint: '#1E3329', ...meaning.dark, bar: '#16221D', onBar: '#EEF5F1', barQuiet: '#A9BAB2', barMark: '#7FD0AE', barLogo: '#D8F24A' },
+  white: { background: '#F6F7F7', surface: '#FFFFFF', text: '#111A17', quiet: '#55625C', line: '#E2E7E4', edge: '#76837D', main: '#D8F24A', onMain: '#06261D', action: '#0B3B2E', onAction: '#FFFFFF', accent: '#1F6B50', tint: '#EDF3F0', ...meaning.light, bar: '#FFFFFF', onBar: '#111A17', barQuiet: '#55625C', barMark: '#1F6B50', barLogo: '#0B3B2E', ...paid },
+  green: { background: '#F1F5F2', surface: '#FFFFFF', text: '#0B1F18', quiet: '#4C5E55', line: '#D5E1DA', edge: '#6C7D74', main: '#D8F24A', onMain: '#06261D', action: '#0B3B2E', onAction: '#FFFFFF', accent: '#17593F', tint: '#DDEBE3', ...meaning.light, success: '#17593F', bar: '#0B3B2E', onBar: '#FFFFFF', barQuiet: '#C3D9CF', barMark: '#D8F24A', barLogo: '#D8F24A', ...paid },
+  dark: { background: '#0C1512', surface: '#16221D', text: '#EEF5F1', quiet: '#A9BAB2', line: '#2A3933', edge: '#74897F', main: '#D8F24A', onMain: '#06261D', action: '#2A7459', onAction: '#FFFFFF', accent: '#7FD0AE', tint: '#1E3329', ...meaning.dark, bar: '#16221D', onBar: '#EEF5F1', barQuiet: '#A9BAB2', barMark: '#7FD0AE', barLogo: '#D8F24A', ...paid },
 };
 export const shadeOf = (theme: ThemeName): Shade => (theme === 'dark' ? 'dark' : 'light');
 /** Whether the words on the bars are light. The bars of Green are dark although its pages are light. */

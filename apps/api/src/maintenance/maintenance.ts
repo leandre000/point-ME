@@ -3,6 +3,8 @@ import { KEEP_MESSAGE_DAYS, KEEP_PLACE_DAYS, KEEP_TICKET_DAYS } from '@pointme/s
 import { DataSource, In } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
+import { GoldService } from '../billing/gold.js';
+import { JobsService } from '../jobs/jobs.js';
 import { InvitesService } from '../invites/invites.js';
 import { ChecksService } from '../checks/checks.js';
 import { safeError } from '../common/safe-error.js';
@@ -24,7 +26,7 @@ const EVERY = 10 * 60_000;
 export class MaintenanceService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly log = new Logger('Maintenance');
   private timer?: NodeJS.Timeout;
-  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly billing: BillingService, private readonly invites: InvitesService, private readonly storage: StorageService, private readonly waits: WaitsService, private readonly support: SupportService, private readonly problems: ProblemsService, private readonly checks: ChecksService, private readonly passwords: PasswordService) {}
+  constructor(private readonly db: DataSource, private readonly alerts: AlertsService, private readonly billing: BillingService, private readonly invites: InvitesService, private readonly storage: StorageService, private readonly waits: WaitsService, private readonly support: SupportService, private readonly problems: ProblemsService, private readonly checks: ChecksService, private readonly passwords: PasswordService, private readonly gold: GoldService, private readonly jobs: JobsService) {}
 
   onApplicationBootstrap() {
     if (config().NODE_ENV === 'test') return;
@@ -36,7 +38,7 @@ export class MaintenanceService implements OnApplicationBootstrap, OnApplication
   onApplicationShutdown() { clearInterval(this.timer); }
 
   async run(): Promise<void> {
-    for (const [name, step] of Object.entries({ problems: () => this.problems.watch(), oldProblems: () => this.problems.forgetOld(), expire: () => this.expireJobs(), reminders: () => this.remind(), checks: () => this.checks.remind(), invites: () => this.invites.settle(), oldChecks: () => this.checks.forgetOld(), oldTries: () => this.passwords.forgetTries(), payments: () => this.billing.settlePending(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), waits: () => this.waits.forgetOld(), support: () => this.support.sendWaiting(), requests: () => this.support.forgetOld(KEEP_TICKET_DAYS), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
+    for (const [name, step] of Object.entries({ problems: () => this.problems.watch(), oldProblems: () => this.problems.forgetOld(), expire: () => this.expireJobs(), reminders: () => this.remind(), checks: () => this.checks.remind(), invites: () => this.invites.settle(), oldChecks: () => this.checks.forgetOld(), oldTries: () => this.passwords.forgetTries(), payments: () => this.billing.settlePending(), goldPayments: () => this.gold.settlePending(), goldEnds: () => this.gold.remind(), jobAlerts: () => this.jobs.tellOthers(), places: () => this.forgetPlaces(), messages: () => this.forgetMessages(), logins: () => this.forgetLogins(), waits: () => this.waits.forgetOld(), support: () => this.support.sendWaiting(), requests: () => this.support.forgetOld(KEEP_TICKET_DAYS), copies: () => this.storage.copyFromDatabase(), files: () => this.storage.sweep() })) {
       try { const n = await step(); if (n) this.log.log(JSON.stringify({ step: name, rows: n })); } catch (e) { this.log.error(JSON.stringify({ step: name, error: safeError(e) })); }
     }
   }

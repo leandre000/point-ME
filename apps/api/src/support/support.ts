@@ -6,6 +6,7 @@ import { DataSource, EntityManager, ILike, In, IsNull, Not } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { CurrentUser, Needs, Open } from '../common/auth.js';
 import { AppError, visitor, ZBody, ZQuery } from '../common/http.js';
+import { goldUntil } from '../common/gold.js';
 import { like } from '../common/sql.js';
 import { roleOf, STAFF } from '../common/roles.js';
 import { webUrl } from '../config.js';
@@ -36,7 +37,7 @@ export class SupportService {
       await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [b.requestKey]);
       const first = await tx.findOneBy(SupportTicket, { requestKey: b.requestKey });
       if (first) return first.id;
-      const ticket = await tx.save(SupportTicket, { userId: who?.id ?? null, topic: b.topic, email: b.email, locale: b.locale, jobId: b.jobId ?? null, requestKey: b.requestKey });
+      const ticket = await tx.save(SupportTicket, { userId: who?.id ?? null, topic: b.topic, email: b.email, locale: b.locale, jobId: b.jobId ?? null, requestKey: b.requestKey, priority: b.topic === 'safety' ? 2 : who && goldUntil(who) ? 1 : 0 });
       await tx.insert(SupportMessage, { ticketId: ticket.id, body: b.message });
       return ticket.id;
     });
@@ -106,12 +107,12 @@ export class SupportService {
     const kind = { status, ...(status === 'solved' ? { cancelledAt: show === 'cancelled' ? Not(IsNull()) : IsNull() } : {}) };
     const number = /^(?:pm-?)?(\d{1,9})$/i.exec(q)?.[1];
     const where = q ? [{ ...kind, email: ILike(like(q)) }, { ...kind, user: { name: ILike(like(q)) } }, ...(number ? [{ ...kind, number: Number(number) }] : [])] : kind;
-    const rows = await this.db.getRepository(SupportTicket).find({ where, relations: { messages: true, user: true, assignee: true }, order: { updatedAt: status === 'solved' ? 'DESC' : 'ASC', ...byTime }, take: STAFF_PAGE, skip: (page - 1) * STAFF_PAGE });
+    const rows = await this.db.getRepository(SupportTicket).find({ where, relations: { messages: true, user: true, assignee: true }, order: { ...(status === 'solved' ? {} : { priority: 'DESC' as const }), updatedAt: status === 'solved' ? 'DESC' : 'ASC', ...byTime }, take: STAFF_PAGE, skip: (page - 1) * STAFF_PAGE });
     return rows.map((x) => this.row(x));
   }
   private row(x: SupportTicket): AdminTicketRow {
     const said = x.messages.filter((m) => !m.staffId).at(-1);
-    return { id: x.id, number: x.number, topic: x.topic, status: x.status, cancelled: cancelled(x), name: x.user?.name ?? '', email: x.email, createdAt: x.createdAt.toISOString(), assignee: x.assignee ? { id: x.assignee.id, name: x.assignee.name } : null, preview: (said?.body ?? '').slice(0, 140) };
+    return { id: x.id, number: x.number, topic: x.topic, status: x.status, cancelled: cancelled(x), name: x.user?.name ?? '', email: x.email, createdAt: x.createdAt.toISOString(), gold: Boolean(x.user && goldUntil(x.user)), assignee: x.assignee ? { id: x.assignee.id, name: x.assignee.name } : null, preview: (said?.body ?? '').slice(0, 140) };
   }
   async open(id: string): Promise<AdminTicketView> {
     const x = await this.db.getRepository(SupportTicket).findOne({ where: { id }, relations: { messages: true, user: true, assignee: true, job: true }, order: byTime });

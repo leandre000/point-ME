@@ -29,6 +29,8 @@ export class User {
   @Column({ type: 'boolean', default: false }) isAdmin: boolean;
   @Column({ type: TZ, nullable: true }) suspendedAt: Date | null;
   @Column({ type: TZ, nullable: true }) deletedAt: Date | null;
+  /** The end of the last month of Gold that was paid for. A member while it is in the future. */
+  @Column({ type: TZ, nullable: true }) goldEndsAt: Date | null;
   @CreateDateColumn({ type: TZ }) createdAt: Date;
   @OneToOne('WorkerProfile', 'user') worker: WorkerProfile | null;
 }
@@ -93,6 +95,8 @@ export class Job {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
   /** Set by the client so that a repeated submission finds the first job. */
   @Column({ type: 'uuid', nullable: true }) requestKey: string | null;
+  /** Gold members nearby were told already. The others are told at this time. */
+  @Column({ type: TZ, nullable: true }) tellLaterAt: Date | null;
   /** When the client wants the worker to come. Only for jobs that are not urgent. */
   @Column({ type: TZ, nullable: true }) startsAt: Date | null;
   /** A worker the client asked for by name. Everyone else nearby can still answer. */
@@ -416,6 +420,8 @@ export class SupportTicket {
   @Column({ type: TZ, nullable: true }) solvedAt: Date | null;
   /** When its owner last opened it. A later answer is a new one. */
   @Column({ type: TZ, nullable: true }) seenAt: Date | null;
+  /** 2: about safety. 1: from a Gold member. Staff see the highest first. */
+  @Column({ type: 'int', default: 0 }) priority: number;
   /** Cancelled by its owner. The status is then "solved", which older releases understand. */
   @Column({ type: TZ, nullable: true }) cancelledAt: Date | null;
   @CreateDateColumn({ type: TZ }) createdAt: Date;
@@ -559,6 +565,37 @@ export class EndorsementReport {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
+/** What the super admin decided about Gold. No row means the start values. */
+@Entity('gold_rules')
+@Check('CHK_gold_rules_one', '"id" = 1')
+export class GoldRule {
+  @PrimaryColumn({ type: 'int', default: 1, primaryKeyConstraintName: 'PK_gold_rules' }) id: number;
+  @Column('boolean') on: boolean;
+  @Column('int') price: number;
+}
+
+/** One month of Gold, paid or not. Apart from worker plans, which older releases read. */
+@Entity('gold_months')
+@Check('CHK_gold_months_half', '"discount" BETWEEN 0 AND 50')
+@Index('IDX_gold_months_user', ['userId', 'endsAt'])
+@Index('IDX_gold_months_status', ['status', 'createdAt'])
+export class GoldMonth {
+  /** Doubles as the MoMo X-Reference-Id. */
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_gold_months' }) id: string;
+  @Column('uuid') userId: string;
+  @ManyToOne(() => User) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_gold_months_user' }) user: User;
+  /** The full price of that day, the discount in percent, and what the person was asked to pay. */
+  @Column('int') price: number;
+  @Column({ type: 'int', default: 0 }) discount: number;
+  @Column('int') amount: number;
+  @Column({ type: 'varchar', length: 10 }) provider: string;
+  @Column({ type: 'varchar', length: 10, default: 'pending' }) status: 'pending' | 'paid' | 'failed';
+  @Column({ type: TZ, nullable: true }) startsAt: Date | null;
+  @Column({ type: TZ, nullable: true }) endsAt: Date | null;
+  @Column({ type: TZ, nullable: true }) remindedAt: Date | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
 /** What the super admin decided. No row means the start values, with the switch off. */
 @Entity('invite_rules')
 @Check('CHK_invite_rules_one', '"id" = 1')
@@ -606,4 +643,4 @@ export class PointEntry {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [Password, PasswordTry, StaffDevice, InviteRule, Invite, PointEntry, Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedJob, SavedWorker, ServiceWait];
+export const ENTITIES = [GoldRule, GoldMonth, Password, PasswordTry, StaffDevice, InviteRule, Invite, PointEntry, Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedJob, SavedWorker, ServiceWait];

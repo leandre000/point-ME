@@ -7,6 +7,7 @@ import { TopBar } from '@/components/top-bar';
 import { ErrorNote, Notice, SandboxBar, useAction } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { answerOf } from '@/lib/pay';
 
 /** Plans are sold here, on the web. See docs/technical/payments.md for the app store reasoning. */
 export default function Plan() {
@@ -23,13 +24,9 @@ export default function Plan() {
     setStatus(null);
     const p = await api<{ id: string }>('POST', '/billing/checkout', { plan });
     setStatus({ text: t('approveOnPhone'), tone: 'info' });
-    for (let i = 0; i < 30; i++) {
-      const c = await api<{ status: string; endsAt: string | null }>('POST', `/billing/payments/${p.id}/confirm`);
-      if (c.status === 'paid') { setStatus({ text: t('planActive', { date: date(c.endsAt!) }), tone: 'info' }); setMe(await api<MeView>('GET', '/me')); return; }
-      if (c.status === 'failed') { setStatus({ text: t('payFailed'), tone: 'error' }); return; }
-      await new Promise((r) => { setTimeout(r, 4000); });
-    }
-    setStatus({ text: t('payPending'), tone: 'info' });
+    const c = await answerOf(`/billing/payments/${p.id}/confirm`);
+    if (c.status === 'paid') { setStatus({ text: t('planActive', { date: date(c.endsAt!) }), tone: 'info' }); setMe(await api<MeView>('GET', '/me')); }
+    else setStatus(c.status === 'failed' ? { text: t('payFailed'), tone: 'error' } : { text: t('payPending'), tone: 'info' });
   });
   return (
     <><SandboxBar />

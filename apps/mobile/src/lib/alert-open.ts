@@ -5,7 +5,7 @@ import { Linking } from 'react-native';
 /** The staff pages are on the website, which the phone opens in its browser. */
 export const openStaffPage = (path: string): void => void Linking.openURL(`${WEB_URL}${path}`).catch(() => undefined);
 const STAFF = { staffPeople: '/admin/workers', staffEndorsements: '/admin/endorsements', staffSystem: '/admin/system' } as const;
-const SCREEN = { verify: '/verify', requests: '/requests', myProfile: '/details', invites: '/invite', alerts: '/alerts' } as const;
+const SCREEN = { verify: '/verify', requests: '/requests', myProfile: '/details', invites: '/invite', /* Only the state is shown there: the app sells nothing. */ gold: '/profile', alerts: '/alerts' } as const;
 
 /** Opens what an alert is about, from the list or from a tap on a locked phone. */
 export function openAlert(a: Parameters<typeof alertPlace>[0], go: (to: Href) => void): void {

@@ -2,11 +2,11 @@
 import { CATEGORIES, getCategory, hoursText, monthText, SPOKEN_NAMES, type EndorsementView, type ExperienceView, type HoursView, type Locale, type PublicProfileView } from '@pointme/shared';
 import { useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
-import { ErrorNote, levelKey, Notice, useAction } from '@/components/ui';
+import { ErrorNote, GoldBadge, levelKey, Notice, useAction } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 
-type Shown = Omit<PublicProfileView, 'hasPhoto'> & { hours?: HoursView | null };
+type Shown = Omit<PublicProfileView, 'hasPhoto'> & { hours?: HoursView | null; gold?: boolean };
 
 function Part({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return <section className="card grid gap-3"><div><h2 className="text-2xl">{title}</h2>{note && <p className="text-sm text-quiet">{note}</p>}</div>{children}</section>;
@@ -30,7 +30,8 @@ export function ProfileHead({ p, face, children }: { p: Shown; face: ReactNode; 
           {p.area && <p className="mt-1 flex items-center gap-2 text-quiet"><Icon name="pin" size={18} />{p.area}</p>}</div></div>
       <ul className="flex flex-wrap gap-2 text-sm font-semibold"><li className="tag">{t(levelKey(p.trustLevel))}</li>
         {p.idVerified && <li className="tag inline-flex items-center gap-1 text-accent"><Icon name="shieldFill" size={16} />{t('idChecked')}</li>}
-        {p.ratingCount > 0 && <li className="tag inline-flex items-center gap-1"><Icon name="starFill" size={14} className="text-accent" />{t('rating', { avg: p.ratingAvg, n: p.ratingCount })}</li>}</ul>
+        {p.ratingCount > 0 && <li className="tag inline-flex items-center gap-1"><Icon name="starFill" size={14} className="text-accent" />{t('rating', { avg: p.ratingAvg, n: p.ratingCount })}</li>}{p.gold && <li className="flex items-center"><GoldBadge /></li>}</ul>
+      {p.gold && <p className="text-sm text-quiet">{t('goldMeans')}</p>}
       <p className="text-sm text-quiet">{t('jobsDone', { n: p.jobsCompleted })}. {t('memberSince', { when: monthText(locale, p.memberSince) })}{p.idVerified && `. ${t('idCheckedHint')}`}</p>
       {p.hours && <p className="flex items-center gap-2 text-quiet"><Icon name="clock" size={18} />{hoursText(locale, p.hours)}</p>}
       {children}

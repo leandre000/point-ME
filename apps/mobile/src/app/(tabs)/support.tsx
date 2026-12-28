@@ -41,7 +41,7 @@ function WaitingSupport() {
     <StaffPage ready={Boolean(data)} error={error} reload={reload}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{([...SUPPORT_STATUSES, 'cancelled'] as const).map((s) => <Chip key={s} label={NAME[s]} on={s === status} onPress={() => setStatus(s)} />)}</View>
       {data?.length === 0 ? <T v="small">Nothing here.</T> : null}
-      {data?.map((x) => <Pressable key={x.id} accessibilityRole="button" onPress={() => setOpen(x.id)}><Card><T v="strong">{`${ticketName(x.number)}: ${x.topic}`}</T><T lines={2}>{x.preview}</T><T v="small">{`${x.name || 'Not signed in'}, ${when(x.createdAt)}${x.assignee ? `, ${x.assignee.name}` : ''}`}</T></Card></Pressable>)}
+      {data?.map((x) => <Pressable key={x.id} accessibilityRole="button" onPress={() => setOpen(x.id)}><Card><T v="strong">{`${ticketName(x.number)}: ${x.topic}`}</T><T lines={2}>{x.preview}</T><T v="small">{`${x.gold ? 'Gold member, ' : ''}${x.name || 'Not signed in'}, ${when(x.createdAt)}${x.assignee ? `, ${x.assignee.name}` : ''}`}</T></Card></Pressable>)}
     </StaffPage>
   );
 }

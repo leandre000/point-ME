@@ -81,7 +81,7 @@ async function postJob(page: Page, words: string): Promise<string> {
 
 for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) test(`public pages at ${size} width`, async ({ page }) => {
   await page.setViewportSize(viewport);
-  for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/security', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
+  for (const path of ['/', '/login', '/plan', '/gold', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/security', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
 });
 
 test('public pages: what is typed never goes into the address, also before the script has loaded', async ({ browser }) => {
@@ -756,7 +756,7 @@ test('staff pages: each role sees its own, on a phone and a wide screen', async 
   await expect(nav.getByRole('link')).toHaveText(['Today', 'Support', 'People', 'Jobs', 'Services', 'My account']);
   role('7', 'super');
   await boss.reload();
-  await expect(nav.getByRole('link')).toHaveCount(14);
+  await expect(nav.getByRole('link')).toHaveCount(15);
   // Staff never land on the pages for clients and workers.
   for (const path of ['/app', '/app/work', '/app/new', '/app/find']) { await boss.goto(path); await expect(boss, path).toHaveURL(/\/admin$/); }
   await boss.goto('/app/account');
@@ -1080,6 +1080,58 @@ test('paywall: free jobs used, a declined payment gives nothing, a paid plan ope
   await expect(paid.getByText(/^Plan active until/).first()).toBeVisible();
   await paid.goto('/app/work');
   await expect(paid.getByRole('link', { name: 'Choose a plan to send more offers' })).toHaveCount(0);
+});
+
+test('Gold: the exact result before paying, a refused and an approved payment, the badge, and what the super admin sees', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto('/gold');
+  await expect(visitor.getByText('RWF 10,000')).toBeVisible();
+  await expect(visitor.getByText('Asking for help stays free', { exact: false })).toBeVisible();
+  await expect(visitor.getByRole('main').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?next=/gold');
+
+  const no = await person(browser, '+250788300009', 'Bea Boss', DESK);
+  await no.goto('/gold');
+  await no.getByRole('button', { name: 'Pay (test, no real money)' }).click();
+  await expect(no.getByText('The payment did not go through. Nothing was added.')).toBeVisible();
+
+  const g = await person(browser, '0780000004', 'Marie Paid');
+  await becomeWorker(g);
+  await g.goto('/plan');
+  await g.getByRole('button', { name: 'Pay (test, no real money)' }).last().click();
+  await expect(g.getByText(/^Plan active until/).first()).toBeVisible();
+  await g.goto('/app/account');
+  await g.getByRole('link', { name: 'PointMe Gold' }).click();
+  await expect(g).toHaveURL(/\/gold$/);
+  await expect(g.getByText(/Plan days that wait until Gold ends: \d+\./)).toBeVisible();
+  await look(g, 'gold-before');
+  await g.getByRole('button', { name: 'Pay (test, no real money)' }).click();
+  await expect(g.getByText('Thank you. You are a Gold member until', { exact: false })).toBeVisible();
+  await look(g, 'gold-paid');
+  await g.goto('/app/account');
+  await expect(g.getByText('Gold member', { exact: true })).toBeVisible();
+  await look(g, 'gold-account');
+  const id = value(`SELECT id FROM users WHERE "loginEmail" = '${mail('4')}'`);
+  await no.goto(`/app/people/${id}`);
+  await expect(no.getByText('It is not an ID check and not a skill level.', { exact: false })).toBeVisible();
+  await look(no, 'gold-profile-desktop');
+  try {
+    role('9', 'super');
+    await no.goto('/admin/gold');
+    await expect(no.getByRole('cell', { name: 'Marie Paid' }).or(no.getByText('Marie Paid')).first()).toBeVisible();
+    await no.getByLabel('Price for 30 days, in RWF').fill('12000');
+    await no.getByLabel('Reason, for the permanent record').fill('Trying another price in the test');
+    await no.getByRole('button', { name: 'Save' }).click();
+    await visitor.reload();
+    await expect(visitor.getByText('RWF 12,000')).toBeVisible();
+    await no.getByLabel('Gold can be bought').uncheck();
+    await no.getByLabel('Reason, for the permanent record').fill('Closing it in the test');
+    await no.getByRole('button', { name: 'Save' }).click();
+    await expect(no.getByText('Gold is off.', { exact: false })).toBeVisible();
+    await look(no, 'staff-gold');
+    await visitor.reload();
+    await expect(visitor.getByText('Gold cannot be bought now.', { exact: false })).toBeVisible();
+  } finally { role('9', 'member'); sql('DELETE FROM gold_rules; UPDATE users SET "goldEndsAt" = NULL'); } // Later journeys expect every worker to hear about a job at once.
 });
 
 test('offline: the page says so and keeps what was typed', async ({ browser }) => {
@@ -1428,6 +1480,6 @@ test('theme: White first, also on a dark phone, then Green and Dark, readable ev
   expect(await (await me.request.get('/')).text()).not.toContain('display:none}');
   for (const theme of ['white', 'green', 'dark']) {
     await me.context().addCookies([{ name: 'pm_look', value: theme, url: SITE }]);
-    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings', '/app/account/settings/display', '/plan']) { await me.goto(path); await look(me, `look-${theme}${path.replaceAll('/', '-')}`); }
+    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings', '/app/account/settings/display', '/plan', '/gold']) { await me.goto(path); await look(me, `look-${theme}${path.replaceAll('/', '-')}`); }
   }
 });

@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Endorsement, Part, Proof, Report, Tags, Work } from '@/components/profile';
-import { Button, Card, ErrorNote, Face, Form, levelKey, Notice, T, Waiting } from '@/components/ui';
+import { Button, Card, ErrorNote, Face, Form, GoldBadge, levelKey, Notice, T, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useColors } from '@/lib/look';
@@ -34,6 +34,7 @@ export default function Profile() {
       <Card style={{ gap: 12 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}><Face id={p.id} name={p.name} photo={p.photo} size={88} /><View style={{ flex: 1 }}><T v="h2">{p.name}</T>{p.headline ? <T>{p.headline}</T> : null}</View></View>
         {facts.map(([icon, text]) => <View key={icon} style={{ flexDirection: 'row', gap: space.sm }}><Icon name={icon} size="sm" color={c.accent} /><T style={{ flex: 1 }}>{text}</T></View>)}
         <T v="small">{t('memberSince', { when: month(p.memberSince) })}</T>
+        {p.gold ? <><GoldBadge /><T v="small">{t('goldMeans')}</T></> : null}
         {p.blocked ? <Notice tone="info">{t('blockedNote')}</Notice> : null}
         {own ? <Button title={t('pfEdit')} tone="main" onPress={() => router.push(p.isWorker ? '/details' : '/edit')} /> : null}
         {p.isWorker && !own && !p.blocked ? <><Button title={t('askAgain', { name: p.name })} tone="main" onPress={() => router.push({ pathname: '/new', params: { ask: p.id } })} />

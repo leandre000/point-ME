@@ -86,7 +86,7 @@ One branch and one pull request for each phase. **Open** means not started.
 | 3 | Pim on every page, better answers, 60 test questions for each language | Built |
 | 4 | My requests: a page for each number, search, filters, cancel | Built |
 | 5 | Email and password, forgot password, a password for the staff area | Built |
-| 6 | PointMe Gold | Open |
+| 6 | PointMe Gold | Built |
 | 7 | Invite friends, save on Gold | Open |
 | 8 | Get the app, rate PointMe | Open |
 | 9 | Kiswahili | Open |

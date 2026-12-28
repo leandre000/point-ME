@@ -8,7 +8,7 @@
   --color-line: var(--c-line); --color-edge: var(--c-edge); --color-main: var(--c-main); --color-on-main: var(--c-onMain);
   --color-action: var(--c-action); --color-on-action: var(--c-onAction); --color-accent: var(--c-accent); --color-tint: var(--c-tint);
   --color-urgent: var(--c-urgent); --color-urgent-soft: var(--c-urgentSoft); --color-info: var(--c-info); --color-info-soft: var(--c-infoSoft);
-  --color-bar: var(--c-bar); --color-on-bar: var(--c-onBar); --color-bar-quiet: var(--c-barQuiet); --color-bar-mark: var(--c-barMark); --color-bar-logo: var(--c-barLogo);
+  --color-bar: var(--c-bar); --color-on-bar: var(--c-onBar); --color-bar-quiet: var(--c-barQuiet); --color-bar-mark: var(--c-barMark); --color-bar-logo: var(--c-barLogo); --color-gold: var(--c-gold); --color-on-gold: var(--c-onGold);
   --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
   --font-sans: "Figtree Variable", system-ui, sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);

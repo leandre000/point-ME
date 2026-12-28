@@ -11,10 +11,10 @@ export type AlertPlace =
   | { to: 'job'; id: string; part?: 'offers' | 'chat' | 'done' | 'review' }
   | { to: 'service'; kind: CategoryId }
   | { to: 'request'; number: number }
-  | { to: 'verify' | 'requests' | 'myProfile' | 'invites' | 'staffPeople' | 'staffEndorsements' | 'staffSystem' | 'alerts' };
+  | { to: 'verify' | 'requests' | 'myProfile' | 'invites' | 'gold' | 'staffPeople' | 'staffEndorsements' | 'staffSystem' | 'alerts' };
 
 const PART: Partial<Record<MessageKey, 'offers' | 'chat' | 'done' | 'review'>> = { alertNewOffer: 'offers', alertMessage: 'chat', alertConfirmed: 'done', alertCompleted: 'review' };
-const PLAIN: Partial<Record<MessageKey, 'verify' | 'requests' | 'myProfile' | 'invites' | 'staffPeople' | 'staffEndorsements' | 'staffSystem'>> = { alertInviteDone: 'invites', alertInviteOver: 'invites', alertInviteRefused: 'invites', alertDaysGift: 'invites', alertEndorsed: 'myProfile', alertEndorseReport: 'staffEndorsements', alertVerified: 'verify', alertLicence: 'verify', alertCheckBooked: 'verify', alertCheckCancelled: 'verify', alertCheckSoon: 'verify', alertCheckAsked: 'staffPeople', alertCheckDropped: 'staffPeople', alertCheckSoonStaff: 'staffPeople', alertSupport: 'requests', alertSameNumber: 'staffPeople', alertEmailLow: 'staffSystem' };
+const PLAIN: Partial<Record<MessageKey, 'verify' | 'requests' | 'myProfile' | 'invites' | 'gold' | 'staffPeople' | 'staffEndorsements' | 'staffSystem'>> = { alertGoldEnds: 'gold', alertInviteDone: 'invites', alertInviteOver: 'invites', alertInviteRefused: 'invites', alertDaysGift: 'invites', alertEndorsed: 'myProfile', alertEndorseReport: 'staffEndorsements', alertVerified: 'verify', alertLicence: 'verify', alertCheckBooked: 'verify', alertCheckCancelled: 'verify', alertCheckSoon: 'verify', alertCheckAsked: 'staffPeople', alertCheckDropped: 'staffPeople', alertCheckSoonStaff: 'staffPeople', alertSupport: 'requests', alertSameNumber: 'staffPeople', alertEmailLow: 'staffSystem' };
 
 /** Alerts from before the service was kept beside its name have only the name, in the reader's language. */
 const serviceOf = (values: Record<string, string>): CategoryId | null => {

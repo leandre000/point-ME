@@ -131,6 +131,10 @@ export const reviewSchema = z.object({ stars: z.number().int().min(1).max(5), co
 export const REPORT_REASONS = ['safety', 'identity', 'no_show', 'price', 'other'] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export const reportSchema = z.object({ jobId: z.uuid(), reason: z.enum(REPORT_REASONS), details: z.string().trim().max(1000).default('') });
+/** The amount the person saw. The server refuses when it is not today's price. */
+export const goldCheckoutSchema = z.object({ amount: z.number().int().positive() });
+export const goldRulesSchema = z.object({ on: z.boolean(), price: z.number().int().min(1000).max(200_000), reason: plainText(500, 5) });
+export type GoldRulesInput = z.infer<typeof goldRulesSchema>;
 export const checkoutSchema = z.object({ plan: z.enum(['weekly', 'monthly']) });
 /** Words, a kind of work, or both. Someone who records a voice note may only choose the kind of work. */
 export const askHelpSchema = z.object({ text: z.string().trim().min(3).max(200) });
@@ -169,6 +173,8 @@ export const findJobsSchema = z.object({ ...table(['new', 'old', 'price']), stat
 export type FindJobs = z.infer<typeof findJobsSchema>;
 export const findPaymentsSchema = z.object({ ...table(['new', 'old', 'amount']), status: z.enum(['pending', 'paid', 'failed']).optional() });
 export type FindPayments = z.infer<typeof findPaymentsSchema>;
+export const findGoldSchema = z.object({ ...table(['new', 'old', 'ends']), state: z.enum(['now', 'pending', 'paid', 'failed']).optional() });
+export type FindGold = z.infer<typeof findGoldSchema>;
 export const findInvitesSchema = z.object({ ...table(['new', 'old']), state: z.enum(['joined', 'checking', 'done', 'over', 'refused']).optional() });
 export type FindInvites = z.infer<typeof findInvitesSchema>;
 export const findTicketsSchema = z.object({ ...table(['new']), status: z.enum([...SUPPORT_STATUSES, 'cancelled']).default('new') });

@@ -1,7 +1,7 @@
 import { isStaff, LOCALE_NAMES, space, SPOKEN_NAMES } from '@pointme/shared';
 import { useRouter } from 'expo-router';
 import { Alert, ScrollView, View } from 'react-native';
-import { Button, Card, Face, Row, T } from '@/components/ui';
+import { Button, Card, Face, GoldBadge, Row, T } from '@/components/ui';
 import { WorkProgress } from '@/components/progress';
 import { signOut } from '@/lib/api';
 import { useLook } from '@/lib/look';
@@ -24,6 +24,7 @@ export default function Account() {
       {staff ? null : <WorkProgress me={me} />}
       {/* Status only: plans are not sold or linked from the app. See docs/technical/payments.md */}
       {w ? <Card><T v="strong">{me.plan ? t('planActive', { date: date(me.plan.endsAt) }) : me.plansFree ? t('planFreeTitle') : t('freeLeft', { n: me.freeJobsLeft })}</T></Card> : null}
+      {me.gold && !staff ? <Card><GoldBadge /><T v="strong">{t('goldUntil', { date: date(me.gold.endsAt) })}</T></Card> : null}
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
         <Row icon="user" label={t('editProfile')} hint={about} onPress={() => router.push('/edit')} />
         {staff ? <Row icon="bell" label={t('alerts')} hint={me.unreadAlerts ? String(me.unreadAlerts) : ''} onPress={() => router.push('/alerts')} /> : null}

@@ -85,6 +85,8 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | reviews | Stars and comment | One for each person and job, 1 to 5 only |
 | payments | Plan, amount, state | Reference is the primary key |
 | subscriptions | Start and end | One for each payment |
+| gold_months | Price, discount, amount, state, start and end | Reference is the primary key. The end is also on the user, for the badge |
+| gold_rules | The switch and the price | One row at most. No row means on, RWF 10,000 |
 | reports | Reason, details, outcome | |
 | otp_codes | Hashed code, tries, expiry | One for each phone number or email address |
 | google_codes | What Google said about someone, for two minutes | One-time, hashed |
@@ -124,6 +126,8 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | GET, POST /jobs/:id/messages | Chat |
 | POST /reports | Report a problem |
 | GET /billing/plans | Prices |
+| GET /public/gold | Whether Gold can be bought, and its price |
+| GET, POST /billing/gold, POST /billing/gold/:id/confirm | The exact result before paying, start a payment, ask how it went |
 | POST /billing/checkout | Start a payment |
 | POST /billing/payments/:id/confirm | Check a payment |
 | POST /files/presign | Get a link to upload a photo |
@@ -143,6 +147,7 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | POST /admin/reports/:id/resolve | Close a report. Needs a sign-in from the last 30 minutes |
 | GET /admin/people, /admin/people/:id, /admin/jobs, /admin/services | Search and read. Support and up. No exact place, chat or description |
 | POST /admin/people/:id/suspend, /restore | Admin and up, with a reason and a recent sign-in |
+| GET, PUT /admin/gold, GET /admin/gold/members | Super admin only. A change needs a recent sign-in and a reason |
 | GET /admin/payments, /admin/audit, /admin/health | Admin and up. To read only |
 | GET /admin/staff, POST /admin/people/:id/role | Super admin only |
 | POST /support, GET /support/mine, POST /support/:id/messages | Help requests. The first works signed out |

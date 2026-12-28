@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { barShade, contrast, readLook, shadeOf, THEMES, themes, type Roles } from './themes.js';
 
 /** What stands on what. Words need 4.5 to 1, icons and the borders of controls need 3 to 1 (WCAG 2.2 AA). */
-const WORDS: Array<[keyof Roles, keyof Roles]> = [['text', 'background'], ['text', 'surface'], ['text', 'tint'], ['quiet', 'background'], ['quiet', 'surface'], ['onMain', 'main'], ['onAction', 'action'], ['accent', 'surface'], ['accent', 'background'], ['urgent', 'surface'], ['urgent', 'background'], ['urgent', 'urgentSoft'], ['info', 'infoSoft'], ['success', 'surface'], ['success', 'background'], ['background', 'text'], ['onBar', 'bar'], ['barQuiet', 'bar']];
+const WORDS: Array<[keyof Roles, keyof Roles]> = [['text', 'background'], ['text', 'surface'], ['text', 'tint'], ['quiet', 'background'], ['quiet', 'surface'], ['onMain', 'main'], ['onGold', 'gold'], ['onAction', 'action'], ['accent', 'surface'], ['accent', 'background'], ['urgent', 'surface'], ['urgent', 'background'], ['urgent', 'urgentSoft'], ['info', 'infoSoft'], ['success', 'surface'], ['success', 'background'], ['background', 'text'], ['onBar', 'bar'], ['barQuiet', 'bar']];
 const SHAPES: Array<[keyof Roles, keyof Roles]> = [['edge', 'surface'], ['edge', 'background'], ['accent', 'tint'], ['quiet', 'tint'], ['barMark', 'bar'], ['barLogo', 'bar']];
 
 describe('themes', () => {

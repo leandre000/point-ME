@@ -148,3 +148,8 @@ Choices made while building without the owner present. Newest last.
 | D142 | Passwords use Argon2id with 19 MB and two rounds, one at a time | The least OWASP advises, about 20 ms on the test computer. The server has half a gigabyte of memory |
 | D143 | Common passwords are refused by a rule on our side: known words, runs, repeats, phone numbers and the person's own name | Nothing about a password leaves PointMe. A full list of leaked passwords would need an outside service |
 | D144 | The staff pages of a super admin have their own door: a password of 14 characters, and a code on a new device. It stays open for 8 hours | A stolen session or an open Google account is not enough |
+| D145 | A month of Gold is its own record, apart from worker plans. For a worker it also adds 30 days of plan, behind the days already paid for | No paid day is lost, the release before this one never meets a plan it does not know, and money can be counted apart |
+| D146 | The page sends the price it showed, and the server refuses when the price has changed since | Nobody pays an amount they did not see |
+| D147 | Everyone else hears about a job five minutes after Gold members, and only when a Gold member is near. Jobs for right now, work that needs a licence and dangerous words go to all at once. The list of jobs is the same for all | Nobody waits for nothing, and money never delays help that is urgent |
+| D148 | Support sees safety problems first, then Gold members, then the rest | Paying must never push back somebody in danger |
+| D149 | The badge has its own colour and a gem, always with the words "Gold member" | It cannot be taken for the shield of the ID check or a skill level |
