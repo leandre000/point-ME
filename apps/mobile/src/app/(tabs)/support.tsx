@@ -1,6 +1,6 @@
 import { space, SUPPORT_STATUSES, ticketName, type AdminTicketRow, type AdminTicketView, type SupportStatus } from '@pointme/shared';
 import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, View } from 'react-native';
+import { BackHandler, Keyboard, Pressable, View } from 'react-native';
 import { StaffPage, when } from '@/components/staff';
 import { Button, Card, ErrorNote, Field, Switcher, T } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -16,8 +16,8 @@ function Ticket({ id, onClose }: { id: string; onClose: () => void }) {
   const [body, setBody] = useState('');
   const [reason, setReason] = useState('');
   useEffect(() => { const back = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; }); return () => back.remove(); }, [onClose]);
-  const send = () => run(async () => { await api('POST', `/admin/support/${id}/reply`, { body }); setBody(''); await reload(); });
-  const close = () => run(async () => { await api('POST', `/admin/support/${id}/status`, { status: 'solved', reason }); onClose(); });
+  const send = () => run(async () => { Keyboard.dismiss(); await api('POST', `/admin/support/${id}/reply`, { body }); setBody(''); await reload(); });
+  const close = () => run(async () => { Keyboard.dismiss(); await api('POST', `/admin/support/${id}/status`, { status: 'solved', reason }); onClose(); });
   return (
     <StaffPage title={x ? `${ticketName(x.number)}: ${x.topic}` : 'Support'} ready={Boolean(x)} error={error} reload={reload}>
       <Button title="Back to the list" icon="back" tone="line" onPress={onClose} />
