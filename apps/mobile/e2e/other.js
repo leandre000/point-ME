@@ -58,7 +58,7 @@ var steps = {
   },
   clientAccepts: function () { call(output.client, 'POST', '/jobs/' + output.job + '/offers/' + call(output.client, 'GET', '/jobs/' + output.job).offers[0].id + '/accept', {}); },
   // Someone without an account asks for help, so staff have something to answer on the phone.
-  visitorAsks: function () { call(null, 'POST', '/support', { topic: 'other', message: 'Phone journey, a question for staff', email: 'worker2@pointme.test', locale: 'en' }); },
+  visitorAsks: function () { call(null, 'POST', '/support', { topic: 'other', message: 'Phone journey, a question for staff', email: 'worker2@pointme.test', locale: 'en', requestKey: '00000000-0000-4000-8000-' + String(Date.now()).slice(-12) }); },
   staffAnswers: function () {
     output.staff = signIn('staff@pointme.test');
     var ticket = call(output.staff, 'GET', '/admin/support?status=new').filter(function (x) { return x.email === 'client@pointme.test'; })[0];
