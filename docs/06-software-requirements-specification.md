@@ -171,6 +171,8 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-98 | Staff see recent errors of the server, website and app with their request ID, and the state of emails, files, backup and release | Must | Tested |
 | FR-99 | The super admin gets an email when errors rise suddenly, at most once an hour | Must | Tested |
 | FR-100 | The owner can make plans free for a time. Then every worker may send offers, and no payment is taken | Should | Tested, off |
+| FR-101 | A person chooses White, Green or Dark after signing in. White is the start for everyone | Should | Tested |
+| FR-102 | Opening an alert, in the list or from the phone, leads to what it is about and marks it as read. All can be marked as read at once | Must | Tested |
 
 ## 4. Quality requirements
 

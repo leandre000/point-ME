@@ -2,7 +2,7 @@ import { getCategory, space } from '@pointme/shared';
 import { answerHelp, FIRST_TOPICS, PLACE_LABEL, say, topic, type Answer, type Place } from '@pointme/shared/help';
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Button, font, Notice, Pim, T } from '@/components/ui';
@@ -26,7 +26,10 @@ export default function Help() {
   const [text, setText] = useState('');
   const signedIn = Boolean(me?.name);
   const ai = Boolean(useSite().helpAi) && signedIn;
-  const add = (asked: string, answer: Answer) => setTurns((all) => [...all, { id: all.length, asked, answer }]);
+  // The newest answer is shown from its top, so "Call 112" is never above the edge. For danger the keyboard makes room too.
+  const top = useRef(0);
+  const show = () => { if (turns.length) scroll.current?.scrollTo({ y: Math.max(0, top.current - space.sm), animated: true }); };
+  const add = (asked: string, answer: Answer) => { if (answer.danger) Keyboard.dismiss(); setTurns((all) => [...all, { id: all.length, asked, answer }]); };
   const ask = () => {
     const asked = text.trim(); if (!asked) return;
     const answer = answerHelp(asked); setText('');
@@ -46,9 +49,9 @@ export default function Help() {
   };
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 96 : 72} style={{ flex: 1 }}>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, gap: space.md }} onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd({ animated: true }); }}>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, gap: space.md }} onContentSizeChange={show}>
         <Pim mood="happy" /><T v="h2">{t('helpHello')}</T><T v="small">{t(ai ? 'helpLimitsAi' : 'helpLimits')}</T>{turns.length ? null : <>{choices}{write}</>}
-        {turns.map((x) => <View key={x.id} style={{ gap: space.sm }}>
+        {turns.map((x) => <View key={x.id} onLayout={x.id === turns.length - 1 ? (e) => { top.current = e.nativeEvent.layout.y; show(); } : undefined} style={{ gap: space.sm }}>
           <View style={{ alignSelf: 'flex-end', maxWidth: '85%', borderRadius: 18, borderBottomRightRadius: 6, backgroundColor: c.action, padding: 12 }}><T style={{ color: c.onAction }}>{x.asked}</T></View>
           <View style={{ gap: space.md, borderRadius: 18, borderBottomLeftRadius: 6, backgroundColor: c.surface, padding: space.md }}>{reply(x.answer)}</View>
         </View>)}

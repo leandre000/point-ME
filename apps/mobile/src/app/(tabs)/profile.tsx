@@ -2,6 +2,7 @@ import { formatRwf, LOCALE_NAMES, nextLevel, space, SPOKEN_NAMES } from '@pointm
 import { useRouter } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Appearance } from '@/components/appearance';
 import { Button, Card, Face, Heading, levelKey, Row, T } from '@/components/ui';
 import { signOut } from '@/lib/api';
 import { useColors } from '@/lib/look';
@@ -35,6 +36,7 @@ export default function Account() {
         <Row icon="chat" label={t('myRequests')} onPress={() => router.push('/requests')} />
         <Row icon="help" label={t('help')} onPress={() => router.push('/help')} />
       </Card>
+      <Appearance small />
       <Button title={t('signOut')} icon="signOut" tone="line" onPress={() => void signOut()} />
     </ScrollView></SafeAreaView>
   );

@@ -32,7 +32,7 @@ export class WaitsService {
       [ready, workerId, w.lat, w.lng, w.radiusKm]) as [Array<{ userId: string; category: CategoryId }>, number];
     if (!rows.length) return;
     const people = new Map((await this.db.getRepository(User).findBy(rows.map((r) => ({ id: r.userId })))).map((u) => [u.id, u]));
-    for (const r of rows) { const u = people.get(r.userId); if (u) await this.alerts.tell([u.id], 'alertServiceHere', { service: getCategory(r.category).label[u.locale] }, null); }
+    for (const r of rows) { const u = people.get(r.userId); if (u) await this.alerts.tell([u.id], 'alertServiceHere', { service: getCategory(r.category).label[u.locale], kind: r.category }, null); }
   }
 
   async forgetOld(): Promise<number> {

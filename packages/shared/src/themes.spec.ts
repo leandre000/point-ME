@@ -7,15 +7,19 @@ const SHAPES: Array<[keyof Roles, keyof Roles]> = [['edge', 'surface'], ['edge',
 
 describe('themes', () => {
   it('measures contrast as WCAG does', () => { expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21); expect(contrast('#777777', '#FFFFFF')).toBeCloseTo(4.48, 1); });
-  for (const name of THEMES) for (const shade of ['light', 'dark'] as const) it(`${name}, ${shade}: every word and icon can be read`, () => {
-    const c = themes[name][shade];
+  for (const name of THEMES) it(`${name}: every word and icon can be read`, () => {
+    const c = themes[name];
     const weak = [...WORDS.map((p) => [...p, 4.5] as const), ...SHAPES.map((p) => [...p, 3] as const)].filter(([a, b, need]) => contrast(c[a], c[b]) < need).map(([a, b, need]) => `${a} on ${b}: ${contrast(c[a], c[b]).toFixed(2)}, needs ${need}`);
     expect(weak).toEqual([]);
   });
-  it('keeps danger the same in every theme', () => { for (const shade of ['light', 'dark'] as const) expect(new Set(THEMES.map((n) => themes[n][shade].urgent + themes[n][shade].urgentSoft)).size).toBe(1); });
-  it('reads a saved choice, and falls back for anything else', () => {
-    expect(readLook('lake.dark')).toEqual({ theme: 'lake', mode: 'dark' });
-    for (const bad of [null, '', 'gold.night', '<script>']) expect(readLook(bad)).toEqual({ theme: 'pine', mode: 'system' });
-    expect([shadeOf('system', 'dark'), shadeOf('system', null), shadeOf('light', 'dark')]).toEqual(['dark', 'light', 'light']);
+  it('keeps danger the same in both light themes', () => { expect(themes.white.urgent + themes.white.urgentSoft).toBe(themes.green.urgent + themes.green.urgentSoft); });
+  it('reads a saved choice, and starts with White for anyone new or anything unknown', () => {
+    for (const name of THEMES) expect(readLook(name)).toBe(name);
+    for (const bad of [null, undefined, '', 'gold.night', '<script>']) expect(readLook(bad)).toBe('white');
+    expect(THEMES.map(shadeOf)).toEqual(['light', 'light', 'dark']);
+  });
+  it('moves people who saved Lake or Clay to White, and lets the others keep what they see', () => {
+    for (const old of ['lake.light', 'lake.dark', 'lake.system', 'clay.light', 'clay.dark', 'clay.system', 'pine.system']) expect(readLook(old), old).toBe('white');
+    expect([readLook('pine.dark'), readLook('pine.light')]).toEqual(['dark', 'green']);
   });
 });

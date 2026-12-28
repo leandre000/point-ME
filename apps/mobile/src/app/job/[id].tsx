@@ -1,7 +1,7 @@
 import { formatRwf, MAX_PHOTOS, priceParts, radius, REPORT_REASONS, space, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Keyboard, Linking, Platform, RefreshControl, Share, View, type ScrollViewInstance } from 'react-native';
 import { Icon } from '@/components/icon';
 import { OfferBox } from '@/components/offer-box';
@@ -57,12 +57,23 @@ function Review({ job, onSent }: { job: JobView; onSent: () => Promise<void> }) 
   );
 }
 
+type Part = 'offers' | 'chat' | 'done' | 'review';
+/** The job is finished, taken or removed. Nothing the person did wrong, so it does not look like an error. */
+function Gone() {
+  const router = useRouter();
+  const { me, t } = useSession();
+  return <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg }}><Pim /><View style={{ gap: space.sm }}><T v="title" style={{ textAlign: 'center' }}>{t('jobGone')}</T><T style={{ textAlign: 'center' }}>{t('jobGoneHint')}</T></View>
+    <Button title={t(me?.worker ? 'jobsNear' : 'yourJobs')} tone="main" onPress={() => router.replace(me?.worker ? '/' : '/jobs')} /></View>;
+}
 export default function Job() {
   const c = useColors();
   const page = useRef<ScrollViewInstance>(null);
-  const chatAt = useRef(0);
+  const at = useRef<Partial<Record<Part, number>>>({});
+  const goTo = (part: Part) => { const y = at.current[part]; if (y !== undefined) page.current?.scrollTo({ y: Math.max(0, y - space.md), animated: true }); };
+  /** Remembers where a part of the page is, so an alert about it can open it there. */
+  const spot = (part: Part, inside: ReactNode) => <View onLayout={(e) => { at.current[part] = e.nativeEvent.layout.y; }} style={{ gap: space.md }}>{inside}</View>;
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, part } = useLocalSearchParams<{ id: string; part?: Part }>();
   const { me, t, eta, moment, reload: reloadMe } = useSession();
   const { data: job, setData, error: loadError, reload } = useApi<JobView>(`/jobs/${id}`);
   const party = Boolean(job && job.role !== 'viewer');
@@ -71,6 +82,10 @@ export default function Job() {
   useLive(() => { void reload(); void chat.reload(); }, id);
   const { busy, error, run } = useAction();
   const [body, setBody] = useState('');
+  const here = Boolean(job && (part !== 'chat' || chat.data || !live));
+  // Photos and messages settle first, or the page would move away again.
+  useEffect(() => { if (!here || !part) return; const wait = setTimeout(() => goTo(part), 500); return () => clearTimeout(wait); }, [here, part]);
+  if (!job && loadError === 'NOT_FOUND') return <Gone />;
   if (!job) return <View style={{ padding: space.lg }}><Waiting error={loadError} retry={reload} /></View>;
   const client = job.role === 'client';
   const act = (path: string) => run(async () => { setData(await api<JobView>('POST', `/jobs/${id}${path}`, {})); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined); void reloadMe().catch(() => undefined); });
@@ -99,23 +114,23 @@ export default function Job() {
       {party ? <Progress job={job} /> : null}
       {acting ? null : media}
       <ErrorNote code={error} />
-      {job.status === 'open' && client ? <>
+      {job.status === 'open' && client ? spot('offers', <>
         {job.offers.length ? <T v="title">{t('chooseWho')}</T> : <Card style={{ alignItems: 'center', paddingVertical: space.lg }}><Pim /><T v="h2" style={{ textAlign: 'center' }}>{t('asking')}</T><T v="small" style={{ textAlign: 'center' }}>{t('askingHint')}</T></Card>}
         {job.offers.map((o, i) => <Arrive key={o.id}><Card style={{ gap: 12 }}><Person p={o.worker} onPress={() => profile(o.worker.id)} /><View style={{ gap: space.xs }}><T v="price" style={{ fontSize: 30, lineHeight: 36 }}>{formatRwf(o.price)}</T>{priceParts(o) ? <T>{t('priceParts', priceParts(o)!)}</T> : null}<View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Icon name={job.startsAt ? 'calendar' : 'clock'} size="sm" color={c.accent} /><T v="strong" style={{ flex: 1 }}>{job.startsAt ? t('startsOn', { when: moment(job.startsAt) }) : t('hereIn', { eta: eta(o.etaMinutes) })}</T></View></View>{o.message ? <T>{o.message}</T> : null}<Button title={t('accept', { price: formatRwf(o.price) })} tone={i === 0 ? 'main' : 'dark'} busy={busy} onPress={() => ask(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }), t('yes'), () => void act(`/offers/${o.id}/accept`))} /></Card></Arrive>)}
-      </> : null}
+      </>) : null}
       {job.status === 'open' && !client ? <Card style={{ gap: space.md }}><T v="h2">{t('yourOffer')}</T>{job.offers.length ? <Notice tone="info">{t('offerSent')}</Notice> : null}
         {!me?.worker ? <Button title={t('offerSkills')} tone="main" onPress={() => router.push('/worker')} /> : me.needsPlan && !job.offers.length ? <Notice tone="info">{t('planNeededApp')}</Notice> : <OfferBox key={job.offers[0]?.id ?? 'new'} job={job} onSent={setData} />}</Card> : null}
       {job.role === 'viewer' && job.status !== 'open' ? <Notice tone="info">{t(job.status === 'cancelled' ? 'cancelledNote' : job.status === 'expired' ? 'expiredNote' : 'notChosen')}</Notice> : null}
       {party && other && (live || job.status === 'completed') ? <Card style={{ gap: 12 }}><Person p={other} onPress={() => profile(other.id)} />
-        <View style={{ flexDirection: 'row', gap: space.sm }}>{job.contactPhone ? <Button style={{ flex: 1 }} title={t('call')} icon="phone" onPress={() => void Linking.openURL(`tel:${job.contactPhone}`)} /> : null}{live ? <Button style={{ flex: 1 }} title={t('chat')} icon="chat" tone="line" onPress={() => page.current?.scrollTo({ y: chatAt.current, animated: true })} /> : null}</View>{job.role === 'worker' && job.exactLocation ? <Button title={t('directions')} icon="route" tone="line" onPress={() => void Linking.openURL(maps)} /> : null}
+        <View style={{ flexDirection: 'row', gap: space.sm }}>{job.contactPhone ? <Button style={{ flex: 1 }} title={t('call')} icon="phone" onPress={() => void Linking.openURL(`tel:${job.contactPhone}`)} /> : null}{live ? <Button style={{ flex: 1 }} title={t('chat')} icon="chat" tone="line" onPress={() => goTo('chat')} /> : null}</View>{job.role === 'worker' && job.exactLocation ? <Button title={t('directions')} icon="route" tone="line" onPress={() => void Linking.openURL(maps)} /> : null}
         {job.contactPhone && !job.contactConfirmed ? <T v="small">{job.contactPhone}, {t('notConfirmed')}. {t('notConfirmedHint')}</T> : null}
         {client && live ? <><Button title={t('tellSomeone')} icon="share" tone="line" onPress={tell} /><T v="small">{t('tellSomeoneHint')}</T></> : null}</Card> : null}
-      {party && job.status === 'matched' ? <Card style={{ gap: 12 }}><T v="h2">{t('confirmDone')}</T><T v="small">{t(done ? 'waitingOther' : 'bothConfirm')}</T>{done ? null : <Button title={t('done')} tone="main" busy={busy} onPress={() => ask(t('confirmDone'), t('yes'), () => void finish())} />}</Card> : null}
+      {party && job.status === 'matched' ? spot('done', <Card style={{ gap: 12 }}><T v="h2">{t('confirmDone')}</T><T v="small">{t(done ? 'waitingOther' : 'bothConfirm')}</T>{done ? null : <Button title={t('done')} tone="main" busy={busy} onPress={() => ask(t('confirmDone'), t('yes'), () => void finish())} />}</Card>) : null}
       {party && job.status === 'disputed' ? <Notice tone="info">{t('disputedNote')}</Notice> : null}
-      {party && live ? <View onLayout={(e) => { chatAt.current = e.nativeEvent.layout.y; }}><Card style={{ gap: 12 }}><T v="h2">{t('chat')}</T>{chat.data ? <ErrorNote code={chat.error} /> : <Waiting error={chat.error} retry={chat.reload} />}{chat.data?.length === 0 ? <T v="small">{t('chatEmpty')}</T> : null}
+      {party && live ? spot('chat', <Card style={{ gap: 12 }}><T v="h2">{t('chat')}</T>{chat.data ? <ErrorNote code={chat.error} /> : <Waiting error={chat.error} retry={chat.reload} />}{chat.data?.length === 0 ? <T v="small">{t('chatEmpty')}</T> : null}
         {chat.data?.map((m) => { const mine = m.senderId === me?.id; return <Arrive key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', backgroundColor: mine ? c.action : c.tint, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 8 }}><T style={{ color: mine ? c.onAction : c.text }}>{m.body}</T></Arrive>; })}
-        <Field label={t('writeMessage')} value={body} onChangeText={setBody} maxLength={1000} /><Button title={t('send')} icon="send" busy={busy} disabled={!body.trim()} onPress={() => void run(async () => { await api('POST', `/jobs/${id}/messages`, { body }); setBody(''); await chat.reload(); })} /></Card></View> : null}
-      {party && job.status === 'completed' ? (job.reviewedByMe ? <><Notice tone="info">{t('reviewed')}</Notice>{client && other ? <Button title={t('askAgain', { name: other.name })} tone="main" onPress={() => router.push({ pathname: '/new', params: { ask: other.id } })} /> : null}</> : <Review job={job} onSent={reload} />) : null}
+        <Field label={t('writeMessage')} value={body} onChangeText={setBody} maxLength={1000} /><Button title={t('send')} icon="send" busy={busy} disabled={!body.trim()} onPress={() => void run(async () => { await api('POST', `/jobs/${id}/messages`, { body }); setBody(''); await chat.reload(); })} /></Card>) : null}
+      {party && job.status === 'completed' ? (job.reviewedByMe ? <><Notice tone="info">{t('reviewed')}</Notice>{client && other ? <Button title={t('askAgain', { name: other.name })} tone="main" onPress={() => router.push({ pathname: '/new', params: { ask: other.id } })} /> : null}</> : spot('review', <Review job={job} onSent={reload} />)) : null}
       {acting ? media : null}
       {party && job.status === 'cancelled' ? <Notice tone="info">{t('cancelledNote')}</Notice> : null}
       {party && job.status === 'expired' ? <Notice tone="info">{t('expiredNote')}</Notice> : null}

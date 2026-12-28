@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 
 const PHONE = { width: 360, height: 740 };
 const DESK = { width: 1280, height: 850 };
+const SITE = process.env['WEB_URL'] ?? 'http://localhost:3000';
 const CODE = process.env['SANDBOX_CODE'] ?? '246810';
 const sql = (q: string) => execFileSync('psql', [process.env['E2E_DATABASE_URL']!, '-v', 'ON_ERROR_STOP=1', '-c', q]);
 
@@ -26,7 +27,7 @@ async function person(browser: Browser, phone: string, name: string, viewport = 
   // Each person has their own address, as real visitors do, so the sign-in limit counts them separately.
   // Only our own site gets the header: the map server's browser rules refuse unknown ones.
   const context = await browser.newContext({ viewport });
-  await context.route('http://localhost:3000/api/**', (r) => r.continue({ headers: { ...r.request().headers(), 'x-forwarded-for': `10.0.0.${phone.slice(-1)}` } }));
+  await context.route(`${SITE}/api/**`, (r) => r.continue({ headers: { ...r.request().headers(), 'x-forwarded-for': `10.0.0.${phone.slice(-1)}` } }));
   const page = await context.newPage();
   page.on('dialog', (d) => void d.accept());
   await page.goto('/login');
@@ -394,7 +395,17 @@ test('client, worker and staff: from request to review, then a report', async ({
   await client.getByRole('link', { name: 'Ask Eric Plumber again' }).click();
   await expect(client.getByText('You are asking Eric Plumber first.')).toBeVisible();
   await client.goto('/app/alerts');
+  await expect(client.getByRole('heading', { name: 'Today' })).toBeVisible();
   await look(client, 'client-alerts');
+  // An alert opens the part it is about, and is read from then on.
+  await client.getByRole('link', { name: /sent an offer/ }).first().click();
+  await expect(client).toHaveURL(/\/app\/jobs\/.*#offers$/);
+  await client.goto('/app/alerts');
+  await client.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(client.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
+  await client.goto('/app/jobs/00000000-0000-4000-8000-000000000000');
+  await expect(client.getByRole('heading', { name: 'This job is no longer here' })).toBeVisible();
+  await look(client, 'job-gone');
   await client.goto('/app/account');
   await look(client, 'client-account');
 
@@ -626,7 +637,8 @@ test('any service: search, an honest answer when nobody is near, and an alert wh
   await worker.getByRole('button', { name: 'Save' }).click();
   await expect(worker).toHaveURL(/\/app\/work$/);
   await client.goto('/app/alerts');
-  await expect(client.getByText('Someone near you now offers this: Nails and make-up')).toBeVisible();
+  await client.getByRole('link', { name: /Someone near you now offers this: Nails and make-up/ }).click();
+  await expect(client).toHaveURL(/\/app\/new\?kind=beauty/);
 });
 
 test('account: profile, photo, alerts, devices, blocking, privacy and my data', async ({ browser }) => {
@@ -694,29 +706,34 @@ test('account: profile, photo, alerts, devices, blocking, privacy and my data', 
   const [file] = await Promise.all([me.waitForEvent('download'), me.getByRole('button', { name: 'Download my data' }).click()]);
   expect(file.suggestedFilename()).toBe('pointme-my-data.json');
   await me.getByRole('button', { name: 'Delete account' }).click();
-  await expect(me).toHaveURL('http://localhost:3000/');
+  await expect(me).toHaveURL(`${SITE}/`);
 });
 
-test('appearance: three themes in light and dark, readable everywhere, and right from the first byte', async ({ browser }) => {
+test('appearance: White first, also on a dark phone, then Green and Dark, readable everywhere and right from the first byte', async ({ browser }) => {
   test.setTimeout(180_000);
   const me = await person(browser, '0780000000', 'Keza Account');
-  await me.goto('/app/account/settings');
-  await me.getByRole('button', { name: 'Lake' }).click();
-  await me.getByRole('button', { name: 'Dark', exact: true }).click();
   const paint = () => me.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await expect.poll(paint).toBe('rgb(21, 32, 46)');
-  // The colours come inside the page, so nothing has to run before they are right.
-  const html = await (await me.request.get('/app')).text();
-  expect(html).toContain('--c-surface:#15202E');
-  await me.getByRole('button', { name: 'Follow my phone' }).click();
+  // Someone new starts with White, whatever their phone is set to.
+  await me.emulateMedia({ colorScheme: 'dark' }); await me.reload();
   await expect.poll(paint).toBe('rgb(255, 255, 255)');
-  await me.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(paint).toBe('rgb(21, 32, 46)');
+  await me.goto('/app/account/settings');
+  await me.getByRole('button', { name: 'Dark', exact: true }).click();
+  await expect.poll(paint).toBe('rgb(22, 34, 29)');
+  // The colours come inside the page, so nothing has to run before they are right.
+  expect(await (await me.request.get('/app')).text()).toContain('--c-surface:#16221D');
+  // The same choice is in the account menu.
+  await me.goto('/app/account');
+  const menu = me.getByRole('group', { name: 'Appearance' });
+  await expect(menu.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+  await menu.getByRole('button', { name: 'Green' }).click();
+  await expect.poll(paint).toBe('rgb(248, 253, 250)');
+  // People who chose Lake or Clay earlier now have White.
+  for (const old of ['lake.dark', 'clay.light']) { await me.context().addCookies([{ name: 'pm_look', value: old, url: SITE }]); await me.goto('/app'); await expect.poll(paint).toBe('rgb(255, 255, 255)'); }
   // A cookie somebody edited changes nothing else on the page.
-  await me.context().addCookies([{ name: 'pm_look', value: 'x}body{display:none', url: 'http://localhost:3000' }]);
+  await me.context().addCookies([{ name: 'pm_look', value: 'x}body{display:none', url: SITE }]);
   expect(await (await me.request.get('/')).text()).not.toContain('display:none}');
-  for (const theme of ['pine', 'lake', 'clay']) for (const mode of ['light', 'dark']) {
-    await me.context().addCookies([{ name: 'pm_look', value: `${theme}.${mode}`, url: 'http://localhost:3000' }]);
-    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings']) { await me.goto(path); await look(me, `look-${theme}-${mode}${path.replaceAll('/', '-')}`); }
+  for (const theme of ['white', 'green', 'dark']) {
+    await me.context().addCookies([{ name: 'pm_look', value: theme, url: SITE }]);
+    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings']) { await me.goto(path); await look(me, `look-${theme}${path.replaceAll('/', '-')}`); }
   }
 });

@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { HelpButton } from '@/components/help/button';
 import { CodeForm, GoogleLink, useSite } from '@/components/sign-in';
 import { ErrorNote, Logo, SandboxBar, WakingNote } from '@/components/ui';
 import { LanguagePicker, useT } from '@/lib/i18n';
@@ -22,8 +21,7 @@ export default function Login() {
         {!sent && <ErrorNote code={q.error} />}
         <CodeForm onSent={setSent} onDone={() => router.push(q.next)} />
         {!sent && site.google && <><div className="flex items-center gap-3 text-sm text-quiet before:h-px before:grow before:bg-line after:h-px after:grow after:bg-line">{t('or')}</div><GoogleLink href={`/login/google?${new URLSearchParams({ next: q.next })}`}>{t('withGoogle')}</GoogleLink></>}
-        <HelpButton className="flex min-h-11 items-center gap-2 justify-self-center text-sm font-medium text-accent" />
-        <Link href="/contact" className="-mt-4 inline-flex min-h-11 items-center justify-self-center text-sm text-quiet underline underline-offset-4">{t('contactSupport')}</Link>
+        <Link href="/contact" className="inline-flex min-h-11 items-center justify-self-center text-sm text-quiet underline underline-offset-4">{t('contactSupport')}</Link>
       </main></>
   );
 }

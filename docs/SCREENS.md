@@ -18,7 +18,7 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Jobs near me | `/app/work` | `index`, I offer help | Yes | "No jobs nearby right now" | Yes | "Your offer is with the client." |
 | Worker profile | `/app/work/profile` | `worker` | With the account | Empty form | Yes, form stays | Opens the jobs |
 | Person | `/app/people/[id]` | `person/[id]` | Yes | "No reviews yet." | Yes | Button changes |
-| Alerts | `/app/alerts` | `alerts` | Yes | "Nothing new." | Yes | Marked as read |
+| Alerts | `/app/alerts` | `alerts` | Yes | "Nothing new." | Yes | Marked as read when opened, or all at once |
 | Account | `/app/account` | `profile` | With the account | Cannot happen | Yes | - |
 | Your profile | `/app/account/profile` | `edit` | With the account | First letter instead of a photo | Yes, form stays | "Saved." |
 | Settings | `/app/account/settings` | `settings` | Devices and blocked people | "You are signed in only here.", "Nobody." | In each card | Switch or list changes |

@@ -40,7 +40,7 @@ You are the super admin: sign in with your own address, then open the staff page
 
 - **Landing page:** one question, one button, one pin.
 - **Kinyarwanda:** every text reviewed for natural wording, with a word list. No text is marked as approved, because that takes a person.
-- **App:** three themes in light and dark, a bottom bar, and a job page that shows the next step first.
+- **App:** three themes (White, Green, Dark), a bottom bar, and a job page that shows the next step first.
 - **Help and support:** searchable help, requests with a number, and an inbox for staff.
 - **Roles:** super admin, admin, support and reviewer. Every staff action that matters asks for a reason and is written down for good.
 - **Security, logs and pipeline:** errors are collected without personal data, a System page, a check for hidden code, and a live check after every merge. `main` accepts only commits with green checks, from everyone, and cannot be rewritten.

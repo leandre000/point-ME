@@ -5,9 +5,11 @@ import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { Button, Pim, SupportMark, T } from '@/components/ui';
+import { openAlert } from '@/lib/alert-open';
+import { api } from '@/lib/api';
 import { LookProvider, useLook } from '@/lib/look';
 import { tellProblem, watchProblems } from '@/lib/problem';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -23,16 +25,24 @@ function WakingNote() {
 }
 function Screens() {
   const router = useRouter();
-  const { me, start, begin, t } = useSession();
+  const { me, start, begin, t, reload } = useSession();
   const { c } = useLook();
   const [fonts, fontError] = useFonts({ BricolageGrotesque_700Bold, Figtree_400Regular, Figtree_600SemiBold });
   const show = start !== 'loading' && (fonts || fontError);
   const slow = useSyncExternalStore(watchSlow, isSlow);
   const signedIn = Boolean(me?.name);
   const tapped = Notifications.useLastNotificationResponse();
-  const jobId = tapped?.notification.request.content.data?.['jobId'];
+
   useEffect(() => { if (show || (fonts && slow)) void SplashScreen.hideAsync(); }, [show, fonts, slow]);
-  useEffect(() => { if (show && signedIn && typeof jobId === 'string') router.push({ pathname: '/job/[id]', params: { id: jobId } }); }, [show, signedIn, jobId, router]);
+  // A tap on a locked phone may start the app, so it waits until someone is signed in. The date tells two taps apart.
+  const done = useRef(0);
+  useEffect(() => {
+    if (!show || !signedIn || !tapped || done.current === tapped.notification.date) return;
+    done.current = tapped.notification.date;
+    const text = (name: string) => { const v = tapped.notification.request.content.data?.[name]; return typeof v === 'string' ? v : ''; };
+    if (text('alertId')) void api('POST', `/alerts/${text('alertId')}/read`, {}).then(reload).catch(() => undefined);
+    openAlert({ key: text('key'), jobId: text('jobId') || null, values: { kind: text('kind') } }, (to) => router.push(to));
+  }, [show, signedIn, tapped, router, reload]);
   if (!show) return fonts && slow ? <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }} live>{t('waking')}</T></View> : null;
   if (start === 'offline') return <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }}>{t('error.NETWORK')}</T><Button title={t('retry')} tone="main" onPress={() => void begin()} /></View>;
   return (
