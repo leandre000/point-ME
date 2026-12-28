@@ -1,6 +1,7 @@
 import { hasDanger } from './domain.js';
+import { followUp, nearly, ruleScores } from './help-rules.js';
 import { searchServices, plain, type CategoryId } from './catalog.js';
-import type { Locale } from './i18n.js';
+import type { Locale } from './say.js';
 import type { MessageKey } from './i18n.js';
 import type { SupportTopic } from './schemas.js';
 
@@ -12,8 +13,8 @@ import type { SupportTopic } from './schemas.js';
  */
 type Text = readonly [string, string, string];
 /** A screen an answer can open. Each app knows its own address for it. */
-export type Place = 'verify' | 'details' | 'new' | 'jobs' | 'work' | 'worker' | 'profile' | 'settings' | 'privacy' | 'plan' | 'signIn';
-export const PLACE_LABEL: Record<Place, MessageKey> = { verify: 'getVerified', details: 'pfTitle', new: 'postJob', jobs: 'yourJobs', work: 'jobsNear', worker: 'workerProfile', profile: 'editProfile', settings: 'settings', privacy: 'privacyData', plan: 'plan', signIn: 'signIn' };
+export type Place = 'app' | 'requests' | 'verify' | 'details' | 'new' | 'jobs' | 'work' | 'worker' | 'profile' | 'settings' | 'privacy' | 'plan' | 'signIn';
+export const PLACE_LABEL: Record<Place, MessageKey> = { app: 'getApp', requests: 'myRequests', verify: 'getVerified', details: 'pfTitle', new: 'postJob', jobs: 'yourJobs', work: 'jobsNear', worker: 'workerProfile', profile: 'editProfile', settings: 'settings', privacy: 'privacyData', plan: 'plan', signIn: 'signIn' };
 export type HelpGroup = 'client' | 'worker' | 'safety';
 export interface Topic {
   id: string; group: HelpGroup; q: Text; a: Text; to?: Place;
@@ -27,6 +28,9 @@ export const GROUP_LABEL: Record<HelpGroup, Text> = {
 };
 
 export const TOPICS: readonly Topic[] = [
+  { id: 'what', group: 'client', to: 'new', words: ['what is pointme', 'pointme ni iki', 'que fait pointme'],
+    q: ['What is PointMe?', 'PointMe ni iki?', 'Qu’est-ce que PointMe ?'],
+    a: ['PointMe helps you find a worker near you in Kigali. You say what you need, workers send their price, and you choose who comes.', 'PointMe igufasha kubona umukozi uri hafi yawe i Kigali. Uvuga icyo ukeneye, abakozi bakohereza ibiciro, ugahitamo uza.', 'PointMe vous aide à trouver un artisan près de chez vous à Kigali. Vous dites ce qu’il vous faut, les artisans envoient leur prix, et vous choisissez qui vient.'] },
   { id: 'post', group: 'client', to: 'new', words: ['post a job', 'ask for help', 'how does it work', 'how it works', 'find a worker', 'find someone', 'get started', 'gutanga akazi', 'gusaba ubufasha', 'gushaka umukozi', 'bikora bite', 'ikora ite', 'publier une demande', 'comment ca marche', 'trouver quelqu', 'trouver un artisan'],
     q: ['How do I ask for help?', 'Nabona umukozi nte?', 'Comment demander de l’aide ?'],
     a: ['Say what you need done in your own words, write what you would like to pay and set the place. People nearby send you their offers, and you choose who comes.', 'Vuga icyo ukeneye gukorerwa mu magambo yawe, wandike icyo wifuza kwishyura, ushyireho n’ahantu. Abantu bari hafi bakoherereza ibiciro, ugahitamo uza.', 'Dites ce qu’il vous faut avec vos mots, écrivez le prix que vous aimeriez payer et indiquez le lieu. Des personnes proches envoient leurs offres, et vous choisissez.'] },
@@ -39,6 +43,9 @@ export const TOPICS: readonly Topic[] = [
   { id: 'address', group: 'client', to: 'privacy', words: ['who sees', 'my address', 'my number', 'my phone number', 'my location', 'exact place', 'phone number', 'ni nde ubona', 'aho ntuye', 'nimero yanjye', 'nimero ya', 'aho ndi', 'qui voit', 'mon adresse', 'mon numero', 'ma position', 'numero de'],
     q: ['Who sees my address and phone number?', 'Ni nde ubona aho ntuye na nimero yanjye?', 'Qui voit mon adresse et mon numéro ?'],
     a: ['Only the worker you accept, and only until the job ends. Everyone else sees your area. You see the worker’s number in the job once you have agreed.', 'Umukozi wemeye wenyine, kandi kugeza akazi karangiye. Abandi babona agace gusa. Nimero y’umukozi uyibona mu kazi iyo mumaze kwemeranya.', 'Seulement l’artisan accepté, et jusqu’à la fin du travail. Les autres ne voient que votre quartier. Vous voyez le numéro de l’artisan dans la demande une fois d’accord.'] },
+  { id: 'safe', group: 'client', words: ['is it safe', 'can i trust', 'umutekano wanjye', 'puis-je faire confiance'],
+    q: ['Is it safe?', 'Ese bifite umutekano?', 'Est-ce sûr ?'],
+    a: ['Before you choose, look at the worker’s reviews, finished jobs and checks. For work such as plumbing and electricity, our staff must first see their ID. A check does not promise that all goes well, so it is better not to be alone at home.', 'Mbere yo guhitamo, reba ibitekerezo, imirimo yarangije n’ibyarebwe. Ku mirimo nk’amazi n’amashanyarazi, itsinda rya PointMe ribanza kureba indangamuntu. Ibyo ntibyizeza ko byose bizagenda neza, ni byiza kutaba uri wenyine mu rugo.', 'Avant de choisir, regardez les avis, les travaux terminés et les vérifications. Pour la plomberie ou l’électricité, notre équipe doit d’abord voir la pièce d’identité. Cela ne garantit pas que tout ira bien : mieux vaut ne pas être seul à la maison.'] },
   { id: 'day', group: 'client', to: 'new', words: ['choose a day', 'schedule', 'tomorrow', 'next week', 'later', 'guhitamo umunsi', 'ejo', 'choisir un jour', 'demain', 'plus tard', 'reserver'],
     q: ['Can I choose a day?', 'Nshobora guhitamo umunsi?', 'Puis-je choisir un jour ?'],
     a: ['Yes. Under When, pick Choose a day and set a time up to 7 days ahead. Workers can answer until that moment, and we remind you both before it starts.', 'Yego. Ahanditse “Ryari”, kanda “Hitamo umunsi”, ushyireho n’isaha, bitarenze iminsi 7. Abakozi bashobora gusubiza kugeza icyo gihe, kandi tubibutsa mwembi mbere y’uko akazi gatangira.', 'Oui. Sous Quand, choisissez Choisir un jour, puis une heure dans les 7 jours. Les artisans peuvent répondre jusque-là, et nous vous le rappelons à tous les deux avant le début.'] },
@@ -57,6 +64,18 @@ export const TOPICS: readonly Topic[] = [
   { id: 'start', group: 'worker', to: 'worker', words: ['want to work', 'become a worker', 'offer my skills', 'get jobs', 'find work', 'earn', 'gushaka akazi', 'gukora akazi', 'ndashaka gukora', 'kubona akazi', 'travailler avec', 'devenir artisan', 'trouver du travail', 'proposer mes services'],
     q: ['How do I get work?', 'Nabona akazi nte?', 'Comment trouver du travail ?'],
     a: ['Make a worker profile: what you do, where you start from and how far you travel. We tell you about jobs that match, and you send your price.', 'Kora umwirondoro w’umukozi: ibyo ukora, aho utangirira n’intera ugeraho. Tukumenyesha akazi kajyanye na byo, ukohereza igiciro cyawe.', 'Créez un profil d’artisan : ce que vous faites, votre point de départ et la distance. Nous vous signalons les travaux adaptés, et vous envoyez votre prix.'] },
+  { id: 'noJobs', group: 'worker', to: 'worker', words: ['no jobs near', 'nta kazi kari hafi', 'aucun travail pres'],
+    q: ['Why do I see no jobs?', 'Kuki nta kazi mbona?', 'Pourquoi je ne vois aucun travail ?'],
+    a: ['You see jobs that match your skills and distance. Add more kinds of work or a longer distance. Some jobs open only after your ID check.', 'Ubona akazi kajyanye n’ibyo uzi gukora n’intera wahisemo. Ongeraho indi mirimo cyangwa intera ndende. Hari akazi ubona ari uko indangamuntu yawe imaze kurebwa.', 'Vous voyez les travaux qui correspondent à vos compétences et à votre distance. Ajoutez des types de travail ou une distance plus longue. Certains s’ouvrent seulement après la vérification d’identité.'] },
+  { id: 'offer', group: 'worker', to: 'work', words: ['send an offer', 'my offer', 'send my price', 'kohereza igiciro', 'envoyer une offre', 'mon offre'],
+    q: ['How do I send my price?', 'Nohereza igiciro cyanjye nte?', 'Comment envoyer mon prix ?'],
+    a: ['Open a job near you, write your price and press Send offer. To change it, send a new price before the client chooses.', 'Fungura akazi kari hafi yawe, wandike igiciro cyawe ukande “Ohereza igiciro”. Niba ushaka kugihindura, ohereza ikindi mbere y’uko umukiriya ahitamo.', 'Ouvrez un travail près de vous, écrivez votre prix et touchez Envoyer l’offre. Pour le changer, envoyez un nouveau prix avant que le client choisisse.'] },
+  { id: 'unpaid', group: 'worker', to: 'jobs', words: ['did not pay me', 'refused to pay', 'yanze kunyishyura', 'pas paye'],
+    q: ['The client did not pay me', 'Umukiriya ntiyanyishyuye', 'Le client ne m’a pas payé'],
+    a: ['I am sorry. Open the job and press Get help. Our team hears both of you. The client pays you directly, so PointMe does not hold that money.', 'Ihangane. Fungura akazi ukande “Saba ubufasha”. Itsinda rya PointMe ryumva impande zombi. Umukiriya akwishyura ubwe, ni yo mpamvu PointMe itabika ayo mafaranga.', 'Je suis désolé. Ouvrez la demande et touchez Demander de l’aide. Notre équipe écoute les deux personnes. Le client vous paie directement : PointMe ne garde pas cet argent.'] },
+  { id: 'payFail', group: 'worker', to: 'plan', words: ['payment failed', 'plan not active', 'kwishyura byanze', 'paiement echoue'],
+    q: ['I paid, but my plan is not active', 'Narishyuye ariko ifatabuguzi ntirikora', 'J’ai payé, mais mon forfait n’est pas actif'],
+    a: ['Do not pay again yet. The plan starts as soon as Mobile Money confirms, which can take a few minutes. If it still does not start, write to us and we check the payment.', 'Ntiwongere kwishyura ubu. Ifatabuguzi ritangira Mobile Money imaze kubyemeza, bishobora gufata iminota mike. Niba ridatangiye, twandikire turebe uko kwishyura byagenze.', 'Ne payez pas encore une fois. Le forfait commence dès que Mobile Money confirme, ce qui peut prendre quelques minutes. S’il ne commence pas, écrivez-nous et nous vérifions le paiement.'] },
   { id: 'plan', group: 'worker', to: 'plan', words: ['subscription', 'my plan', 'a plan', 'cost to work', 'free jobs', 'does it cost workers', 'ifatabuguzi', 'umugabane', 'forfait', 'abonnement'],
     q: ['What does it cost to work?', 'Gukora bisaba angahe?', 'Combien ça coûte pour travailler ?'],
     a: ['Your first two finished jobs are free. After that you need an active plan to send new offers. PointMe takes no part of your pay.', 'Imirimo ibiri ya mbere urangije ni ubuntu. Nyuma yaho ukenera ifatabuguzi kugira ngo wohereze ibiciro bishya. PointMe nta cyo ikura ku mafaranga ukorera.', 'Vos deux premiers travaux terminés sont gratuits. Ensuite, un forfait actif est nécessaire pour envoyer de nouvelles offres. PointMe ne prend rien sur votre paie.'] },
@@ -72,15 +91,33 @@ export const TOPICS: readonly Topic[] = [
   { id: 'level', group: 'worker', to: 'work', words: ['higher level', 'my level', 'next level', 'urwego', 'niveau superieur', 'mon niveau'],
     q: ['How do I reach a higher level?', 'Nagera ku rwego rwisumbuye nte?', 'Comment atteindre un niveau supérieur ?'],
     a: ['Finish jobs, earn good reviews and have your ID checked. Days off never lower your level.', 'Rangiza imirimo, ubone ibitekerezo byiza kandi indangamuntu irebwe. Iminsi y’ikiruhuko ntigabanya urwego.', 'Terminez des travaux, recevez de bons avis et faites vérifier votre identité. Les jours de repos ne font jamais baisser votre niveau.'] },
-  { id: 'wrong', group: 'safety', to: 'jobs', words: ['went wrong', 'did not come', 'complain', 'report', 'problem with', 'bad work', 'stole', 'scam', 'refund', 'ikibazo', 'ntiyaje', 'kurega', 'yanyibye', 'mal passe', 'pas venu', 'plainte', 'signaler', 'arnaque', 'rembours'],
+  { id: 'wrong', group: 'safety', to: 'jobs', words: ['went wrong', 'did not come', 'complain', 'report', 'problem with', 'bad work', 'stole', 'scam', 'ikibazo', 'ntiyaje', 'kurega', 'yanyibye', 'mal passe', 'pas venu', 'plainte', 'signaler', 'arnaque'],
     q: ['Something went wrong on a job', 'Habaye ikibazo ku kazi', 'Un travail s’est mal passé'],
     a: ['Open the job and press Get help. Our team reviews every report, and the job stays under review until we close it.', 'Fungura akazi ukande “Saba ubutabazi”. Itsinda rya PointMe risuzuma buri kibazo. Akazi karangira ari uko turangije kugisuzuma.', 'Ouvrez la demande et touchez Obtenir de l’aide. Notre équipe examine chaque signalement, et la demande reste en examen jusqu’à ce que nous la fermions.'] },
+  { id: 'refund', group: 'safety', words: ['money back', 'refund', 'gusubizwa amafaranga', 'rembours'],
+    q: ['Can I get my money back?', 'Nshobora gusubizwa amafaranga?', 'Puis-je récupérer mon argent ?'],
+    a: ['I cannot promise that. You pay the worker directly, so PointMe does not hold that money. Tell us what happened, and our team looks at it.', 'Ibyo sinabyizeza. Wishyura umukozi ubwe, ni yo mpamvu PointMe itabika ayo mafaranga. Tubwire uko byagenze, itsinda rya PointMe ribisuzume.', 'Je ne peux pas le promettre. Vous payez l’artisan directement : PointMe ne garde pas cet argent. Dites-nous ce qui s’est passé, et notre équipe regarde.'] },
+  { id: 'myRequest', group: 'safety', to: 'requests', words: ['my request', 'ubusabe bwanjye', 'ma demande a l\'assistance'],
+    q: ['Where is the answer to my request?', 'Igisubizo cy’ubusabe bwanjye kiri he?', 'Où est la réponse à ma demande ?'],
+    a: ['In My requests, in your account. Each request has a number, its status and our answers.', 'Kiri mu “Busabe bwanjye”, muri konti yawe. Buri busabe bufite nimero, aho bugeze n’ibisubizo byacu.', 'Dans Mes demandes, dans votre compte. Chaque demande a un numéro, un statut et nos réponses.'] },
+  { id: 'suspended', group: 'safety', words: ['account suspended', 'konti yahagaritswe', 'compte suspendu'],
+    q: ['Why is my account suspended?', 'Kuki konti yanjye yahagaritswe?', 'Pourquoi mon compte est-il suspendu ?'],
+    a: ['Our team pauses an account when something must be looked at first. Write to us with the email address of your account. A person reads it and answers.', 'Itsinda rya PointMe rihagarika konti by’igihe gito iyo hari ibigomba kubanza gusuzumwa. Twandikire ukoresheje imeyili ya konti yawe. Umuntu arabisoma akagusubiza.', 'Notre équipe suspend un compte quand quelque chose doit d’abord être examiné. Écrivez-nous avec l’adresse e-mail de votre compte. Une personne lit et répond.'] },
+  { id: 'myDetails', group: 'safety', to: 'profile', words: ['change my name', 'change my number', 'guhindura izina', 'changer mon nom'],
+    q: ['How do I change my name or phone number?', 'Nahindura nte izina cyangwa nimero ya telefone?', 'Comment changer mon nom ou mon numéro ?'],
+    a: ['Open Your profile, change it and press Save.', 'Fungura “Umwirondoro wawe”, ubihindure, ukande Bika.', 'Ouvrez Votre profil, modifiez et touchez Enregistrer.'] },
+  { id: 'app', group: 'safety', to: 'app', words: ['download the app', 'install the app', 'gushyiramo porogaramu', 'telecharger l\'application'],
+    q: ['Where do I get the app?', 'Porogaramu nayikura he?', 'Où trouver l’application ?'],
+    a: ['The Android test app is on our Get the app page. It is not in Google Play or the App Store yet. On an iPhone, use the website.', 'Porogaramu y’igerageza ya Android iri ku rupapuro “Shyiramo porogaramu”. Ntiragera muri Google Play cyangwa App Store. Kuri iPhone, koresha urubuga.', 'L’application de test Android est sur la page Installer l’application. Elle n’est pas encore sur Google Play ni l’App Store. Sur iPhone, utilisez le site.'] },
   { id: 'block', group: 'safety', to: 'settings', words: ['block someone', 'block a', 'block him', 'block her', 'annoying', 'stop someone', 'guhagarika umuntu', 'bloquer'],
     q: ['How do I block someone?', 'Nahagarika umuntu nte?', 'Comment bloquer quelqu’un ?'],
     a: ['Open their profile and press Block. You no longer see each other’s jobs or offers, and we do not tell them. Your list is in Settings.', 'Fungura umwirondoro we ukande Hagarika. Ntimuzongera kubonana akazi cyangwa ibiciro, kandi ntitubimubwira. Urutonde rwawe ruri mu Igenamiterere.', 'Ouvrez son profil et touchez Bloquer. Vous ne voyez plus vos demandes ni vos offres respectives, et nous ne le lui disons pas. Votre liste est dans Réglages.'] },
-  { id: 'code', group: 'safety', to: 'signIn', words: ['code', 'code did not', 'sign in', 'log in', 'login', 'password', 'email did not', 'kwinjira', 'kode', 'ijambo banga', 'connexion', 'connecter', 'mot de passe'],
+  { id: 'code', group: 'safety', to: 'signIn', words: ['code', 'code did not', 'sign in', 'log in', 'login', 'email did not', 'kwinjira', 'kode', 'connexion', 'connecter'],
     q: ['The sign-in code did not arrive', 'Kode yo kwinjira ntiyaje', 'Le code de connexion n’est pas arrivé'],
     a: ['Look in your spam folder and check the address you typed. You can ask for a new code after a minute. Never share a code: PointMe will never ask for it.', 'Reba mu butumwa bwa spam, urebe niba imeyili wanditse ari yo. Ushobora gusaba kode nshya nyuma y’umunota. Ntugahe undi kode: PointMe ntizayikubaza.', 'Regardez dans vos courriers indésirables et vérifiez l’adresse. Vous pouvez demander un nouveau code après une minute. Ne partagez jamais un code : PointMe ne vous le demandera jamais.'] },
+  { id: 'password', group: 'safety', to: 'signIn', words: ['password', 'forgot password', 'forgot my password', 'change password', 'reset password', 'new password', 'ijambobanga', 'ijambo banga', 'wibagiwe ijambobanga', 'nibagiwe ijambobanga', 'guhindura ijambobanga', 'mot de passe', 'mot de passe oublie', 'oublie mon mot de passe', 'changer mon mot de passe'],
+    q: ['I forgot my password', 'Nibagiwe ijambobanga', 'J’ai oublié mon mot de passe'],
+    a: ['Press Forgot password? on the sign-in page. We email you a code, then you choose a new one. You can also sign in with a code and no password. To change it, open Settings, How you sign in.', 'Kanda “Wibagiwe ijambobanga?” aho winjirira. Tukoherereza kode kuri imeyili, ugahitamo irindi. Ushobora no kwinjira ukoresheje kode gusa. Kurihindura, fungura Igenamiterere, Uko winjira.', 'Touchez « Mot de passe oublié ? » sur la page de connexion. Vous recevez un code par e-mail, puis vous en choisissez un nouveau. Vous pouvez aussi vous connecter avec un code seul. Pour le changer, ouvrez Réglages, Vos moyens de connexion.'] },
   { id: 'lost', group: 'safety', to: 'settings', words: ['lost my phone', 'lost phone', 'stolen phone', 'phone was stolen', 'sign out everywhere', 'hacked', 'natakaje telefone', 'telefone yibwe', 'telephone perdu', 'telephone vole', 'perdu mon telephone', 'pirate'],
     q: ['I lost my phone', 'Natakaje telefone yanjye', 'J’ai perdu mon téléphone'],
     a: ['Sign in on another phone or browser, open Settings and press Sign out everywhere else. The lost phone is signed out at once.', 'Injira ukoresheje indi telefone cyangwa mudasobwa, ufungure Igenamiterere ukande “Sohoka ahandi hose”. Telefone yatakaye ihita isohoka.', 'Connectez-vous depuis un autre téléphone ou navigateur, ouvrez Réglages et touchez Déconnecter partout ailleurs. Le téléphone perdu est déconnecté aussitôt.'] },
@@ -107,6 +144,7 @@ export const TOPICS: readonly Topic[] = [
     a: ['Open Privacy and data and press Delete account. Your name, phone number, messages, photos, voice notes and places are removed at once. I cannot do it for you.', 'Fungura Ubuzima bwite n’amakuru ukande Siba konti. Izina, telefone, ubutumwa, amafoto, amajwi n’ahantu bihita bisibwa. Sinshobora kubigukorera.', 'Ouvrez Confidentialité et données et touchez Supprimer le compte. Nom, téléphone, messages, photos, notes vocales et lieux sont effacés aussitôt. Je ne peux pas le faire à votre place.'] },
 ];
 
+export { complaintRequest, isComplaint, WISHES, type Complaint } from './complaint.js';
 const COLUMN: Record<Locale, 0 | 1 | 2> = { en: 0, rw: 1, fr: 2 };
 export const say = (locale: Locale, text: Text): string => text[COLUMN[locale]];
 export const topic = (id: string): Topic | undefined => TOPICS.find((x) => x.id === id);
@@ -123,38 +161,36 @@ export function topicsFor(text: string): Topic[] {
 }
 
 /** `danger` goes first, whatever else matches. Nothing found means: say so, and give the support address. */
-export interface Answer { danger: boolean; topic: Topic | null; service: CategoryId | null; /** Small talk, or the wish to speak to a person. */ talk?: Talk }
+export interface Answer { danger: boolean; topic: Topic | null; service: CategoryId | null; /** Small talk, or the wish to speak to a person. */ talk?: Talk; /** Only when nothing was found: questions that come close. */ near?: Topic[] }
 export type Talk = 'hello' | 'thanks' | 'who' | 'person';
 const TALK: ReadonlyArray<readonly [Talk, readonly string[]]> = [
   ['who', ['who are you', 'what are you', 'are you a', 'are you human', 'are you real', 'robot', 'uri nde', 'uri umuntu', 'qui es tu', 'qui etes vous', 'es tu humain', 'etes vous humain']],
-  ['person', ['to a person', 'real person', 'a human', 'an agent', 'customer care', 'to someone', 'call you', 'contact you', 'contact support', 'kuvugana n', 'vugana n umuntu', 'umuntu nyawe', 'parler a quelqu', 'parler a une personne', 'vous contacter', 'un conseiller']],
+  ['person', ['to a person', 'real person', 'a human', 'an agent', 'customer care', 'customer service', 'support number', 'phone number of support', 'to someone', 'i can phone', 'i can call', 'call you', 'contact you', 'contact support', 'somebody from', 'someone from', 'speak with somebody', 'speak to somebody', 'your team', 'an operator', 'a human being', 'kuvugana n', 'navugana n', 'kubahamagara', 'nahamagara', 'guhamagaraho', 'nabahamagara', 'wo muri mwe', 'vugana n umuntu', 'umuntu nyawe', 'parler a quelqu', 'parler a une personne', 'vous contacter', 'vous appeler', 'je peux appeler', 'service client', 'un humain', 'de votre equipe', 'avec quelqu', 'un conseiller']],
   ['thanks', ['thanks', 'thank you', 'murakoze', 'urakoze', 'merci']],
   ['hello', ['hello', 'hi', 'hey', 'good morning', 'good evening', 'muraho', 'mwaramutse', 'mwiriwe', 'amakuru yawe', 'bonjour', 'bonsoir', 'salut']],
 ];
 const talkOf = (text: string): Talk | undefined => { const flat = ` ${text.replaceAll('\'', ' ').replaceAll('’', ' ').replace(/\s+/g, ' ')} `; return TALK.find(([, words]) => words.some((w) => flat.includes(` ${w}${w.endsWith(' n') || w.endsWith('quelqu') ? '' : ' '}`)))?.[0]; };
-/** One letter missing, added, changed or swapped, as happens on a small keyboard. */
-function nearly(a: string, b: string): boolean {
-  if (Math.abs(a.length - b.length) > 1 || a === b) return a === b;
-  let i = 0; while (i < a.length && a[i] === b[i]) i++;
-  let j = 0; while (j < Math.min(a.length, b.length) - i && a.at(-1 - j) === b.at(-1 - j)) j++;
-  const [x, y] = [a.slice(i, a.length - j), b.slice(i, b.length - j)];
-  return x.length + y.length <= 2 || (x.length === 2 && x === `${y[1]}${y[0]}`);
-}
-export function answerHelp(question: string): Answer {
+/** Words in almost every sentence. They must not be taken for a kind of work. */
+const SMALL = new Set(['the', 'and', 'can', 'for', 'app', 'you', 'how', 'was', 'not', 'any', 'get', 'has', 'have', 'here', 'want', 'work', 'with', 'from', 'this', 'that', 'does', 'did', 'person', 'someone', 'need', 'nkeneye', 'umuntu', 'akazi', 'nshaka', 'ndashaka', 'kuri', 'ariko', 'les', 'des', 'une', 'est', 'pour', 'dans', 'mon', 'mes', 'besoin', 'quelqu', 'quelqu\'un', 'veux', 'travail', 'faire']);
+/** `last`: the answer just before, so that "how much?" can be understood. */
+export function answerHelp(question: string, last?: Topic | null): Answer {
   const text = tidy(question);
   const words = text.split(' ');
   // A phrase says most, then a whole word. A word that only starts the same ("blocked drain") says least, so a kind of work wins over it.
   const points = (w: string) => (w.includes(' ') ? (text.includes(w) ? 3 : 0) : words.includes(w) ? 2 : w.length > 3 && words.some((o) => o.startsWith(w) || (w.length > 5 && o[0] === w[0] && nearly(o, w))) ? 1 : 0);
+  const more = followUp(text, last?.group);
+  if (more) return { danger: hasDanger(question), topic: topic(more)!, service: null };
+  const rules = ruleScores(text);
   let best: Topic | null = null; let most = 0;
   for (const x of TOPICS) {
-    const n = x.q.some((q) => tidy(q) === text) ? 99 : x.words.reduce((sum, w) => sum + points(w), 0);
+    const n = x.q.some((q) => tidy(q) === text) ? 99 : x.words.reduce((sum, w) => sum + points(w), 0) + 3 * (rules.best.get(x.id) ?? 0);
     if (n > most) { best = x; most = n; }
   }
-  const service = most < 2 ? searchServices(text).find((c) => c.id !== 'other')?.id ?? null : null;
+  const service = most < 2 ? searchServices(words.filter((w) => !SMALL.has(w)).join(' ')).find((c) => c.id !== 'other')?.id ?? null : null;
   const said = talkOf(text);
   // Asking for a person is clear, even beside a word that also belongs to a topic.
-  const talk = said === 'person' && most < 3 ? said : most < 2 && !service ? said : undefined;
-  return { danger: hasDanger(question), topic: service || talk ? null : best, service: talk ? null : service, ...(talk ? { talk } : {}) };
+  const talk = said === 'person' && most < 6 ? said : most < 2 && !service ? said : undefined;
+  return { danger: hasDanger(question), topic: service || talk ? null : best, service: talk ? null : service, ...(talk ? { talk } : {}), ...(!talk && !service && !best && rules.near.length ? { near: rules.near.slice(0, 3).map((id) => topic(id)!) } : {}) };
 }
 
 /** Three questions that fit the page someone is on. */
@@ -164,8 +200,10 @@ const FOR_PAGE: Record<HelpPage, readonly [string, string, string]> = {
   workerProfile: ['start', 'id', 'level'], alerts: ['alerts', 'silence', 'again'], account: ['data', 'lost', 'language'], settings: ['alerts', 'block', 'lost'], privacy: ['address', 'data', 'delete'], person: ['again', 'review', 'block'], requests: ['wrong', 'data', 'lost'],
 };
 export const suggestFor = (page: HelpPage): Topic[] => FOR_PAGE[page].map((id) => topic(id)!);
-/** Two more questions of the same kind, that were not asked yet. */
-export const relatedTo = (x: Topic, asked: readonly string[]): Topic[] => TOPICS.filter((o) => o.group === x.group && o.id !== x.id && !asked.includes(o.id)).slice(0, 2);
+/** What people usually ask next. Anything not named here is followed by a question of the same kind. */
+const NEXT: Record<string, readonly string[]> = { what: ['post', 'start'], post: ['price', 'free'], price: ['free', 'done'], free: ['done', 'safe'], safe: ['address', 'id'], address: ['safe', 'block'], start: ['plan', 'id'], plan: ['start', 'planEnds'], id: ['noJobs', 'start'], noJobs: ['id', 'offer'], offer: ['plan', 'level'], unpaid: ['done', 'block'], payFail: ['plan', 'myRequest'], refund: ['wrong', 'myRequest'], wrong: ['block', 'myRequest'], done: ['review', 'wrong'], silence: ['price', 'again'], code: ['lost', 'myDetails'], suspended: ['myRequest', 'data'] };
+/** One or two next questions: one beside a button that opens a page, otherwise two. */
+export const relatedTo = (x: Topic, asked: readonly string[]): Topic[] => [...(NEXT[x.id] ?? []).map((id) => topic(id)!), ...TOPICS.filter((o) => o.group === x.group)].filter((o, i, all) => o.id !== x.id && !asked.includes(o.id) && all.indexOf(o) === i).slice(0, x.to ? 1 : 2);
 
 /** What was said, for our team, when the person agrees to send it. The newest part, so it always fits in one request. */
 export function conversationText(locale: Locale, turns: ReadonlyArray<{ asked: string; answer: Answer }>, max = 1200): string {

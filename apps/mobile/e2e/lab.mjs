@@ -12,7 +12,7 @@ const type = (replacementText) => ({ eventType: 'VIEW_TEXT_CHANGED', replacement
 const shot = (screenshotName) => ({ eventType: 'TAKE_SCREENSHOT', screenshotName });
 const actions = [
   wait('English', 120), shot('start'), tap('English'),
-  wait('Test site.*', 120), type('client@pointme.test'), tap('Email address'), tap('Send code'),
+  wait('Test site.*', 120), tap('Email me a code'), wait('We email you a 6-digit code.*'), type('client@pointme.test'), tap('Email address'), tap('Send code'),
   wait('.*6-digit code.*'), type(CODE), tap('Enter your code'), tap('Sign in'),
   wait('I need help'), shot('home'), tap('Get help'),
   wait('Describe it in your own words'), type('My kitchen pipe is leaking'), tap('Describe it in your own words'), tap('Continue'),

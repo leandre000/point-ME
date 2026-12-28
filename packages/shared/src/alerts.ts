@@ -1,6 +1,7 @@
 import { nearestArea } from './areas.js';
 import { CATEGORIES, getCategory, isCategory, type CategoryId } from './catalog.js';
-import { t, type Locale, type MessageKey } from './i18n.js';
+import type { MessageKey } from './i18n.js';
+import { t, type Locale } from './say.js';
 import { withoutContact } from './profile.js';
 
 /**
@@ -10,6 +11,7 @@ import { withoutContact } from './profile.js';
 export type AlertPlace =
   | { to: 'job'; id: string; part?: 'offers' | 'chat' | 'done' | 'review' }
   | { to: 'service'; kind: CategoryId }
+  | { to: 'request'; number: number }
   | { to: 'verify' | 'requests' | 'myProfile' | 'invites' | 'staffPeople' | 'staffEndorsements' | 'staffSystem' | 'alerts' };
 
 const PART: Partial<Record<MessageKey, 'offers' | 'chat' | 'done' | 'review'>> = { alertNewOffer: 'offers', alertMessage: 'chat', alertConfirmed: 'done', alertCompleted: 'review' };
@@ -25,6 +27,8 @@ export function alertPlace(a: { key: string; jobId?: string | null; values?: Rec
   const key = a.key as MessageKey;
   if (a.jobId) { const part = PART[key]; return { to: 'job', id: a.jobId, ...(part ? { part } : {}) }; }
   if (key === 'alertServiceHere') { const kind = serviceOf(a.values ?? {}); return kind ? { to: 'service', kind } : { to: 'alerts' }; }
+  // An alert without a number, for example from an older push, opens the list.
+  if (key === 'alertSupport') { const n = Number(/\d+/.exec(a.values?.['n'] ?? '')?.[0] ?? 0); if (n) return { to: 'request', number: n }; }
   return { to: PLAIN[key] ?? 'alerts' };
 }
 

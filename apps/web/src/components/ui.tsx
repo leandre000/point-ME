@@ -6,11 +6,12 @@ import { api, RequestError } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { Icon } from './icon';
 
-export function Logo({ light = false }: { light?: boolean }) {
+/** Always on a bar, in the colours of the bar. */
+export function Logo({ small = false }: { /** Without the name on a phone, where the search box needs the room. */ small?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <svg viewBox="8 5 48 58" className="h-9 w-auto" aria-hidden="true"><path fillRule="evenodd" d="M12 27A20 20 0 1 1 26.5 46.24L15.6 60.1C14.4 61.6 12 60.8 12 58.9ZM32 17.5A9.5 9.5 0 1 0 32 36.5A9.5 9.5 0 1 0 32 17.5Z" style={{ fill: light ? '#D8F24A' : 'var(--c-logo)' }} /><circle cx="32" cy="27" r="4.500" fill={light ? '#FFFFFF' : '#FF6A3D'} /></svg>
-      <span className={`font-display text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-(--c-logo)'}`}>PointMe</span>
+      <svg viewBox="8 5 48 58" className="h-9 w-auto" aria-hidden="true"><path fillRule="evenodd" d="M12 27A20 20 0 1 1 26.5 46.24L15.6 60.1C14.4 61.6 12 60.8 12 58.9ZM32 17.5A9.5 9.5 0 1 0 32 36.5A9.5 9.5 0 1 0 32 17.5Z" className="fill-bar-logo" /><circle cx="32" cy="27" r="4.500" fill="#FF6A3D" /></svg>
+      <span className={`font-display text-xl font-bold tracking-tight text-on-bar ${small ? 'max-sm:hidden' : ''}`}>PointMe</span>
     </span>
   );
 }
@@ -73,7 +74,7 @@ export function Waiting({ error, retry }: { error: string | null; retry: () => P
 export function WakingNote() {
   const { t } = useT();
   const slow = useSyncExternalStore(watchSlow, isSlow, () => false);
-  return <div role="status" className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-5">{slow && <p className="rounded-2xl bg-ink px-5 py-3 text-center text-sm font-medium text-surface shadow-lg">{t('waking')}</p>}</div>;
+  return <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-5 md:bottom-5">{slow && <p className="rounded-2xl bg-ink px-5 py-3 text-center text-sm font-medium text-surface shadow-lg">{t('waking')}</p>}</div>;
 }
 
 const watchOnline = (cb: () => void) => { window.addEventListener('online', cb); window.addEventListener('offline', cb); return () => { window.removeEventListener('online', cb); window.removeEventListener('offline', cb); }; };

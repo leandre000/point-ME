@@ -122,7 +122,7 @@ export function SupportMark() {
   const c = useColors();
   const router = useRouter();
   const { t } = useSession();
-  return <Pressable accessibilityRole="button" accessibilityLabel={t('contactSupport')} hitSlop={6} onPress={() => router.push('/contact')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" color={c.quiet} /></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('contactSupport')} hitSlop={6} onPress={() => router.push('/contact')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" color={c.barQuiet} /></Pressable>;
 }
 export const Heading = ({ children }: { children: string }) => <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}><T v="title" style={{ flex: 1 }}>{children}</T></View>;
 /** One line of a list that opens a screen. */

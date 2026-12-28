@@ -2,13 +2,13 @@ import { CATEGORIES, formatRwf, getCategory, isStaff, KIGALI, nearestArea, space
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { IdNotice } from '@/components/id-notice';
 import { JobFilters, type Filters } from '@/components/job-filters';
 import { NearMap, type Around } from '@/components/near-map';
 import { OfferBox } from '@/components/offer-box';
 import { SaveJob } from '@/components/save-job';
+import { StaffDoor } from '@/components/staff/door';
 import { Today } from '@/components/staff/today';
 import { Button, Card, Empty, ErrorNote, Heading, JobCard, Notice, Person, PhotoStrip, ServiceTile, Switcher, T, URGENCY, Waiting } from '@/components/ui';
 import { JobVoice } from '@/components/voice';
@@ -23,7 +23,7 @@ import { useSandbox } from '@/lib/site';
 const TILES = CATEGORIES.filter((x) => x.common).slice(0, 6);
 
 /** Staff start at their own first page. */
-export default function Index() { return isStaff(useSession().me) ? <Today /> : <Home />; }
+export default function Index() { return isStaff(useSession().me) ? <StaffDoor><Today /></StaffDoor> : <Home />; }
 
 function Home() {
   const router = useRouter();
@@ -75,7 +75,6 @@ function Home() {
     {onMap ? <NearMap pins={pins} chosen={working ? top?.id ?? null : chosen} onChoose={setChosen} me={from} meLabel={t(working ? 'yourPlace' : located ? 'youAreHere' : 'cityCentre')} around={around} onArea={setAround} onFail={() => { setNoMap(true); setView('list'); }} /> : null}
   </>;
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.md, padding: space.md, paddingBottom: space.xl }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
         <Switcher value={working ? 'offer' : 'need'} options={[['need', t('needHelp')], ['offer', t('offerHelp')]]} onChange={(k) => { if (k === 'need') setWorking(false); else if (w) setWorking(true); else router.push('/worker'); }} />
         {sandbox ? <Notice tone="info">{t('sandbox')}</Notice> : null}
@@ -109,6 +108,5 @@ function Home() {
           {saved.data?.length ? <><T v="h2">{t('savedWorkers')}</T>{saved.data.map((p) => <Card key={p.id}><Person p={p} onPress={() => router.push({ pathname: '/person/[id]', params: { id: p.id } })} /><Button title={t('askAgain', { name: p.name })} tone="line" onPress={() => router.push({ pathname: '/new', params: { ask: p.id } })} /></Card>)}</> : null}
         </>}
       </ScrollView>
-    </SafeAreaView>
   );
 }

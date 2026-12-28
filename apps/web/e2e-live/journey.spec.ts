@@ -1,10 +1,10 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { getCategory, t, type Locale, type MessageKey } from '@pointme/shared';
+import { getCategory, t, type Locale, type MessageKey, type ThemeName } from '@pointme/shared';
 
 const CODE = process.env['SANDBOX_CODE']!;
 const who = (role: 'client' | 'worker' | 'staff') => process.env[`${role.toUpperCase()}_EMAIL`] ?? `${role}@pointme.test`;
-/** Each language once, light and dark, and the slow connection where it hurts most: the first language of the site. */
-const RUNS: Array<{ l: Locale; dark: boolean; slow: boolean }> = [{ l: 'rw', dark: false, slow: true }, { l: 'en', dark: true, slow: false }, { l: 'fr', dark: false, slow: false }];
+/** Each language and each theme once, and the slow connection where it hurts most: the first language of the site. */
+const RUNS: Array<{ l: Locale; theme: ThemeName; slow: boolean }> = [{ l: 'rw', theme: 'white', slow: true }, { l: 'en', theme: 'dark', slow: false }, { l: 'fr', theme: 'green', slow: false }];
 
 /** About what a cheap phone gets on a bad day: 400 ms away, 750 kbit/s down, 250 up. */
 async function slowDown(page: Page) {
@@ -15,9 +15,10 @@ async function slowDown(page: Page) {
 const say = (l: Locale) => (key: MessageKey, vars?: Record<string, string | number>) => t(l, key, vars);
 const quoted = (s: string) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
-async function signIn(browser: Browser, role: 'client' | 'worker' | 'staff', name: string, phone: string, { l, dark, slow }: (typeof RUNS)[number]): Promise<Page> {
+async function signIn(browser: Browser, role: 'client' | 'worker' | 'staff', name: string, phone: string, { l, theme, slow }: (typeof RUNS)[number]): Promise<Page> {
   const s = say(l);
-  const context = await browser.newContext({ viewport: role === 'staff' ? { width: 1280, height: 850 } : { width: 360, height: 740 }, colorScheme: dark ? 'dark' : 'light', geolocation: { latitude: -1.9366, longitude: 30.1301 }, permissions: ['geolocation'] });
+  const context = await browser.newContext({ viewport: role === 'staff' ? { width: 1280, height: 850 } : { width: 360, height: 740 }, geolocation: { latitude: -1.9366, longitude: 30.1301 }, permissions: ['geolocation'] });
+  await context.addCookies([{ name: 'pm_look', value: theme, url: process.env['WEB_URL']! }]);
   const page = await context.newPage();
   page.on('dialog', (d) => void d.accept());
   if (slow) await slowDown(page);
@@ -38,15 +39,21 @@ async function signIn(browser: Browser, role: 'client' | 'worker' | 'staff', nam
   await page.goto('/app');
   return page;
 }
+/** The journey is about a worker whose ID was seen. The test site has one. An empty copy needs it done here, and staff must give a reason. */
+async function checkId(staff: Page, worker: Page) {
+  const get = (page: Page, path: string, body?: object) => page.evaluate(async ([p, b]) => (await fetch(`/api${p}`, b ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: b } : undefined)).text(), [path, body ? JSON.stringify(body) : ''] as const);
+  const me = JSON.parse(await get(worker, '/me')) as { id: string; worker: { idVerified: boolean } };
+  if (!me.worker.idVerified) await get(staff, `/admin/workers/${me.id}/verify`, { reason: 'Live journey, test accounts' });
+}
 async function see(page: Page, name: string) {
   await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
   await page.screenshot({ path: `screens-live/${name}.png` });
 }
 
-for (const run of RUNS) test(`${run.l}, ${run.dark ? 'dark' : 'light'}${run.slow ? ', slow connection' : ''}: from sign-up to a deleted account`, async ({ browser }) => {
-  const { l } = run; const s = say(l); const mark = `${l}-${run.dark ? 'dark' : 'light'}`;
-  const [client, worker, staff] = [await signIn(browser, 'client', 'Aline (test)', '0780000002', run), await signIn(browser, 'worker', 'Eric (test)', '0780000003', run), await signIn(browser, 'staff', 'Diane (test)', '0780000001', { l: 'en', dark: run.dark, slow: false })];
+for (const run of RUNS) test(`${run.l}, ${run.theme}${run.slow ? ', slow connection' : ''}: from sign-up to a deleted account`, async ({ browser }) => {
+  const { l } = run; const s = say(l); const mark = `${l}-${run.theme}`;
+  const [client, worker, staff] = [await signIn(browser, 'client', 'Aline (test)', '0780000002', run), await signIn(browser, 'worker', 'Eric (test)', '0780000003', run), await signIn(browser, 'staff', 'Diane (test)', '0780000001', { l: 'en', theme: run.theme, slow: false })];
   await see(client, `${mark}-home`);
   await worker.goto('/app/work/profile');
   await worker.getByLabel(s('headline')).fill('Pipes and taps (test account)');
@@ -55,6 +62,7 @@ for (const run of RUNS) test(`${run.l}, ${run.dark ? 'dark' : 'light'}${run.slow
   await worker.getByRole('button', { name: s('useMyLocation') }).click();
   await worker.getByRole('button', { name: s('save'), exact: true }).click();
   await expect(worker).toHaveURL(/\/app\/work$/);
+  await checkId(staff, worker);
 
   // Once is enough for the plan. On the test site this goes through MTN's sandbox, which moves no real money.
   if (l === 'en') {
@@ -100,6 +108,29 @@ for (const run of RUNS) test(`${run.l}, ${run.dark ? 'dark' : 'light'}${run.slow
   await client.getByRole('button', { name: s('sendReview') }).click();
   await expect(client.getByText(s('reviewed'))).toBeVisible();
   await see(client, `${mark}-reviewed`);
+
+  // The person who hired them opens the private link and endorses them. The worker reads it first.
+  const link = await worker.evaluate(async () => ((await (await fetch('/api/me/endorse-link', { method: 'POST' })).json()) as { endorseToken: string }).endorseToken);
+  await client.goto(`/app/endorse/${link}`);
+  const [mayWrite, already] = [client.getByRole('button', { name: s('enClient') }), client.getByText(s('error.ALREADY_ENDORSED'))];
+  await expect(mayWrite.or(already)).toBeVisible();
+  // Each person may endorse once. A run that was cut off leaves its words, and the next one goes on from there. The end of this journey deletes them.
+  if (await mayWrite.isVisible()) {
+    await mayWrite.click();
+    await client.getByRole('button', { name: getCategory('plumbing').label[l], exact: true }).click();
+    await client.getByLabel(s('enNote')).fill('On time and careful (test).');
+    await client.getByRole('button', { name: s('enSend') }).click();
+    // The worker's account stays between runs and keeps the name it has.
+    const { name } = await worker.evaluate(async () => (await (await fetch('/api/me')).json()) as { name: string });
+    await expect(client.getByText(s('enThanks', { name }))).toBeVisible();
+  }
+  await worker.goto('/app/work/details');
+  const mine = worker.getByRole('region', { name: s('pfEndorsements') });
+  await expect(mine.getByText(s('pfHired'))).toBeVisible(); // A finished job proves it.
+  const show = mine.getByRole('button', { name: s('pfShow') });
+  if (await show.isVisible()) await show.click();
+  await expect(mine.getByText(s('pfShown'))).toBeVisible();
+  await see(worker, `${mark}-endorsed`);
 
   await offer(await post('My bathroom pipe is leaking'));
   await accept.click();

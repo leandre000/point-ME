@@ -1,6 +1,7 @@
 import type { CategoryId, PlanId } from './catalog.js';
 import type { JobStatus, TrustLevel } from './domain.js';
-import type { Locale, MessageKey } from './i18n.js';
+import type { MessageKey } from './i18n.js';
+import type { Locale } from './say.js';
 import type { AlertType, EarningPeriod, EndorseRelation, SpokenLanguage, SupportStatus, SupportTopic } from './schemas.js';
 import type { StrengthStep } from './profile.js';
 import type { Role } from './roles.js';
@@ -30,7 +31,11 @@ export interface JobView {
 }
 export interface MessageView { id: string; jobId: string; senderId: string; body: string; createdAt: string }
 /** `phone` was proven by SMS in an earlier version. `contactPhone` is what the person typed for others to call. */
-export interface MeView { /** Missing or false: the invite page is not open for this person. */ invites?: boolean; photo: string | null; area: string | null; languages: SpokenLanguage[]; mutedAlerts: AlertType[]; id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; role?: Role; worker: (PersonView & { skills: CategoryId[]; licences: CategoryId[]; hours: HoursView | null; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; /** Nobody pays for now. Older servers do not send it. */ plansFree?: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
+/** What the staff pages of a super admin ask for. `hasPassword`: one long enough. */
+export interface StaffDoorView { open: boolean; hasPassword: boolean; email: string }
+/** `device` comes once, for a phone or browser that was new. */
+export interface StaffDoorResult { needsCode: boolean; device?: string }
+export interface MeView { /** Missing: the server is from before passwords. */ hasPassword?: boolean; /** Missing or false: the invite page is not open for this person. */ invites?: boolean; photo: string | null; area: string | null; languages: SpokenLanguage[]; mutedAlerts: AlertType[]; id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; role?: Role; worker: (PersonView & { skills: CategoryId[]; licences: CategoryId[]; hours: HoursView | null; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; /** Nobody pays for now. Older servers do not send it. */ plansFree?: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
 /** Money clients paid the worker directly. `bars` are days, or months for "all"; `from` is the first day of each, in Kigali. */
 export interface EarningsView { period: EarningPeriod; earned: number; jobs: number; bars: Array<{ from: string; earned: number }>; list: Array<{ id: string; title: string; category: CategoryId; price: number; finishedAt: string }> }
 /** Months are "2024-03". An empty employer means self-employed, and no end means it goes on. */
@@ -69,8 +74,10 @@ export interface Tokens { accessToken: string; refreshToken: string }
 export interface ApiError { code: string; message: string; requestId?: string; details?: unknown }
 
 export interface SupportMessageView { id: string; from: 'person' | 'staff'; body: string; createdAt: string }
-export interface SupportView { id: string; number: number; topic: SupportTopic; status: SupportStatus; createdAt: string; messages: SupportMessageView[] }
-export interface AdminTicketRow { id: string; number: number; topic: SupportTopic; status: SupportStatus; name: string; email: string; createdAt: string; assignee: { id: string; name: string } | null; preview: string }
+/** One line in My requests. The messages stay on the page of the request. */
+export interface RequestRow { id: string; number: number; topic: SupportTopic; status: SupportStatus; cancelled: boolean; /** Our team wrote since the person last opened it. */ newAnswer: boolean; createdAt: string }
+export interface SupportView extends RequestRow { messages: SupportMessageView[] }
+export interface AdminTicketRow { id: string; number: number; topic: SupportTopic; status: SupportStatus; cancelled: boolean; name: string; email: string; createdAt: string; assignee: { id: string; name: string } | null; preview: string }
 export interface AdminTicketView extends AdminTicketRow { locale: Locale; job: { id: string; title: string; status: JobStatus } | null; messages: Array<SupportMessageView & { name: string; private: boolean; emailed: boolean }> }
 
 export interface StaffPersonRow { id: string; name: string; email: string; role: Role; worker: boolean; suspended: boolean; deleted: boolean; joined: string }

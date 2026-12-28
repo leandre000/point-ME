@@ -13,7 +13,7 @@ import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { ADMINS, asRole, keepOneSuperAdmin, roleOf, MEMBER_SQL } from '../common/roles.js';
 import { config } from '../config.js';
-import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PointEntry, PushToken, RefreshToken, Review, SavedJob, SavedWorker, ServiceWait, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
+import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Password, Payment, PointEntry, PushToken, RefreshToken, Review, SavedJob, SavedWorker, ServiceWait, StaffDevice, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
 import { partsOf } from '../profiles/parts.js';
 import { apart } from './blocks.js';
@@ -47,7 +47,7 @@ export class UsersService {
     const done = w?.jobsCompleted ?? 0;
     const week = w ? await earningsOf(this.db, id, 'week') : null;
     return {
-      id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: atLeast(roleOf(u), 'admin'), role: roleOf(u),
+      id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, hasPassword: await this.db.getRepository(Password).existsBy({ userId: id }), name: u.name, email: u.email, locale: u.locale, isAdmin: atLeast(roleOf(u), 'admin'), role: roleOf(u),
       invites: roleOf(u) === 'member' && await this.db.getRepository(InviteRule).existsBy({ on: true }),
       worker: w ? { ...personView(u), skills: w.skills, licences: w.licences, hours: w.hours, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
@@ -188,6 +188,8 @@ export class UsersService {
       if (faces.length) await tx.delete(UserPhoto, faces.map((f) => f.id));
       await this.storage.remove(tx, faces, 'faces');
       await tx.delete(RefreshToken, { userId: user.id });
+      await tx.delete(Password, { userId: user.id });
+      await tx.delete(StaffDevice, { userId: user.id });
       await tx.delete(PushToken, { userId: user.id });
       await tx.delete(WorkerProfile, { userId: user.id });
       await tx.delete(OtpCode, { phone: In([user.phone, user.loginEmail].filter((v) => v !== null)) });

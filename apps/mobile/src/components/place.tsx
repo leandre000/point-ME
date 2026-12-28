@@ -40,7 +40,7 @@ export function PlacePicker({ value, onChange, label, hint }: { value: Spot | nu
       <Button title={t('useMyLocation')} icon="crosshair" tone="line" busy={busy} onPress={() => void mine()} />
       {note ? <Notice>{t(note)}</Notice> : null}<T v="small">{hint}</T>
       <Modal visible={full} animationType="slide" onRequestClose={() => setFull(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}><View style={{ flex: 1 }}>{full ? map(false) : null}</View><View style={{ padding: space.md, gap: space.sm }}>{words}<Button title={t(value ? 'usePlace' : 'closeMap')} tone={value ? 'main' : 'line'} onPress={() => setFull(false)} /></View></SafeAreaView>
+        <SafeAreaView style={{ flex: 1, backgroundColor: c.bar }}><View style={{ flex: 1 }}>{full ? map(false) : null}</View><View style={{ padding: space.md, gap: space.sm, backgroundColor: c.background }}>{words}<Button title={t(value ? 'usePlace' : 'closeMap')} tone={value ? 'main' : 'line'} onPress={() => setFull(false)} /></View></SafeAreaView>
       </Modal>
     </View>
   );
