@@ -46,7 +46,7 @@ function About({ p, onDone }: { p: MyProfileView; onDone: Update }) {
   const full = talents.length >= MAX_TALENTS;
   const withWord = word.trim().length >= 2 && !full ? [...new Set([...talents, word.trim()])] : talents;
   return (
-    <Block id="about" title={t('pfAbout')}><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => onDone(await api<MyProfileView>('PUT', '/me/profile', { about, talents: withWord }))); }}>
+    <Block id="about" title={t('pfAbout')}><form method="post" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => onDone(await api<MyProfileView>('PUT', '/me/profile', { about, talents: withWord }))); }}>
       <label className="grid gap-2 font-medium">{t('pfAboutHint')}<textarea className="field min-h-32" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={600} /></label>
       <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('pfTalents')}</legend><p className="text-sm text-quiet">{t('pfTalentsHint', { n: MAX_TALENTS })}</p>
         {talents.length > 0 && <ul className="flex flex-wrap gap-2">{talents.map((s) => <li key={s}><button type="button" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-edge bg-surface px-4 font-semibold" aria-label={`${t('remove')}: ${s}`} onClick={() => setTalents(talents.filter((x) => x !== s))}>{s}<Icon name="close" size={16} /></button></li>)}</ul>}
@@ -65,7 +65,7 @@ function Experience({ p, onDone }: { p: MyProfileView; onDone: Update }) {
   const start = (row?: ExperienceView) => { setE(row ? { title: row.title, employer: row.employer, from: row.from, to: row.to, description: row.description } : EMPTY); setOpen(row?.id ?? 'new'); };
   const send = (method: 'POST' | 'PUT' | 'DELETE', id = '') => run(async () => { onDone(await api<MyProfileView>(method, `/me/experiences${id && `/${id}`}`, method === 'DELETE' ? undefined : e)); setOpen(null); });
   const form = (
-    <form className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); void (open === 'new' ? send('POST') : send('PUT', open!)); }}>
+    <form method="post" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); void (open === 'new' ? send('POST') : send('PUT', open!)); }}>
       <label className="grid gap-2 font-medium">{t('pfJobTitle')}<input className="field" value={e.title} onChange={(ev) => setE({ ...e, title: ev.target.value })} minLength={2} maxLength={80} required /></label>
       <label className="grid gap-2 font-medium">{t('pfEmployer')}<input className="field" value={e.employer} onChange={(ev) => setE({ ...e, employer: ev.target.value })} maxLength={80} /></label>
       <div className="grid gap-4 sm:grid-cols-2"><Month label={t('pfFrom')} value={e.from} onChange={(from) => setE({ ...e, from })} />{e.to !== null && <Month label={t('pfTo')} value={e.to} onChange={(to) => setE({ ...e, to })} />}</div>
@@ -127,7 +127,7 @@ function Training({ p, onDone }: { p: MyProfileView; onDone: Update }) {
   return (
     <Block id="training" title={t('pfTraining')} hint={t('pfTrainingHint')}>
       {p.certificates.length > 0 && <ul className="grid gap-4">{p.certificates.map((c) => <li key={c.id}><p className="font-semibold break-words">{c.name}</p><p className="text-sm break-words text-quiet">{c.school}, {c.year}. {t(c.checked ? 'pfChecked' : 'pfNotChecked')}</p><Small label={`${t('remove')}: ${c.name}`} text={t('remove')} disabled={busy} onClick={() => void run(async () => onDone(await api<MyProfileView>('DELETE', `/me/certificates/${c.id}`)))} /></li>)}</ul>}
-      {open ? <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+      {open ? <form method="post" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <label className="grid gap-2 font-medium">{t('pfTrainingName')}<input className="field" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={100} required /></label>
         <label className="grid gap-2 font-medium">{t('pfSchool')}<input className="field" value={school} onChange={(e) => setSchool(e.target.value)} minLength={2} maxLength={100} required /></label>
         <div className="grid gap-2 font-medium"><span aria-hidden="true">{t('pfYear')}</span><Year label={t('pfTraining')} value={year} now={new Date().getFullYear()} onChange={setYear} /></div>

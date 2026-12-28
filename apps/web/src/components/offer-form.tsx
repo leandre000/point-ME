@@ -18,7 +18,7 @@ export function OfferForm({ job, onSent, onClose }: { job: JobView; onSent: (j: 
   const [eta, setEta] = useState(mine?.etaMinutes ?? 30);
   const [message, setMessage] = useState(mine?.message ?? '');
   return (
-    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => onSent(await api<JobView>('POST', `/jobs/${job.id}/offers`, { price, materials, etaMinutes: job.startsAt ? minutesUntil(job.startsAt) : eta, message }))); }}>
+    <form method="post" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => onSent(await api<JobView>('POST', `/jobs/${job.id}/offers`, { price, materials, etaMinutes: job.startsAt ? minutesUntil(job.startsAt) : eta, message }))); }}>
       <div className="grid gap-2"><p className="font-medium">{t('price')}</p><PriceStepper label={t('price')} value={price} onChange={setPrice} /><p className="text-sm text-quiet">{t('clientSuggests', { price: formatRwf(job.suggestedPrice) })}. {t('noCommission', { price: formatRwf(price) })}</p></div>
       <label className="grid gap-2 font-medium"><span>{t('materials')} <span className="font-normal text-quiet">({t('optional')})</span></span><input className="field" inputMode="numeric" pattern="[0-9]*" value={materials || ''} onChange={(e) => setMaterials(Math.min(2_000_000, Number(e.target.value.replace(/\D/g, ''))))} aria-invalid={tooMuch} />
         {parts && <span role="status" className={tooMuch ? 'text-sm font-normal text-urgent' : 'text-sm font-normal text-quiet'}>{tooMuch ? t('materialsTooMuch') : t('priceParts', parts)}</span>}</label>

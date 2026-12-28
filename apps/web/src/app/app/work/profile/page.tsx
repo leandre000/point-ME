@@ -31,7 +31,7 @@ function WorkerProfile() {
     void run(async () => { setMe(await api<MeView>('PUT', '/me/worker', { headline, skills, radiusKm, isAvailable: w?.isAvailable ?? true, hours, ...spot })); router.push('/app/work'); });
   };
   return (
-    <form className="mx-auto grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); save(); }}>
+    <form method="post" className="mx-auto grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <div><h1 className="text-4xl">{t(w ? 'editWorker' : 'offerSkills')}</h1>{!w && <p className="mt-2 text-quiet">{t('offerSkillsHint')}</p>}</div>
       <label className="grid gap-2 font-medium">{t('headline')}<input className="field" value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder={t('headlineHint')} minLength={3} maxLength={80} required /></label>
       <fieldset><legend className="mb-3 font-medium">{t('skills', { n: MAX_SKILLS })}</legend><ServicePicker needs max={MAX_SKILLS} chosen={skills} onPick={(id) => { setNote(''); setSkills(skills.includes(id) ? skills.filter((x) => x !== id) : [...skills, id]); }} /><div className="mt-3"><IdNotice newTab idSeen={w?.idVerified ?? false} services={toCheck({ skills, idVerified: w?.idVerified ?? false, licences: w?.licences ?? [] })} /></div></fieldset>

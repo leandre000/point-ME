@@ -79,6 +79,19 @@ for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) t
   for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/security', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
 });
 
+test('public pages: what is typed never goes into the address, also before the script has loaded', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const path of ['/contact?lang=en', '/login?lang=en']) {
+    await page.goto(path);
+    await page.locator('main input[type=email]').first().fill('someone@example.com');
+    for (const box of await page.locator('main textarea').all()) await box.fill('My private words');
+    await page.locator('main form').first().evaluate((f: HTMLFormElement) => f.submit());
+    await page.waitForLoadState();
+    expect(page.url()).not.toMatch(/someone|private/);
+  }
+  await context.close();
+});
 test('public pages in three languages', async ({ page }) => {
   await page.goto('/');
   for (const [lang, words] of [['rw', 'Injira'], ['fr', 'Se connecter'], ['en', 'Sign in']] as const) { await page.getByRole('combobox').selectOption(lang); await expect(page.getByRole('link', { name: words })).toBeVisible(); }

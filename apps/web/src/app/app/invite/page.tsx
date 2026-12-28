@@ -38,7 +38,7 @@ function Claim({ onDone }: Props) {
   const [code, setCode] = useState('');
   useEffect(() => { setCode(new URLSearchParams(location.search).get('code') ?? ''); }, []);
   return (
-    <form className="card grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => onDone(await api<InvitesView>('POST', '/me/invites/claim', { code }))); }}>
+    <form method="post" className="card grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => onDone(await api<InvitesView>('POST', '/me/invites/claim', { code }))); }}>
       <div><h2 className="text-2xl">{t('ivClaim')}</h2><p className="mt-1 text-quiet">{t('ivClaimHint')}</p></div>
       <label className="grid gap-2 font-medium">{t('ivClaimField')}<input className="field uppercase" value={code} onChange={(e) => setCode(e.target.value)} maxLength={12} autoComplete="off" required /></label>
       <ErrorNote code={error} /><button className={`btn justify-self-start ${code ? 'btn-main' : 'btn-line'}`} disabled={busy}>{t('ivClaimSend')}</button>
@@ -61,7 +61,7 @@ function Days({ v, onDone }: Props) {
       <p>{t('ivDaysHow', { points: v.rules.pointsForDays, days: v.rules.freeDays })}</p>{v.days > 0 && <p className="font-semibold">{t('ivDaysGot', { n: v.days })}</p>}
       {v.plansFree ? <p className="text-quiet">{t('ivPlansFree')}</p> : enough && <>
         {v.worker && <button className="btn btn-main justify-self-start" disabled={busy} onClick={() => void spend()}>{t('ivDaysTake', { points: v.rules.pointsForDays })}</button>}
-        {v.hired.length ? <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void spend(worker); }}><label className="grid gap-2 font-medium">{t('ivGift')}<select className="field" value={worker} onChange={(e) => { setWorker(e.target.value); tap.current = null; }} required><option value="" />{v.hired.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label><button className="btn btn-line justify-self-start" disabled={busy}>{t('ivGiftGive', { days: v.rules.freeDays })}</button></form> : !v.worker && <p className="text-quiet">{t('ivGiftNone')}</p>}</>}
+        {v.hired.length ? <form method="post" className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void spend(worker); }}><label className="grid gap-2 font-medium">{t('ivGift')}<select className="field" value={worker} onChange={(e) => { setWorker(e.target.value); tap.current = null; }} required><option value="" />{v.hired.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label><button className="btn btn-line justify-self-start" disabled={busy}>{t('ivGiftGive', { days: v.rules.freeDays })}</button></form> : !v.worker && <p className="text-quiet">{t('ivGiftNone')}</p>}</>}
       <ErrorNote code={error} /><p role="status" className={given ? 'font-semibold' : 'sr-only'}>{given && t('ivGiven')}</p>
     </section>
   );

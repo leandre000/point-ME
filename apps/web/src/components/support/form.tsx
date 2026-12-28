@@ -42,7 +42,7 @@ export function ContactForm() {
   return (
     <div className="mt-10 grid max-w-xl gap-8">
       <div className="grid gap-3 rounded-2xl bg-urgent-soft p-4 text-urgent"><p className="font-semibold">{t('helpDanger')}</p><a href="tel:112" className="btn justify-self-start bg-urgent text-surface"><Icon name="phone" />{t('call112')}</a></div>
-      <form ref={form} className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <form method="post" ref={form} className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <label className="grid gap-2 font-medium">{t('contactTopic')}<select className="field" name="topic" value={topic} onChange={(e) => setTopic(e.target.value as SupportTopic)} required><option value="" disabled />{SUPPORT_TOPICS.map((x) => <option key={x} value={x}>{t(TOPIC_LABEL[x])}</option>)}</select></label>
         {jobs.length > 0 && <label className="grid gap-2 font-medium">{t('contactJob')}<select className="field" value={jobId} onChange={(e) => setJobId(e.target.value)}><option value="">{t('contactNoJob')}</option>{jobs.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}</select></label>}
         <div className="grid gap-2"><label htmlFor="message" className="font-medium">{t('contactMessage')}</label><textarea id="message" name="message" className="field min-h-36" aria-describedby="message-hint" value={message} onChange={(e) => setMessage(e.target.value)} minLength={10} maxLength={2000} required /><p id="message-hint" className="text-sm text-quiet">{t('contactMessageHint')}</p></div>
