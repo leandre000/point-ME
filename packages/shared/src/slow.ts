@@ -15,3 +15,12 @@ export async function noticeSlow<T>(work: Promise<T>): Promise<T> {
 }
 export const isSlow = (): boolean => slow > 0;
 export const watchSlow = (tell: () => void): (() => void) => { watchers.add(tell); return () => { watchers.delete(tell); }; };
+
+/** Asks again until there is an answer: the free server needs up to a minute to wake up. Returns a way to stop. */
+export function askUntilAnswered<T>(ask: () => Promise<T>, done: (answer: T) => void, waitMs = 4000, tries = 15): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const go = (left: number) => { void ask().then((x) => { if (!stopped) done(x); }, () => { if (!stopped && left > 1) timer = setTimeout(() => go(left - 1), waitMs); }); };
+  go(tries);
+  return () => { stopped = true; clearTimeout(timer); };
+}

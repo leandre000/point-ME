@@ -14,7 +14,7 @@ import { useSession } from '@/lib/session';
 import { useSite } from '@/lib/site';
 
 /** Plans have no screen here, because the app never sells or links to one (FR-46). */
-const SCREEN: Partial<Record<Place, Href>> = { verify: '/verify', new: '/new', jobs: '/', work: '/', worker: '/worker', profile: '/edit', settings: '/settings', privacy: '/privacy' };
+const SCREEN: Partial<Record<Place, Href>> = { verify: '/verify', details: '/details', new: '/new', jobs: '/', work: '/', worker: '/worker', profile: '/edit', settings: '/settings', privacy: '/privacy' };
 interface Turn { id: number; asked: string; answer: Answer }
 /** Kept while the app is open, for this person only, so an answer that opens a screen does not end the conversation. */
 let kept: { who: string; turns: Turn[] } = { who: '', turns: [] };

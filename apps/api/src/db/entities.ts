@@ -1,4 +1,4 @@
-import type { CategoryId, JobStatus, Role, SupportStatus, SupportTopic, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
+import type { CategoryId, EndorseRelation, JobStatus, Role, SupportStatus, SupportTopic, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 const TZ = 'timestamptz' as const;
@@ -32,6 +32,8 @@ export class User {
 
 @Entity('worker_profiles')
 @Index(['lat', 'lng'])
+@Unique('UQ_worker_profiles_slug', ['publicSlug'])
+@Unique('UQ_worker_profiles_endorse', ['endorseToken'])
 export class WorkerProfile {
   @PrimaryColumn('uuid') userId: string;
   @OneToOne(() => User, (u) => u.worker, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId' }) user: User;
@@ -48,6 +50,14 @@ export class WorkerProfile {
   @Column({ type: 'int', default: 0 }) jobsCompleted: number;
   @Column({ type: 'int', default: 0 }) ratingSum: number;
   @Column({ type: 'int', default: 0 }) ratingCount: number;
+  @Column({ type: 'varchar', length: 600, default: '' }) about: string;
+  /** Skills in the worker's own words, beside the services of the catalogue. */
+  @Column({ type: 'varchar', length: 40, array: true, default: () => "'{}'" }) talents: string[];
+  /** The address of the public page. It works only while `publicAt` is set. */
+  @Column({ type: 'varchar', length: 24, nullable: true }) publicSlug: string | null;
+  @Column({ type: TZ, nullable: true }) publicAt: Date | null;
+  /** The end of the private link for endorsements. */
+  @Column({ type: 'varchar', length: 32, nullable: true }) endorseToken: string | null;
 }
 
 @Entity('jobs')
@@ -441,4 +451,62 @@ export class IdCheck {
   @UpdateDateColumn({ type: TZ }) updatedAt: Date;
 }
 
-export const ENTITIES = [MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];
+/** Work before or outside PointMe, in the worker's own words. Nobody checks it, and the page says so. */
+@Entity('experiences')
+export class Experience {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_experiences' }) id: string;
+  @Index('IDX_experiences_user') @Column('uuid') userId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_experiences_user' }) user: User;
+  @Column({ type: 'varchar', length: 80 }) title: string;
+  @Column({ type: 'varchar', length: 80, default: '' }) employer: string;
+  @Column({ type: 'varchar', length: 7 }) fromMonth: string;
+  @Column({ type: 'varchar', length: 7, nullable: true }) toMonth: string | null;
+  @Column({ type: 'varchar', length: 400, default: '' }) description: string;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+@Entity('certificates')
+export class Certificate {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_certificates' }) id: string;
+  @Index('IDX_certificates_user') @Column('uuid') userId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_certificates_user' }) user: User;
+  @Column({ type: 'varchar', length: 100 }) name: string;
+  @Column({ type: 'varchar', length: 100 }) school: string;
+  @Column({ type: 'int' }) year: number;
+  /** When staff saw the paper. */
+  @Column({ type: TZ, nullable: true }) checkedAt: Date | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+/** One person's word for a worker. The worker chooses whether it appears, and cannot change it. */
+@Entity('endorsements')
+@Unique('UQ_endorsements_pair', ['workerId', 'authorId'])
+@Index('IDX_endorsements_author', ['authorId', 'createdAt'])
+export class Endorsement {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_endorsements' }) id: string;
+  @Column('uuid') workerId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'workerId', foreignKeyConstraintName: 'FK_endorsements_worker' }) worker: User;
+  @Column('uuid') authorId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'authorId', foreignKeyConstraintName: 'FK_endorsements_author' }) author: User;
+  @Column({ type: 'varchar', length: 8 }) relation: EndorseRelation;
+  @Column({ type: 'varchar', length: 40, array: true }) skills: string[];
+  @Column({ type: 'varchar', length: 400 }) note: string;
+  /** `removed` is a decision of staff, and stays. */
+  @Column({ type: 'varchar', length: 8, default: 'waiting' }) status: 'waiting' | 'shown' | 'hidden' | 'removed';
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+@Entity('endorsement_reports')
+@Unique('UQ_endorsement_reports_pair', ['endorsementId', 'reporterId'])
+export class EndorsementReport {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_endorsement_reports' }) id: string;
+  @Column('uuid') endorsementId: string;
+  @ManyToOne(() => Endorsement, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'endorsementId', foreignKeyConstraintName: 'FK_endorsement_reports_endorsement' }) endorsement: Endorsement;
+  @Column('uuid') reporterId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'reporterId', foreignKeyConstraintName: 'FK_endorsement_reports_reporter' }) reporter: User;
+  @Column({ type: 'varchar', length: 500 }) details: string;
+  @Column({ type: TZ, nullable: true }) resolvedAt: Date | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+export const ENTITIES = [Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];

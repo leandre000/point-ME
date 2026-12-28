@@ -55,10 +55,22 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Choose a photo", timeout: 20000 }
 - takeScreenshot: 15-edit-profile
 - back
-- scrollUntilVisible: { element: "See profile", centerElement: true }
+- scrollUntilVisible: { element: "Your work profile", centerElement: true }
+- tapOn: "Your work profile"
+- extendedWaitUntil: { visible: "Your profile is .*", timeout: 30000 }
+- takeScreenshot: 20-work-profile
+- scrollUntilVisible: { element: "Add experience", centerElement: true }
+- tapOn: "Add experience"
+- extendedWaitUntil: { visible: "First month", timeout: 10000 }
+- takeScreenshot: 21-experience
+- scrollUntilVisible: { element: "Go back", centerElement: true }
+- tapOn: "Go back"
+- scrollUntilVisible: { element: "See profile", direction: UP, centerElement: true }
 - tapOn: "See profile"
-- extendedWaitUntil: { visible: "Work done through PointMe", timeout: 30000 }
+- extendedWaitUntil: { visible: "Services", timeout: 30000 }
+- scrollUntilVisible: { element: "Work done through PointMe", centerElement: true }
 - takeScreenshot: 16-own-profile
+- back
 - back
 # Pim leads to the page about the ID check. This worker is already checked.
 - tapOn: "Alerts.*"

@@ -7,6 +7,8 @@ const DESK = { width: 1280, height: 850 };
 const SITE = process.env['WEB_URL'] ?? 'http://localhost:3000';
 const CODE = process.env['SANDBOX_CODE'] ?? '246810';
 const sql = (q: string) => execFileSync('psql', [process.env['E2E_DATABASE_URL']!, '-v', 'ON_ERROR_STOP=1', '-c', q]);
+/** One value out of the database. */
+const value = (q: string) => execFileSync('psql', [process.env['E2E_DATABASE_URL']!, '-Atc', q]).toString().trim();
 
 /** Every screen a test stops on is checked the same way: accessible, no sideways scroll, and pictured. */
 async function look(page: Page, name: string) {
@@ -233,6 +235,78 @@ test('earnings and level: one next step at first, then the money by day, the job
     await expect(level.getByRole('link', { name: /Rating/ })).toHaveCount(0); // 4.5: done.
     await look(w, 'earnings');
   } finally { sql(`DELETE FROM jobs WHERE "workerId" = ${me} AND "clientId" = ${me}`); sql(`DELETE FROM worker_profiles WHERE "userId" = ${me}`); }
+});
+
+test('work profile: built step by step, endorsed by a private link, opened to the public and closed again', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const w = await person(browser, '+250788300008', 'Tom Target');
+  await becomeWorker(w);
+  const friend = await person(browser, '+250788300006', 'Mia Member', DESK);
+  const visitor = await (await browser.newContext({ viewport: PHONE, locale: 'en' })).newPage();
+  try {
+    await w.goto('/app/account');
+    await w.getByRole('link', { name: 'Your work profile' }).click();
+    await expect(w.getByRole('heading', { name: /Your profile is \d+% ready/ })).toBeVisible();
+    await look(w, 'details-start');
+    await w.getByLabel(/How long you have worked/).fill('Call me on 0788123456');
+    await w.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(w.getByText('Leave out phone numbers', { exact: false })).toBeVisible();
+    await w.getByLabel(/How long you have worked/).fill('Eight years of pipes and pumps.');
+    await w.getByLabel('A skill').fill('Fixing pumps');
+    await w.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(w.getByRole('button', { name: 'Remove: Fixing pumps' })).toBeVisible();
+    await w.getByRole('button', { name: 'Add experience' }).click();
+    await w.getByLabel('Job title').fill('Hotel plumber');
+    await w.getByLabel('Employer', { exact: false }).fill('A hotel in Kigali');
+    await w.getByLabel('First month: 1-12').selectOption('March');
+    await w.getByLabel('First month: Year').selectOption('2019');
+    await look(w, 'details-experience');
+    await w.getByRole('region', { name: 'Experience' }).getByRole('button', { name: 'Save' }).click();
+    await expect(w.getByText('A hotel in Kigali. March 2019 – today')).toBeVisible();
+    await w.getByRole('button', { name: 'Make my link' }).click();
+    await expect(w.getByRole('button', { name: 'Share my link' })).toBeVisible();
+    const link = value(`SELECT "endorseToken" FROM worker_profiles WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('8')}')`);
+
+    await friend.goto(`/app/endorse/${link}`);
+    await expect(friend.getByRole('heading', { name: 'Endorse Tom Target' })).toBeVisible();
+    await friend.getByRole('button', { name: 'I was their boss' }).click();
+    await friend.getByRole('button', { name: 'Fixing pumps' }).click();
+    await friend.getByLabel('A short note').fill('Careful, on time, and honest about prices.');
+    await look(friend, 'endorse-form');
+    await friend.getByRole('button', { name: 'Send my endorsement' }).click();
+    await expect(friend.getByText('Thank you. Tom Target will read it.')).toBeVisible();
+    await look(friend, 'endorse-thanks');
+
+    await w.goto('/app/alerts');
+    await w.getByRole('link', { name: /Mia Member wrote an endorsement/ }).first().click();
+    await expect(w).toHaveURL(/\/app\/work\/details/);
+    await w.getByRole('button', { name: 'Show on my profile' }).click();
+    await expect(w.getByText('On your profile')).toBeVisible();
+    await w.getByRole('button', { name: 'Turn on my public page' }).click();
+    const page = await w.getByRole('link', { name: 'Open my page' }).getAttribute('href');
+    await look(w, 'details-full');
+
+    await visitor.goto(page!);
+    await expect(visitor.getByRole('heading', { name: 'Tom Target' })).toBeVisible();
+    await expect(visitor.getByText('Mia. Former boss')).toBeVisible(); // Only a first name outside.
+    await expect(visitor.getByText('Not checked by PointMe', { exact: true })).toBeVisible();
+    await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    expect(await visitor.content()).not.toMatch(/0788|\+250|pointme\.test/);
+    await look(visitor, 'public-profile');
+    await friend.getByRole('link', { name: 'Home' }).last().click();
+    const id = value(`SELECT id FROM users WHERE "loginEmail" = '${mail('8')}'`);
+    await friend.goto(`/app/people/${id}`);
+    await look(friend, 'person-full');
+
+    await w.getByRole('button', { name: 'Turn it off now' }).click();
+    await expect(w.getByRole('button', { name: 'Turn on my public page' })).toBeVisible();
+    await visitor.reload();
+    await expect(visitor.getByText('This page is not open.', { exact: false })).toBeVisible();
+    await look(visitor, 'public-closed');
+  } finally {
+    await visitor.context().close();
+    sql(`DELETE FROM endorsements; DELETE FROM experiences; DELETE FROM worker_profiles WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('8')}')`);
+  }
 });
 
 test('get verified: a worker asks for a time, staff agree a place, and the check is recorded', async ({ browser }) => {
@@ -757,7 +831,7 @@ test('any service: search, an honest answer when nobody is near, and an alert wh
   await look(worker, 'worker-services');
   await worker.getByRole('button', { name: 'Use my location' }).click();
   await worker.getByRole('button', { name: 'Save' }).click();
-  await expect(worker.getByText(/Some kinds of work need an ID check.*Nails and make-up/)).toBeVisible();
+  await expect(worker.getByText(/Before you can send offers for .*Nails and make-up.*we need to see your ID/)).toBeVisible();
   sql(`UPDATE worker_profiles SET "idVerifiedAt" = now() WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('0780000005')}')`);
   await worker.goto('/app/work/profile');
   await worker.getByRole('button', { name: 'Save' }).click();

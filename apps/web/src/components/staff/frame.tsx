@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { createContext, useContext, type ReactNode } from 'react';
 import { Logo, SandboxBar, useApi, Waiting } from '@/components/ui';
 
-const PAGES: ReadonlyArray<readonly [string, string, Role]> = [['/admin', 'Overview', 'support'], ['/admin/people', 'People', 'support'], ['/admin/workers', 'ID checks', 'admin'], ['/admin/jobs', 'Jobs', 'support'], ['/admin/reports', 'Reports', 'admin'], ['/admin/support', 'Support', 'support'], ['/admin/payments', 'Plans', 'admin'], ['/admin/services', 'Services', 'support'], ['/admin/staff', 'Staff', 'super'], ['/admin/log', 'Activity log', 'admin'], ['/admin/system', 'System', 'admin']];
+const PAGES: ReadonlyArray<readonly [string, string, Role]> = [['/admin', 'Overview', 'support'], ['/admin/people', 'People', 'support'], ['/admin/workers', 'ID checks', 'admin'], ['/admin/endorsements', 'Endorsements', 'admin'], ['/admin/jobs', 'Jobs', 'support'], ['/admin/reports', 'Reports', 'admin'], ['/admin/support', 'Support', 'support'], ['/admin/payments', 'Plans', 'admin'], ['/admin/services', 'Services', 'support'], ['/admin/staff', 'Staff', 'super'], ['/admin/log', 'Activity log', 'admin'], ['/admin/system', 'System', 'admin']];
 const RoleContext = createContext<Role>('member');
 export const useRole = () => useContext(RoleContext);
 export const when = (at: string) => new Date(at).toLocaleString('en-GB', { timeZone: 'Africa/Kigali', dateStyle: 'medium', timeStyle: 'short' });
