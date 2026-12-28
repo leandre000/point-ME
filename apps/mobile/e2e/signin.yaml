@@ -88,8 +88,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Call 112", timeout: 20000 }
 - takeScreenshot: 36-help
 # A person is one tap away, and the conversation goes along only on a yes.
-- hideKeyboard
-- scrollUntilVisible: { element: "Talk to a person" }
+- scrollUntilVisible: { element: "Talk to a person" } # Danger closes the keyboard by itself, so nothing hides this button.
 - tapOn: "Talk to a person"
 - extendedWaitUntil: { visible: "Send this conversation too", timeout: 20000 }
 - takeScreenshot: 37-person

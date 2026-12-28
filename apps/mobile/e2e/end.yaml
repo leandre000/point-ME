@@ -9,7 +9,7 @@ appId: rw.pointme.app
 - tapOn: { below: "Email address|Aderesi ya imeyili|Adresse e-mail" }
 - inputText: "client@pointme.test"
 - retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
-    maxRetries: 2
+    maxRetries: 3
     commands:
       - tapOn: "Email address|Aderesi ya imeyili|Adresse e-mail"
       - tapOn: "Send code|Ohereza kode|Envoyer le code"
