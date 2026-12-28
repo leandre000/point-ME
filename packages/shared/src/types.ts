@@ -17,6 +17,8 @@ export interface JobView {
   startsAt: string | null;
   /** The client asked for the person looking at this job by name. */
   askedForMe: boolean;
+  /** The person looking kept it for later. Missing for the client. */
+  saved?: boolean;
   /** Photo IDs. Load each from /jobs/:id/photos/:photoId. */
   photos: string[];
   /** What the client recorded, for people who may hear it now. The sound is at /jobs/:id/voice. */
@@ -46,6 +48,8 @@ export interface PlaceView extends HoursView { id: string; name: string; area: s
 export interface VerificationView { status: 'none' | 'requested' | 'booked' | 'checked'; idChecked: boolean; places: PlaceView[]; request: { id: string; wantedAt: string; wish: string; placeId: string | null; meetAt: string | null; place: string } | null }
 export interface StaffCheckView { id: string; status: 'requested' | 'booked'; person: { id: string; name: string; phone: string | null }; skills: CategoryId[]; wantedAt: string; wish: string; wantedPlace: PlaceView | null; meetAt: string | null; place: string; staff: string | null; createdAt: string }
 export interface AlertView { id: string; key: MessageKey; values: Record<string, string>; jobId: string | null; createdAt: string; read: boolean }
+/** `services` are ids, the best match first. `workers` are near and take jobs now, the nearest first. */
+export interface SearchView { services: CategoryId[]; workers: WorkerNearView[] }
 export interface WorkerNearView extends PersonView { skills: CategoryId[]; lat: number; lng: number }
 export interface ReviewView { id: string; stars: number; comment: string; createdAt: string }
 /** `saved` is about the person looking, not the profile. `memberSince` is a month, such as 2026-12. */

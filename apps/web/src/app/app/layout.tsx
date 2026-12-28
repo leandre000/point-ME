@@ -4,11 +4,16 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AskPim } from '@/components/help/ask-pim';
+import { AboutMe, MyProgress } from '@/components/sides';
 import { Icon } from '@/components/icon';
 import { ErrorNote, Logo, OfflineBar, Pim, SandboxBar, useAction, useApi, Waiting, WakingNote } from '@/components/ui';
 import { api } from '@/lib/api';
 import { hasChosenLanguage, LanguagePicker, useT } from '@/lib/i18n';
 import { MeContext } from '@/lib/me';
+import { useWide } from '@/lib/wide';
+
+/** Pages to look around on. A form or a single job keeps the whole width and the whole attention. */
+const THREE = ['/app', '/app/work', '/app/alerts', '/app/find', '/app/account'];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { data: me, setData, error: loadError, reload } = useApi<MeView>('/me', 30_000);
@@ -17,6 +22,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [name, setName] = useState('');
   const [joined, setJoined] = useState(false);
   const path = usePathname();
+  const wide = useWide() && THREE.includes(path) && Boolean(me?.name) && !joined;
+  const width = wide ? 'max-w-7xl' : 'max-w-4xl';
 
   const saved = me?.name ? me.locale : null;
   useEffect(() => {
@@ -31,20 +38,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="min-h-dvh bg-background">
         <OfflineBar /><SandboxBar /><WakingNote />
         <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-5 py-3"><Link href="/app" aria-label={t('home')}><Logo /></Link><div className="flex min-w-0 max-w-full items-center gap-2"><LanguagePicker /></div></div>
-          {me?.name && <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-3" aria-label="PointMe">
+          <div className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-2 px-5 py-3`}><Link href="/app" aria-label={t('home')}><Logo /></Link><div className="flex min-w-0 max-w-full items-center gap-2"><LanguagePicker /></div></div>
+          {me?.name && <nav className={`mx-auto flex ${width} gap-1 overflow-x-auto px-3`} aria-label="PointMe">
             {links.map(([href, label, icon, active]) => { const here = href === '/app/account' ? path.startsWith(href) : path === href; return <Link key={href} href={href} aria-current={here ? 'page' : undefined} className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-b-4 px-1 py-1 text-center text-xs font-semibold sm:min-h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${here ? 'border-action text-accent' : 'border-transparent text-quiet hover:text-ink'}`}><Icon name={here ? active : icon} />{label}{href === '/app/alerts' && me.unreadAlerts > 0 && <span className="rounded-full bg-urgent px-1.5 text-xs text-surface max-sm:absolute max-sm:top-0.5 max-sm:left-[calc(50%+4px)]">{me.unreadAlerts}</span>}</Link>; })}
             {(me.isAdmin || (me.role && me.role !== 'member')) && <Link href="/admin" className="flex min-h-12 shrink-0 items-center px-3 text-sm font-semibold text-quiet">Admin</Link>}
           </nav>}
         </header>
-        <main className="mx-auto max-w-4xl px-5 py-8">
+        <main className={`mx-auto ${width} px-5 py-8`}>
           {!me ? <Waiting error={loadError} retry={reload} /> : !me.name
             ? <form className="card mx-auto grid max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { setData(await api<MeView>('PATCH', '/me', { name, locale })); setJoined(path === '/app'); }); }}>
               <h1 className="text-3xl">{t('askName')}</h1>
               <label className="grid gap-2 font-medium">{t('yourName')}<input className="field" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={60} autoComplete="name" required /></label>
               <ErrorNote code={error} /><button className="btn btn-main" disabled={busy}>{t('continue')}</button>
             </form>
-            : joined ? <Welcome onChoose={() => setJoined(false)} /> : children}
+            : joined ? <Welcome onChoose={() => setJoined(false)} />
+            : wide ? <div className="grid grid-cols-[15rem_minmax(0,1fr)_19rem] items-start gap-8"><AboutMe me={me} /><div className="min-w-0">{children}</div><MyProgress me={me} setMe={setData} /></div> : children}
         </main>
         {me?.name && !joined && <AskPim />}
         <footer className="pb-24 text-center"><Link href="/contact" className="inline-flex min-h-11 items-center px-3 text-sm text-quiet underline underline-offset-4">{t('contactSupport')}</Link></footer>

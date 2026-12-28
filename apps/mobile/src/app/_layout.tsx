@@ -51,7 +51,7 @@ function Screens() {
       {/* Without redirectTo the router picks the first open screen by its own order, and that was Help. */}
       <Stack.Protected guard={!signedIn} redirectTo="(tabs)"><Stack.Screen name="login" options={{ headerShown: false }} /></Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="login">
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="new" /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="worker" /><Stack.Screen name="verify" /><Stack.Screen name="details" /><Stack.Screen name="invite" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="new" /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="worker" /><Stack.Screen name="verify" /><Stack.Screen name="details" /><Stack.Screen name="invite" /><Stack.Screen name="find" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" />
       </Stack.Protected>
       <Stack.Screen name="help" options={{ headerRight: undefined }} /><Stack.Screen name="contact" options={{ headerRight: undefined }} />
       <Stack.Screen name="google" options={{ headerShown: false }} />

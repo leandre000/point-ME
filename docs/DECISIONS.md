@@ -113,3 +113,8 @@ Choices made while building without the owner present. Newest last.
 | D107 | Free days are added like a paid plan, behind the days that are left, with the points row as their source | One way to add days. The previous release understands it. |
 | D108 | The app shows points and free days but not how to turn one into the other | The app never sells or links to a plan. |
 | D109 | Points taken back can make a balance negative. Free days already used stay | Taking away a plan in the middle of work would hurt a client. |
+| D110 | Three columns from 1280 px, only on pages for looking around. Forms, chats and single jobs keep one column | Side cards next to a form take attention away from it |
+| D111 | The side columns are not built on small screens | A phone does not pay for requests it does not show |
+| D112 | Search shows only people who may do that work today, the nearest first. A name search shows the same facts as the list of people nearby | A name that cannot come is a false promise. Nothing new becomes visible |
+| D113 | "Post it again" sends only the job's number in the address. Words, place and price come from the server | Private words do not belong in an address |
+| D114 | A saved job leaves the list by itself when it is taken or over | Nobody plans for work that is gone |

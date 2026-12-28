@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Keyboard, Linking, Platform, RefreshControl, Share, View, type ScrollViewInstance } from 'react-native';
 import { Icon } from '@/components/icon';
+import { SaveJob } from '@/components/save-job';
 import { OfferBox } from '@/components/offer-box';
 import { Arrive, Button, Card, Cheer, Chip, ErrorNote, Form, Field, Notice, Person, PhotoStrip, Pim, Progress, STATUS, T, Waiting } from '@/components/ui';
 import { JobVoice, sendVoice, VoiceRecorder, type Voice } from '@/components/voice';
@@ -122,6 +123,7 @@ export default function Job() {
       </>) : null}
       {job.status === 'open' && !client ? <Card style={{ gap: space.md }}><T v="h2">{t('yourOffer')}</T>{job.offers.length ? <Notice tone="info">{t('offerSent')}</Notice> : null}
         {!me?.worker ? <Button title={t('offerSkills')} tone="main" onPress={() => router.push('/worker')} /> : me.needsPlan && !job.offers.length ? <Notice tone="info">{t('planNeededApp')}</Notice> : <OfferBox key={job.offers[0]?.id ?? 'new'} job={job} onSent={setData} />}</Card> : null}
+      {job.role === 'viewer' && job.status === 'open' && me?.worker ? <SaveJob key={String(job.saved)} job={job} onChange={() => void reload()} /> : null}
       {job.role === 'viewer' && job.status !== 'open' ? <Notice tone="info">{t(job.status === 'cancelled' ? 'cancelledNote' : job.status === 'expired' ? 'expiredNote' : 'notChosen')}</Notice> : null}
       {party && other && (live || job.status === 'completed') ? <Card style={{ gap: 12 }}><Person p={other} onPress={() => profile(other.id)} />
         <View style={{ flexDirection: 'row', gap: space.sm }}>{job.contactPhone ? <Button style={{ flex: 1 }} title={t('call')} icon="phone" onPress={() => void Linking.openURL(`tel:${job.contactPhone}`)} /> : null}{live ? <Button style={{ flex: 1 }} title={t('chat')} icon="chat" tone="line" onPress={() => goTo('chat')} /> : null}</View>{job.role === 'worker' && job.exactLocation ? <Button title={t('directions')} icon="route" tone="line" onPress={() => void Linking.openURL(maps)} /> : null}
@@ -136,7 +138,7 @@ export default function Job() {
       {acting ? media : null}
       {party && job.status === 'cancelled' ? <Notice tone="info">{t('cancelledNote')}</Notice> : null}
       {party && job.status === 'expired' ? <Notice tone="info">{t('expiredNote')}</Notice> : null}
-      {client && (job.status === 'cancelled' || job.status === 'expired') ? <Button title={t('postAgain')} tone="main" onPress={() => router.replace('/new')} /> : null}
+      {client && (job.status === 'cancelled' || job.status === 'expired') ? <Button title={t('postAgain')} tone="main" onPress={() => router.replace({ pathname: '/new', params: { again: id } })} /> : null}
       {(client && job.status === 'open') || (party && job.status === 'matched') ? <Button title={t('cancelJob')} tone="line" busy={busy} onPress={() => ask(t('confirmCancel'), t('cancelJob'), () => void act('/cancel'))} /> : null}
       {job.worker && party && job.status !== 'disputed' ? <Safety jobId={id} onSent={reload} /> : null}
     </Form>

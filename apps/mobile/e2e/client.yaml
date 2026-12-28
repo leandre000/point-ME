@@ -22,6 +22,14 @@ appId: rw.pointme.app
 - tapOn: "Sign in"
 - extendedWaitUntil: { visible: "I need help", timeout: 60000 }
 - takeScreenshot: 02-home
+- tapOn: "Find a service or a worker"
+- extendedWaitUntil: { visible: "For example.*", timeout: 20000 }
+- inputText: "amazi"
+- pressKey: Enter
+- extendedWaitUntil: { visible: "Post a job: Plumbing", timeout: 30000 }
+- takeScreenshot: 24-find
+- back
+- extendedWaitUntil: { visible: "Get help", timeout: 20000 }
 - tapOn: "Get help"
 - extendedWaitUntil: { visible: "Describe it in your own words", timeout: 20000 }
 - inputText: "My kitchen pipe is leaking"

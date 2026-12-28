@@ -16,7 +16,7 @@ export default function Account() {
   const w = me.worker;
   const about = [me.area, (me.languages ?? []).map((x) => SPOKEN_NAMES[x]).join(', ')].filter(Boolean).join('. ');
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}><ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 60 }}><Heading>{t('account')}</Heading>
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}><ScrollView contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }}><Heading>{t('account')}</Heading>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}><Face id={me.id} name={me.name} photo={me.photo} size={72} /><View style={{ flex: 1 }}><T v="h2">{me.name}</T><T v="small">{me.loginEmail ?? ''}</T></View></View>
       <WorkProgress me={me} />
       {/* Status only: plans are not sold or linked from the app. See docs/technical/payments.md */}

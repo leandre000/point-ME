@@ -1,7 +1,7 @@
 'use client';
 import { formatRwf, isCategory, fromKigali, KIGALI, MAX_DAYS_AHEAD, MAX_PHOTOS, toKigali, getCategory, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
 import { useRouter } from 'next/navigation';
-import { use, useRef, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { MapPicker, type Spot } from '@/components/map';
 import { ServiceField, ServicePicker } from '@/components/service-picker';
@@ -12,12 +12,15 @@ import { api, RequestError } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { shrinkPhoto } from '@/lib/photo';
 
-type Props = { searchParams: Promise<{ ask?: string; kind?: string; text?: string }> };
+type Props = { searchParams: Promise<{ ask?: string; again?: string; kind?: string; text?: string }> };
 export default function Page(p: Props) { return <NeedsContact><NewJob {...p} /></NeedsContact>; }
 
 function NewJob({ searchParams }: Props) {
-  const { ask, kind, text: words } = use(searchParams);
-  const chosen = kind && isCategory(kind) ? getCategory(kind) : undefined;
+  const { ask, again, kind, text: words } = use(searchParams);
+  // The words of an earlier job come from the server, never from the address.
+  const before = useApi<JobView>(again ? `/jobs/${again}` : null).data;
+  const known = kind ?? before?.category;
+  const chosen = known && isCategory(known) ? getCategory(known) : undefined;
   const router = useRouter();
   const { t, locale } = useT();
   const { busy, error, setError, run } = useAction();
@@ -37,6 +40,12 @@ function NewJob({ searchParams }: Props) {
   const [spot, setSpot] = useState<Spot | null>(null);
   const [placeNote, setPlaceNote] = useState('');
   const [photos, setPhotos] = useState<Array<{ blob: Blob; url: string }>>([]);
+  const filled = useRef(false);
+  useEffect(() => {
+    if (filled.current || before?.role !== 'client') return;
+    filled.current = true;
+    setText((before.description || before.title).slice(0, 500)); setArea(before.area); setSpot({ lat: before.lat, lng: before.lng }); setSpoken(before.category);
+  }, [before]);
   // Stays the same when "Send" is pressed again after a dropped connection, so the job is made once.
   const requestKey = useRef('');
   const near = useApi<WorkerNearView[]>(draft ? `/workers/nearby?lat=${spot?.lat ?? KIGALI.lat}&lng=${spot?.lng ?? KIGALI.lng}&radiusKm=${spot ? 5 : 15}&category=${draft.category}` : null);
@@ -48,7 +57,7 @@ function NewJob({ searchParams }: Props) {
     const heard = await api<JobDraft>('POST', '/ai/draft-job', onlyVoice ? { category: spoken } : { text });
     if (onlyVoice) heard.title = voiceTitle(heard.category);
     const d = chosen && heard.category === 'other' ? { ...heard, category: chosen.id } : heard; // The words win over the link they came from.
-    setDraft(d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = crypto.randomUUID(); window.scrollTo(0, 0);
+    setDraft(d); setPrice(filled.current && before ? before.suggestedPrice : Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = crypto.randomUUID(); window.scrollTo(0, 0);
   });
   const addPhoto = (file: File | undefined) => { if (file) void shrinkPhoto(file).then((blob) => { if (blob) { setError(null); setPhotos((all) => [...all, { blob, url: URL.createObjectURL(blob) }]); } else setError('PHOTO_INVALID'); }); };
   const post = () => {

@@ -81,7 +81,7 @@ function Start({ w, turnOn }: { w: Worker; turnOn: () => void }) {
   );
 }
 
-export function WorkProgress({ me, turnOn }: { me: MeView; turnOn: () => void }) {
+export function WorkProgress({ me, turnOn, narrow }: { me: MeView; turnOn: () => void; /** One card under the other, in a side column. */ narrow?: boolean }) {
   if (!me.worker) return null;
-  return me.worker.jobsCompleted === 0 ? <Start w={me.worker} turnOn={turnOn} /> : <div className="grid gap-5 md:grid-cols-2"><Earned /><Level me={me} w={me.worker} /></div>;
+  return me.worker.jobsCompleted === 0 ? <Start w={me.worker} turnOn={turnOn} /> : <div className={`grid gap-5 ${narrow ? '' : 'md:grid-cols-2'}`}><Earned /><Level me={me} w={me.worker} /></div>;
 }

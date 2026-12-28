@@ -21,6 +21,11 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Jobs near you", timeout: 60000 }
 - takeScreenshot: 11-worker-home
 - assertNotVisible: "Choose a plan.*"
+- tapOn: "Filters"
+- extendedWaitUntil: { visible: "When: Any time", timeout: 10000 }
+- takeScreenshot: 23-filters
+- scrollUntilVisible: { element: "Close", centerElement: true }
+- tapOn: "Close"
 - scrollUntilVisible: { element: "Accept RWF 6,000" }
 - waitForAnimationToEnd
 - tapOn: "Accept RWF 6,000"

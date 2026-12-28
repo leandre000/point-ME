@@ -1,15 +1,15 @@
-import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
 import { approximate, askHelpSchema, canTransition, checkNeeded, createJobSchema, createOfferSchema, distanceKm, draftSchema, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, type CategoryId, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
-import { DataSource, EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { InvitesService } from '../invites/invites.js';
 import { callable, CurrentUser, needsContact } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
-import { Block, Job, Message, Offer, Report, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
+import { Block, Job, Message, Offer, Report, Review, SavedJob, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { AiService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
 import { apart } from '../users/blocks.js';
@@ -22,7 +22,7 @@ const notFound = () => new AppError(404, 'NOT_FOUND', 'Job not found.');
 export class JobsService {
   constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly invites: InvitesService, private readonly alerts: AlertsService, private readonly live: RealtimeGateway, @InjectRepository(Job) private readonly jobs: Repository<Job>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>, @InjectRepository(Message) private readonly messages: Repository<Message>, @InjectRepository(Review) private readonly reviews: Repository<Review>) {}
 
-  private view(job: Job, viewer: User, from: { lat: number; lng: number } | null = null, reviewed = false): JobView {
+  private view(job: Job, viewer: User, from: { lat: number; lng: number } | null = null, reviewed = false, saved = false): JobView {
     const role = job.clientId === viewer.id ? 'client' : job.workerId === viewer.id ? 'worker' : 'viewer';
     // Exact location and phone are for the two matched people only.
     const live = job.status === 'matched' || job.status === 'disputed';
@@ -37,7 +37,7 @@ export class JobsService {
     return {
       id: job.id, category: job.category, title: job.title, description: job.description, suggestedPrice: job.suggestedPrice, agreedPrice: role !== 'viewer' ? job.agreedPrice : null,
       urgency: job.urgency, status, area: job.area, ...(exact ? { lat: job.lat, lng: job.lng } : approximate(job)), exactLocation: exact,
-      startsAt: job.startsAt?.toISOString() ?? null, askedForMe: job.askedWorkerId === viewer.id,
+      startsAt: job.startsAt?.toISOString() ?? null, askedForMe: job.askedWorkerId === viewer.id, ...(role === 'client' ? {} : { saved }),
       distanceKm: from ? Math.round(distanceKm(from, job) * 10) / 10 : null, createdAt: job.createdAt.toISOString(), expiresAt: job.expiresAt.toISOString(), role,
       clientDone: Boolean(job.clientDoneAt), workerDone: Boolean(job.workerDoneAt), client: personView(job.client), worker: job.worker ? personView(job.worker) : null,
       offers: offers.toSorted((a, b) => a.price - b.price).map((o) => ({ id: o.id, price: o.price, materials: o.materials, etaMinutes: o.etaMinutes, message: o.message, status: o.status, createdAt: o.createdAt.toISOString(), worker: personView(o.worker) })),
@@ -53,7 +53,7 @@ export class JobsService {
     if (!job) throw notFound();
     const involved = job.clientId === viewer.id || job.workerId === viewer.id || job.offers.some((o) => o.workerId === viewer.id);
     if (!involved && (job.status !== 'open' || job.expiresAt <= new Date() || job.client.suspendedAt || await this.blocked(viewer.id, job.clientId))) throw notFound();
-    return this.view(job, viewer, viewer.worker, await this.reviews.existsBy({ jobId: id, authorId: viewer.id }));
+    return this.view(job, viewer, viewer.worker, await this.reviews.existsBy({ jobId: id, authorId: viewer.id }), await this.db.getRepository(SavedJob).existsBy({ userId: viewer.id, jobId: id }));
   }
 
   /** Once a trade has enough finished jobs, the guide shows what people really paid: the middle half, rounded to 500. */
@@ -101,9 +101,27 @@ export class JobsService {
     if (q.category) qb.andWhere('j.category = :category', { category: q.category });
     // A worker cannot answer other trades, so they are left out unless asked for.
     else if (user.worker) qb.andWhere('j.category = ANY(:skills)', { skills: user.worker.skills });
+    if (q.when) qb.andWhere('j.urgency IN (:...when)', { when: q.when === 'today' ? ['now', 'today'] : [q.when] });
+    const kept = await this.savedIds(user.id);
     // Jobs that ask for this worker by name come first.
-    return (await qb.getMany()).map((j) => this.view(j, user, q)).toSorted((a, b) => Number(b.askedForMe) - Number(a.askedForMe));
+    return (await qb.getMany()).map((j) => this.view(j, user, q, false, kept.has(j.id))).toSorted((a, b) => Number(b.askedForMe) - Number(a.askedForMe));
   }
+
+  private async savedIds(userId: string): Promise<Set<string>> { return new Set((await this.db.getRepository(SavedJob).findBy({ userId })).map((s) => s.jobId)); }
+
+  /** Kept jobs that can still be answered. One that is taken or over leaves the list by itself. */
+  async savedJobs(user: User): Promise<JobView[]> {
+    const rows = await this.jobs.createQueryBuilder('j').innerJoin(SavedJob, 's', 's."jobId" = j.id AND s."userId" = :me').innerJoin('j.client', 'c').select('j.id', 'id')
+      .where(`j.status = 'open' AND j."expiresAt" > now() AND c."suspendedAt" IS NULL`).andWhere(apart(':me', 'j."clientId"')).setParameter('me', user.id).orderBy('s."createdAt"', 'DESC').limit(50).getRawMany<{ id: string }>();
+    const jobs = await this.jobs.find({ where: { id: In(rows.map((r) => r.id)) }, relations: RELATIONS });
+    return rows.flatMap((r) => jobs.filter((j) => j.id === r.id)).map((j) => this.view(j, user, user.worker, false, true));
+  }
+  /** Only a job this person may read can be kept, so an id says nothing about somebody else's job. */
+  async saveJob(user: User, id: string): Promise<void> {
+    if ((await this.get(id, user)).role === 'client') throw notFound();
+    await this.db.getRepository(SavedJob).upsert({ userId: user.id, jobId: id }, ['userId', 'jobId']);
+  }
+  async unsaveJob(user: User, jobId: string): Promise<void> { await this.db.getRepository(SavedJob).delete({ userId: user.id, jobId }); }
 
   async mine(user: User): Promise<JobView[]> {
     const rows = await this.jobs.find({ where: [{ clientId: user.id }, { workerId: user.id }], relations: RELATIONS, order: { createdAt: 'DESC' }, take: 50 });
@@ -248,6 +266,9 @@ export class JobsController {
   @Post('ai/draft-job') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) async draft(@ZBody(draftSchema) b: { text: string; category?: CategoryId }) { return this.svc.price(await this.ai.draft(b.text, b.category)); }
   @Post('jobs') create(@CurrentUser() u: User, @ZBody(createJobSchema) b: CreateJob) { return this.svc.create(u, b); }
   @Get('jobs/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearby(u, q); }
+  @Get('me/saved-jobs') savedJobs(@CurrentUser() u: User) { return this.svc.savedJobs(u); }
+  @Put('me/saved-jobs/:id') @HttpCode(204) saveJob(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.saveJob(u, id); }
+  @Delete('me/saved-jobs/:id') @HttpCode(204) unsaveJob(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.unsaveJob(u, id); }
   @Get('jobs/mine') mine(@CurrentUser() u: User) { return this.svc.mine(u); }
   @Get('jobs/:id') get(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.get(id, u); }
   @Post('jobs/:id/offers') offer(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(createOfferSchema) b: CreateOffer) { return this.svc.offer(u, id, b); }

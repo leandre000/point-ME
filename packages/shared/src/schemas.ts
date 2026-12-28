@@ -97,7 +97,8 @@ export const createJobSchema = z.object({
   const hours = (Date.parse(j.startsAt) - Date.now()) / 3_600_000;
   if (j.urgency !== 'flexible' || hours < 1 || hours > MAX_DAYS_AHEAD * 24) ctx.addIssue({ code: 'custom', path: ['startsAt'], message: `Choose a time from one hour to ${MAX_DAYS_AHEAD} days from now.` });
 });
-export const nearbySchema = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180), radiusKm: z.coerce.number().min(1).max(20).default(5), category: z.enum(CATEGORY_IDS).optional() });
+export const nearbySchema = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180), radiusKm: z.coerce.number().min(1).max(20).default(5), category: z.enum(CATEGORY_IDS).optional(), /** Jobs only. "today" holds what is needed right now too. */ when: z.enum(['now', 'today', 'flexible']).optional() });
+export const searchSchema = z.object({ q: z.string().trim().min(2).max(60), lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) });
 export const EARNING_PERIODS = ['week', 'month', 'all'] as const;
 export type EarningPeriod = (typeof EARNING_PERIODS)[number];
 export const earningsSchema = z.object({ period: z.enum(EARNING_PERIODS).default('week') });

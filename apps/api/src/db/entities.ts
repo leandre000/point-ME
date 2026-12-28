@@ -325,6 +325,17 @@ export class SavedWorker {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
+/** Jobs a worker keeps for later. Only that worker sees the list. */
+@Entity('saved_jobs')
+@Index('IDX_saved_jobs_job', ['jobId'])
+export class SavedJob {
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_saved_jobs' }) userId: string;
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_saved_jobs' }) jobId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_saved_jobs_user' }) user: User;
+  @ManyToOne(() => Job, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'jobId', foreignKeyConstraintName: 'FK_saved_jobs_job' }) job: Job;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
 /** Someone who looked for a service nobody near them offers: see waits.ts. The place is the neighbourhood, not the house. */
 @Entity('service_waits')
 @Index('IDX_service_waits_category', ['category'])
@@ -559,4 +570,4 @@ export class PointEntry {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [InviteRule, Invite, PointEntry, Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];
+export const ENTITIES = [InviteRule, Invite, PointEntry, Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedJob, SavedWorker, ServiceWait];
