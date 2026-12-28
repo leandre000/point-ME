@@ -1235,7 +1235,7 @@ test('navigation: one bar on every page, one tab for each, every link leads some
   // Back goes where the person came from, and leads somewhere too when a link opened the page.
   await me.goto(`/app/jobs/${job}`); await me.getByRole('link', { name: 'Back', exact: true }).click(); await expect(me).toHaveURL(/\/app$/);
   await me.getByRole('navigation', { name: 'PointMe', exact: true }).getByRole('link', { name: 'Alerts' }).click(); await expect(me).toHaveURL(/alerts$/);
-  await me.goto('/help'); await me.getByRole('link', { name: 'Home', exact: true }).click(); await expect(me).toHaveURL(/\/app$/); // Not "Sign in" for somebody who is.
+  await me.goto('/help'); await me.getByRole('banner').getByRole('link', { name: 'Home', exact: true }).click(); await expect(me).toHaveURL(/\/app$/); // Not "Sign in" for somebody who is.
   await me.evaluate((x) => fetch(`/api/jobs/${x}/cancel`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }), job);
   // Leaving asks first. Afterwards the wanted page is where the next sign-in ends.
   await me.goto('/app/account'); await me.getByRole('button', { name: 'Sign out' }).click();
