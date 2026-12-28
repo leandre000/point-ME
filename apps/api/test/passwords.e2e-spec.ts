@@ -96,7 +96,7 @@ describe('the door of the staff pages', () => {
     // The code for the door signs nobody in.
     await api().post('/v1/auth/verify').send({ email: p.email, code: right }).expect(401);
     const { body } = await door(p, { code: right }); expect(body.needsCode).toBe(false); expect(body.device).toMatch(/^[\w-]{43}$/); await p.get('/admin/stats').expect(200);
-    await settle(); expect(told(p.email).some((m) => /staff pages|personnel|abakozi/.test(m.text))).toBe(true);
+    await settle(); expect(told(p.email).some((m) => /super admin|umuyobozi mukuru/.test(m.text))).toBe(true);
     expect(await db.query(`SELECT 1 FROM audit_logs WHERE action = 'staff.device' AND "actorId" = $1`, [p.id])).toHaveLength(1);
     // A new sign-in on the same device: the password, and no code. Somebody else's device does not count.
     const next = await again(p.email); await next.get('/admin/stats').expect(403);
@@ -129,7 +129,7 @@ describe('the door of the staff pages', () => {
     await db.query('DELETE FROM otp_codes WHERE phone = $1', [p.email]); expect((await next.post('/me/staff-door', { password: 'five black goats jump', device: body.device })).body).toEqual({ needsCode: true });
   });
   it('is only for the super admin, and has the same limit on guesses', async () => {
-    const m = await member('Plain Member'); await m.get('/me/staff-door').expect(403); await door(m).then((r) => expect(r.status).toBe(403)); await api().get('/v1/me/staff-door').expect(401);
+    const m = await member('Plain Member'); for (const role of ['member', 'support', 'admin']) { await db.query('UPDATE users SET role = $2, "isAdmin" = $3 WHERE id = $1', [m.id, role, role === 'admin']); await m.get('/me/staff-door').expect(403); expect((await door(m)).status, role).toBe(403); } await api().get('/v1/me/staff-door').expect(401);
     const p = await boss(); const tries = await Promise.all(Array.from({ length: TRIES_PER_ACCOUNT + 2 }, () => door(p, { password: randomBytes(9).toString('hex') }))); expect(tries.filter((r) => r.status === 429).length).toBe(2);
   });
 });
