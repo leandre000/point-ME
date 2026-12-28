@@ -446,7 +446,7 @@ test('staff pages: each role sees its own, on a phone and a wide screen', async 
   await expect(nav.getByRole('link')).toHaveText(['Overview', 'People', 'Jobs', 'Support', 'Services']);
   role('7', 'super');
   await boss.reload();
-  await expect(nav.getByRole('link')).toHaveCount(11);
+  await expect(nav.getByRole('link')).toHaveCount(12);
   for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) {
     await boss.setViewportSize(viewport);
     for (const page of ['', '/people', '/workers', '/jobs', '/reports', '/support', '/payments', '/services', '/staff', '/log', '/system']) { await boss.goto(`/admin${page}`); await expect(boss.getByRole('heading', { level: 1 })).toBeVisible(); await expect(boss.getByRole('main').getByRole('alert')).toHaveCount(0); await look(boss, `staff${page.replace('/', '-')}-${size}`); }
@@ -519,6 +519,22 @@ test('a sleeping server: a note explains the wait, and what was typed stays', as
   await expect(page.getByText('Try again in a moment.')).toBeVisible();
   await expect(page.getByText('This can take a minute.')).toBeHidden();
   await expect(page.getByLabel('Email address')).toHaveValue('someone@pointme.test');
+});
+
+test('a slow phone: what is typed before the page is ready stays, and the button waits', async ({ page }) => {
+  await page.route('**/_next/static/**/*.js', async (route) => { await new Promise((r) => { setTimeout(r, 3000); }); await route.continue(); });
+  await page.goto('/login?lang=en', { waitUntil: 'commit' });
+  await page.getByLabel('Email address').fill('early@pointme.test');
+  await expect(page.getByRole('button', { name: 'Send code' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Send code' })).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByLabel('Email address')).toHaveValue('early@pointme.test');
+  const sent = page.waitForRequest('**/api/auth/otp');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ email: 'early@pointme.test' });
+  await page.goto('/contact?lang=en', { waitUntil: 'commit' });
+  await page.getByLabel('Your message').fill('I cannot sign in on my old phone.');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByLabel('Your message')).toHaveValue('I cannot sign in on my old phone.');
 });
 
 test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {
@@ -874,7 +890,7 @@ test('account: profile, photo, alerts, devices, blocking, privacy and my data', 
   const other = await person(browser, '0780000005', 'Uwase Client');
   await other.goto(`/app/people/${id}`);
   await expect(other.getByText('Monday to Friday. 08:00 to 18:00')).toBeVisible();
-  await expect(other.getByText('Speaks Kiswahili')).toBeVisible();
+  await expect(other.getByRole('region', { name: 'Languages' })).toContainText('Kiswahili');
   await expect(other.getByText('Remera')).toBeVisible();
   await look(other, 'person-details');
   await other.getByRole('button', { name: 'Block Keza Account' }).click();
