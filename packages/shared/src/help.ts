@@ -1,7 +1,7 @@
 import { hasDanger } from './domain.js';
 import { followUp, nearly, ruleScores } from './help-rules.js';
 import { searchServices, plain, type CategoryId } from './catalog.js';
-import type { Locale } from './i18n.js';
+import type { Locale } from './say.js';
 import type { MessageKey } from './i18n.js';
 import type { SupportTopic } from './schemas.js';
 

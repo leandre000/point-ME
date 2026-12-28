@@ -1,4 +1,5 @@
-import { t, type Locale, type MessageKey } from './i18n.js';
+import type { MessageKey } from './i18n.js';
+import { t, type Locale } from './say.js';
 import type { SupportInput, SupportTopic } from './schemas.js';
 
 /** Answers after which Pim offers to write the problem down for our team. The first one begins at once. */

@@ -38,7 +38,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!saved || saved === locale) return;
     // A language picked on this device wins. Otherwise the account's language applies.
-    if (hasChosenLanguage()) void api('PATCH', '/me', { locale }).then(reload).catch(() => undefined); else setLocale(saved);
+    if (hasChosenLanguage()) void api('PATCH', '/me', { locale }).then(reload).catch(() => undefined); else void setLocale(saved);
   }, [saved, locale, setLocale, reload]);
 
   return (
