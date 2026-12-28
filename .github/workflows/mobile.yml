@@ -27,7 +27,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @pointme/shared build
       # Alerts on a locked phone, once the owner has added the file (docs/BLOCKERS.md, B4).
