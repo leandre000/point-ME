@@ -187,6 +187,7 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
 test('ask Pim: one button after sign-in, away from forms, fitting questions, and a person when asked', async ({ browser }) => {
   test.setTimeout(120_000);
   const p = await person(browser, '+250788300008', 'Tom Target');
+  await becomeWorker(p); // Without a work profile /app/work leads to its long form, where the button steps aside.
   const open = p.getByRole('button', { name: 'Ask Pim' });
   await p.goto('/app/account');
   await expect(open).toBeVisible();
