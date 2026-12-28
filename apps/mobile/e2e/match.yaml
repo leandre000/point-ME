@@ -43,6 +43,8 @@ appId: rw.pointme.app
 - scrollUntilVisible: { element: "Send to nearby workers" }
 - extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 } # Sits just above that button until the place is set.
 - assertNotVisible: "Write .* first." # Says what is missing.
+- scrollUntilVisible: { element: "Send to nearby workers" } # The map has opened and pushed it down.
+- waitForAnimationToEnd
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Asking people nearby", timeout: 60000 }
 - runScript: { file: other.js, env: { STEP: rivalOffers } }
@@ -119,6 +121,8 @@ appId: rw.pointme.app
 - scrollUntilVisible: { element: "Send to nearby workers" }
 - extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 } # Sits just above that button until the place is set.
 - assertNotVisible: "Write .* first." # Says what is missing.
+- scrollUntilVisible: { element: "Send to nearby workers" } # The map has opened and pushed it down.
+- waitForAnimationToEnd
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Starts .*10:00", timeout: 60000 }
 - takeScreenshot: 27-asked

@@ -70,6 +70,8 @@ appId: rw.pointme.app
 - scrollUntilVisible: { element: "Send to nearby workers" }
 - extendedWaitUntil: { notVisible: "Set the place first.", timeout: 45000 }
 - assertNotVisible: "Write .* first." # Says what is missing.
+- scrollUntilVisible: { element: "Send to nearby workers" } # The map has opened and pushed it down.
+- waitForAnimationToEnd
 - tapOn: "Send to nearby workers"
 - extendedWaitUntil: { visible: "Plumbing: voice note", timeout: 60000 }
 - extendedWaitUntil: { visible: "Remove voice note", timeout: 30000 }
