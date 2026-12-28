@@ -3,6 +3,7 @@ import { INVITE_STATE_TEXT, nextInviteStep, type InvitesView } from '@pointme/sh
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AccountTitle } from '@/components/back';
+import { Icon } from '@/components/icon';
 import { Share } from '@/components/profile';
 import { ErrorNote, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -21,7 +22,7 @@ export default function Invite() {
       {v.canClaim && <Claim v={v} onDone={setData} />}
       {v.invitedBy && <p className="font-semibold">{t('ivInvitedBy', { name: v.invitedBy })}</p>}
       <section className="card grid gap-4"><div><p className="text-sm text-quiet">{t('ivCode')}</p><p className="font-display text-4xl font-bold tracking-[.12em]">{v.code}</p></div><Share main label={t('ivShare')} text={t('ivShareText', { url: `${location.origin}/i/${v.code}` })} />
-        <details><summary className="flex min-h-11 cursor-pointer items-center font-semibold">{t('ivHow')}</summary><ol className="ml-5 grid list-decimal gap-2"><li>{t('ivHow1')}</li><li>{t('ivHow2')}</li><li>{t('ivHow3')}</li></ol><p className="mt-3 text-sm text-quiet">{t('ivPrivacy')}</p></details></section>
+        <details className="group"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">{t('ivHow')}<Icon name="caret" size={18} className="text-quiet transition-transform group-open:rotate-90" /></summary><ol className="ml-5 grid list-decimal gap-2"><li>{t('ivHow1')}</li><li>{t('ivHow2')}</li><li>{t('ivHow3')}</li></ol><p className="mt-3 text-sm text-quiet">{t('ivPrivacy')}</p></details></section>
       <Discount v={v} />
       <section className="card grid gap-3"><h2 className="text-2xl">{t('ivList')}</h2>
         {v.invites.length ? <ul className="divide-y divide-line">{v.invites.map((i) => <li key={i.id} className="py-3"><p className="font-semibold break-words">{i.name}</p><p className="text-sm text-quiet">{t(INVITE_STATE_TEXT[i.state])}. {date(i.joinedAt)}</p></li>)}</ul> : <p className="text-quiet">{t('ivEmpty')}</p>}</section>
@@ -55,7 +56,7 @@ function Discount({ v }: { v: On }) {
       <p className="font-display text-5xl font-bold">{v.counted}{next && <span className="text-2xl font-medium text-quiet"> / {next.invites}</span>}</p>
       <div role="progressbar" aria-label={t('ivCount')} aria-valuemin={0} aria-valuemax={next?.invites ?? v.counted} aria-valuenow={v.counted} aria-valuetext={goal} className="h-3 overflow-hidden rounded-full border border-edge bg-background"><div className="h-full rounded-full bg-accent" style={{ width: `${next ? (v.counted / next.invites) * 100 : 100}%` }} /></div>
       <p className="text-lg font-semibold">{goal}</p>{v.discount > 0 && <p>{t('ivNow', { percent: v.discount })}</p>}
-      <details><summary className="flex min-h-11 cursor-pointer items-center font-semibold">{t('ivSteps')}</summary><ul className="ml-5 grid list-disc gap-2">{v.steps.map((s) => <li key={s.invites} className={v.counted >= s.invites ? 'font-semibold' : ''}>{t('ivStep', { n: s.invites, percent: s.percent })}</li>)}</ul></details>
+      <details className="group"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">{t('ivSteps')}<Icon name="caret" size={18} className="text-quiet transition-transform group-open:rotate-90" /></summary><ul className="ml-5 grid list-disc gap-2">{v.steps.map((s) => <li key={s.invites} className={v.counted >= s.invites ? 'font-semibold' : ''}>{t('ivStep', { n: s.invites, percent: s.percent })}</li>)}</ul></details>
       <Link href="/gold" className="btn btn-line justify-self-start">{t('gold')}</Link>
     </section>
   );
