@@ -29,7 +29,7 @@ appId: rw.pointme.app
 - waitForAnimationToEnd
 - tapOn: "Send answer"
 - extendedWaitUntil: { visible: "Answer by .*", timeout: 30000 }
-- scrollUntilVisible: { element: "Mark as solved", centerElement: true }
+- scrollUntilVisible: { element: "Mark as solved" } # The last thing on the page, so it cannot come to the middle.
 - waitForAnimationToEnd
 - tapOn: { below: "Why it is solved, for the record" }
 - inputText: "Phone journey"
