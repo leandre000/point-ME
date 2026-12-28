@@ -10,7 +10,9 @@ import { View } from 'react-native';
 import { AskPim } from '@/components/ask-pim';
 import { Button, Pim, SupportMark, T } from '@/components/ui';
 import { openAlert } from '@/lib/alert-open';
+import { ALERT_TEST, AlertTest } from '@/lib/alert-test';
 import { api } from '@/lib/api';
+import { renewPush } from '@/lib/device';
 import { LookProvider, useLook } from '@/lib/look';
 import { tellProblem, watchProblems } from '@/lib/problem';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -35,6 +37,7 @@ function Screens() {
   const tapped = Notifications.useLastNotificationResponse();
 
   useEffect(() => { if (show || (fonts && slow)) void SplashScreen.hideAsync(); }, [show, fonts, slow]);
+  useEffect(() => { if (signedIn) void renewPush().catch(() => undefined); }, [signedIn]);
   // A tap on a locked phone may start the app, so it waits until someone is signed in. The date tells two taps apart.
   const done = useRef(0);
   useEffect(() => {
@@ -58,7 +61,7 @@ function Screens() {
       <Stack.Screen name="help" options={{ headerRight: undefined }} /><Stack.Screen name="contact" options={{ headerRight: undefined }} />
       <Stack.Screen name="google" options={{ headerShown: false }} />
     </Stack>
-    <AskPim />
+    <AskPim />{ALERT_TEST && signedIn ? <AlertTest /> : null}
   </>;
 }
 function Bar() { return <StatusBar style={useLook().shade === 'dark' ? 'light' : 'dark'} />; }

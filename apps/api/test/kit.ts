@@ -28,7 +28,7 @@ export function useServer(): void {
     const mod = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SmsService).useValue({ code: (_: string, random: string) => random, send: async (to: string, text: string) => { codes.set(to, text.slice(0, 6)); } })
       .overrideProvider(EmailService).useValue({ check: () => undefined, isTest: (to: string) => /^person\d+@/.test(to), code: (_: string, random: string) => random, sendCode: async (to: string, code: string) => { codes.set(to, code); }, send: async (to: string, _subject: string, text: string) => { mails.push({ to, text }); return true; } })
-      .overrideProvider(PushService).useValue({ send: async (rows: typeof pushed) => { pushed.push(...rows); } }).compile();
+      .overrideProvider(PushService).useValue({ send: async (rows: typeof pushed) => { pushed.push(...rows); return rows.filter((r) => r.to.includes('gone')).map((r) => r.to); } }).compile();
     app = mod.createNestApplication<NestExpressApplication>();
     setup(app);
     db = app.get(DataSource);

@@ -1,0 +1,8 @@
+# Pulls down the list of alerts and opens the newest one. The words of the message are only in the chat.
+appId: rw.pointme.app
+---
+- swipe: { start: "50%,0%", end: "50%,70%", duration: 500 }
+- extendedWaitUntil: { visible: "New message from Eric.*", timeout: 30000 }
+- assertNotVisible: ".*Words for the chat only.*"
+- tapOn: "New message from Eric.*"
+- extendedWaitUntil: { visible: "Words for the chat only", timeout: 90000 }

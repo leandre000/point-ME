@@ -16,6 +16,9 @@ jobs:
     timeout-minutes: 100
     env:
       # A pull request is tested with its own server, which runs beside the emulator. What is published uses the test site.
+      # The emulator has no Firebase, so the build of a pull request shows alerts by itself (apps/mobile/src/lib/alert-test.ts).
+      EXPO_PUBLIC_ALERT_TEST: ${{ github.event_name == 'pull_request' && '1' || '' }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
       EXPO_PUBLIC_API_URL: ${{ github.event_name == 'pull_request' && 'http://10.0.2.2:4000' || vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
     steps:
       - uses: actions/checkout@v7
@@ -27,8 +30,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @pointme/shared build
+      # Alerts on a locked phone, once the owner has added the file (docs/BLOCKERS.md, B4).
+      - if: github.event_name != 'pull_request'
+        env: { FILE: "${{ secrets.GOOGLE_SERVICES_JSON }}" }
+        run: if [ -n "$FILE" ]; then printf '%s' "$FILE" > apps/mobile/google-services.json; fi
       - run: pnpm exec expo prebuild --platform android --no-install
         working-directory: apps/mobile
+      - name: The app talks only by HTTPS
+        run: if grep -q 'usesCleartextTraffic="true"' apps/mobile/android/app/src/main/AndroidManifest.xml; then exit 1; fi
       # Android refuses a server without https. Only the build that talks to the server beside the emulator may use one.
       - if: github.event_name == 'pull_request'
         working-directory: apps/mobile/android/app/src/main
@@ -48,6 +57,11 @@ jobs:
         run: |
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump badging app-release.apk > badging.txt
           ls -l app-release.apk
+          # Nothing of the app goes into the phone's backup, and nobody can look inside a running app.
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump xmltree --file AndroidManifest.xml app-release.apk > manifest.txt
+          grep -E "allowBackup|debuggable|usesCleartextTraffic" manifest.txt || true
+          grep -qE "allowBackup.*=false" manifest.txt
+          if grep -qE "debuggable.*=true" manifest.txt; then exit 1; fi
           grep -E "^(package|minSdk|targetSdk|sdkVersion|uses-permission)" badging.txt
           grep -qE "^targetSdkVersion:.(3[6-9]|[4-9][0-9])" badging.txt
           ! grep -E "FOREGROUND_SERVICE_M|permission.CAMERA|SYSTEM_ALERT_WINDOW|READ_MEDIA|READ_CONTACTS|BACKGROUND_LOCATION" badging.txt
@@ -78,7 +92,7 @@ jobs:
     # On the test site two runs would sign in as the same people. A pull request has its own people.
     concurrency: { group: "${{ github.event_name == 'pull_request' && format('own-server-{0}', github.ref) || 'live-test-accounts' }}", cancel-in-progress: false, queue: max }
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     services:
       db:
         image: postgres:17-alpine

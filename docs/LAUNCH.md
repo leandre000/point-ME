@@ -34,8 +34,8 @@
 | 7 | Your own web address, and add it in Brevo so that codes do not land in spam | Better before launch | Yearly |
 | 8 | Check what the law asks of electricians, and who checks their papers | Before you accept electrical jobs | - |
 | 9 | Google Play account and 12 testers for 14 days (B11). Until then people download the app from the website | After launch is fine | One-time |
-| 10 | Alerts on a locked phone (B4). Until then alerts show inside the app | After launch is fine | Free |
-| 11 | Try the app on two cheap Android phones (B7) | Better before launch | - |
+| 10 | Alerts on a locked phone: the app is ready, your free keys are missing (B4). Until then alerts show inside the app | After launch is fine | Free |
+| 11 | Try the app on your own phone and a cheap one: [PHONE-TEST](PHONE-TEST.md), 15 minutes (B7) | Better before launch | - |
 | 12 | Invites and points: approve the cost, then switch them on in Staff, Invites. With the start values one person can earn at most 23 free days a month, by bringing 10 people who each finish a job | When you like. They are off | Free days instead of plan money |
 
 ## 3. Known risks

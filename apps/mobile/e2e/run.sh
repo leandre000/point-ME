@@ -17,6 +17,8 @@ api="${API_URL:-https://pointme-api-staging.onrender.com}"
 API_URL="$api" SANDBOX_CODE="$CODE" node scripts/test-client.mjs || exit 1
 # Name, file, language, dark or light, network. The end of the journey runs in each language, and in Kinyarwanda on a slow connection.
 while read -r flow file language night network <&3; do
+  # Only the build of a pull request shows alerts by itself.
+  [ "$flow" = alerts ] && [ -z "$API_URL" ] && continue
   adb shell cmd uimode night "$night" > /dev/null
   adb emu network speed "$network" > /dev/null; adb emu network delay "$([ "$network" = full ] && echo none || echo "$network")" > /dev/null
   maestro test -e CODE="$CODE" -e API_URL="$api" -e LANGUAGE="$language" -e MARK="$flow" --debug-output "$RUNNER_TEMP/$flow" "apps/mobile/e2e/$file.yaml" < /dev/null && continue
@@ -35,6 +37,7 @@ voice voice English no full
 language language Français no full
 signin signin English no full
 staff staff English no full
+alerts alerts English no full
 end-en end English yes full
 end-fr end Français no full
 end-rw end Ikinyarwanda no edge

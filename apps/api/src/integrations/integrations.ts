@@ -115,17 +115,32 @@ export class GoogleService {
   }
 }
 
+export interface PushRow { to: string; body: string; data: Record<string, string> }
+/** An alert is old news after a day. Ten messages in one chat are one line on the phone: the newest takes the place of the one before. */
+export function pushMessage(r: PushRow) {
+  const same = r.data['jobId'] ? `${r.data['key']}-${r.data['jobId']}`.slice(0, 64) : undefined;
+  return { ...r, title: 'PointMe', sound: 'default', channelId: 'default', priority: 'high', ttl: 86_400, ...(same ? { tag: same, collapseId: same } : {}) };
+}
 @Injectable()
 export class PushService {
   private readonly log = new Logger('Push');
-  /** Best effort: a failed push must never fail the request that caused it. */
-  async send(rows: Array<{ to: string; body: string; data: Record<string, string> }>): Promise<void> {
+  /** Best effort: a failed push must never fail the request that caused it. Answers with the phones where the app is gone. */
+  async send(rows: PushRow[]): Promise<string[]> {
+    const gone: string[] = [];
+    const key = config().EXPO_ACCESS_TOKEN;
     try {
       for (let i = 0; i < rows.length; i += 100) {
-        const res = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', ...timeout(8000), headers: { 'content-type': 'application/json' }, body: JSON.stringify(rows.slice(i, i + 100).map((r) => ({ ...r, title: 'PointMe', sound: 'default' }))) });
-        if (!res.ok) this.log.warn(`expo returned ${res.status}`);
+        const part = rows.slice(i, i + 100);
+        const res = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', ...timeout(8000), headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(part.map(pushMessage)) });
+        if (!res.ok) { this.log.warn(`expo returned ${res.status}`); continue; }
+        const { data } = (await res.json()) as { data?: Array<{ status: string; details?: { error?: string } }> };
+        const failed = (data ?? []).map((x) => (x.status === 'error' ? x.details?.error ?? 'unknown' : null));
+        part.forEach((r, n) => { if (failed[n] === 'DeviceNotRegistered') gone.push(r.to); });
+        const why = [...new Set(failed.filter((x) => x && x !== 'DeviceNotRegistered'))];
+        if (why.length) this.log.warn(`expo refused some alerts: ${why.join(', ')}`);
       }
     } catch (e) { this.log.warn(`push failed: ${e instanceof Error ? e.name : 'error'}`); }
+    return gone;
   }
 }
 

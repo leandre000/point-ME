@@ -1,0 +1,59 @@
+# A tap on an alert opens the chat it is about: with the app open, behind another app, closed, and on a locked phone.
+# The phone shows the alert itself, 25 seconds after it arrived. The way through Firebase needs the owner's keys and a real phone.
+appId: rw.pointme.app
+---
+- launchApp: { clearState: true, permissions: { all: allow } }
+- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- tapOn: "English"
+- extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
+- tapOn: { below: "Email address" }
+- inputText: "client@pointme.test"
+- retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
+    maxRetries: 2
+    commands:
+      - tapOn: "Email address"
+      - tapOn: "Send code"
+- extendedWaitUntil: { visible: "6-digit code.*", timeout: 60000 }
+- inputText: ${CODE}
+- tapOn: "Enter your code"
+- tapOn: "Sign in"
+- extendedWaitUntil: { visible: "I need help", timeout: 60000 }
+- evalScript: ${output.signedInAt = Date.now()}
+- runScript: { file: other.js, env: { STEP: matchedJob } }
+- runScript: { file: other.js, env: { STEP: alertShown } } # Those of the offer pass by.
+# Open.
+- runScript: { file: other.js, env: { STEP: rivalWrites } }
+- runScript: { file: other.js, env: { STEP: alertShown } }
+- runFlow: open-alert.yaml
+- takeScreenshot: 07-alert-open
+- back
+- extendedWaitUntil: { visible: "I need help", timeout: 30000 }
+# Behind.
+- runScript: { file: other.js, env: { STEP: rivalWrites } }
+- pressKey: Home
+- runScript: { file: other.js, env: { STEP: alertShown } }
+- runFlow: open-alert.yaml
+- back
+- extendedWaitUntil: { visible: "I need help", timeout: 30000 }
+# Closed by Android, as it does to save memory.
+- runScript: { file: other.js, env: { STEP: rivalWrites } }
+- pressKey: Home
+- killApp
+- runScript: { file: other.js, env: { STEP: alertShown } }
+- runFlow: open-alert.yaml
+- takeScreenshot: 08-alert-closed
+- back
+- extendedWaitUntil: { visible: "I need help", timeout: 30000 }
+# Locked.
+- runScript: { file: other.js, env: { STEP: rivalWrites } }
+- pressKey: Lock
+- runScript: { file: other.js, env: { STEP: alertShown } }
+- pressKey: Power
+- extendedWaitUntil: { visible: "New message from Eric.*", timeout: 30000 }
+- assertNotVisible: ".*Bathroom tap.*|.*Words for the chat only.*"
+- takeScreenshot: 48-alert-locked
+- retry: # The first tap on a locked phone sometimes only selects the alert.
+    maxRetries: 2
+    commands:
+      - tapOn: "New message from Eric.*"
+      - extendedWaitUntil: { visible: "Words for the chat only", timeout: 30000 }

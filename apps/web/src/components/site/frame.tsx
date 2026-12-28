@@ -27,7 +27,7 @@ export function PhoneShot({ src, alt, className = '' }: { src: StaticImageData; 
 export const DownloadButton = ({ l, className = 'btn-main' }: { l: Locale; className?: string }) => <a href={APP_DOWNLOAD_URL} className={`btn ${className}`}><Icon name="android" />{site[l].android}</a>;
 
 export function SiteFooter({ l }: { l: Locale }) {
-  const links: Array<[string, string]> = [[t(l, 'help'), '/help'], [t(l, 'contactSupport'), '/contact'], [t(l, 'privacy'), '/privacy'], [t(l, 'terms'), '/terms'], [site[l].deletion, '/delete-account']];
+  const links: Array<[string, string]> = [[t(l, 'help'), '/help'], [t(l, 'contactSupport'), '/contact'], [t(l, 'privacy'), '/privacy'], [t(l, 'terms'), '/terms'], [site[l].deletion, '/delete-account'], [site[l].security, '/security']];
   const link = 'inline-flex min-h-11 items-center text-white/80 underline-offset-4 hover:text-white hover:underline';
   return (
     <footer className="bg-pine-deep text-white">

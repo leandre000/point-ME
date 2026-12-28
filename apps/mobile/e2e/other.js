@@ -14,6 +14,7 @@ function pay(token) {
   if (!call(token, 'GET', '/me').needsPlan) return;
   call(token, 'POST', '/billing/payments/' + call(token, 'POST', '/billing/checkout', { plan: 'weekly' }).id + '/confirm', {});
 }
+function wait(seconds) { var end = Date.now() + seconds * 1000; while (Date.now() < end) { /* waits */ } }
 var place = { lat: -1.9366, lng: 30.1301 };
 var KITCHEN = 'My kitchen pipe is leaking';
 var TAP = 'Bathroom tap is broken';
@@ -71,6 +72,7 @@ var steps = {
     while (Date.now() < output.signedInAt + 65000) { /* waits */ }
     steps.clientPosts();
     var worker = signIn('worker2@pointme.test');
+    output.rival = worker;
     pay(worker);
     call(worker, 'POST', '/jobs/' + output.job + '/offers', { price: 6000, etaMinutes: 30 });
     steps.clientAccepts();
@@ -80,6 +82,11 @@ var steps = {
     if (!report) throw new Error('The report did not arrive');
     call(output.staff, 'POST', '/admin/reports/' + report.id + '/resolve', { note: 'Phone journey, test accounts', outcome: 'cancelled' });
   },
+  rivalWrites: function () {
+    call(output.rival, 'POST', '/jobs/' + output.job + '/messages', { body: 'Words for the chat only' });
+    wait(6); // The app hears about it and sets the alert.
+  },
+  alertShown: function () { wait(32); },
   clientDone: function () { call(output.client, 'POST', '/jobs/' + output.job + '/done', {}); }
 };
 steps[STEP]();

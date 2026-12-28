@@ -170,3 +170,7 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-127 | Should | Done | `api/src/admin/staff.ts`, `csv.ts`, `web/src/components/staff/table.tsx` | API: staff. Unit: csv. Browser: staff pages |
 | FR-128 | Must | Done | `reasonSchema` in `shared/src/schemas.ts`, `web/src/components/staff/confirm.tsx` | API: roles, checks, profiles, invites. Browser: staff actions, support, get verified |
 | FR-129 | Should | Done | `today.tsx`, `support.tsx`, `reports.tsx` in `mobile/src/app/(tabs)` | Phone: `staff.yaml` |
+| FR-130 | Must | Done | `lockText` in `api/src/alerts/alerts.ts` | Unit and API: alerts |
+| FR-131 | Must | Partly | `mobile/src/app/_layout.tsx`, `alert-open.ts` | Phone: `alerts.yaml`, `iphone-end.yaml`. Not on a real phone (B4) |
+| FR-132 | Must | Built | `mobile/src/lib/device.ts`, `settings.tsx` | Needs a real phone (B4) |
+| FR-133 | Must | Done | `web/src/app/security`, `web/src/app/.well-known` | Browser: public pages |
