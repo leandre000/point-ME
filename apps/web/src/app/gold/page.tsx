@@ -57,8 +57,10 @@ export default function Gold() {
         <section className="card grid gap-4" aria-live="polite">
           {!rules ? <Waiting error={missing} retry={reload} /> : !rules.on ? <p>{t('goldOff')}</p> : <>
             <p><strong className="font-display text-5xl font-bold">{formatRwf(mine?.amount ?? rules.price)}</strong> <span className="text-lg text-quiet">{t('goldDays', { n: GOLD_DAYS })}</span></p>
+            {mine && mine.discount > 0 && <p><span className="text-quiet"><span className="sr-only">{t('goldFull')}: </span><s>{formatRwf(mine.price)}</s></span> <strong>{t('goldInvites', { percent: mine.discount })}</strong></p>}
             {mine && <div className="rounded-xl bg-tint p-4"><h2 className="text-lg">{t('goldAfter')}</h2><ul className="mt-2 grid gap-1"><li>{t('goldAfterGold', { date: date(mine.after.endsAt) })}</li>{mine.after.planEndsAt && <li>{t('goldAfterPlan', { date: date(mine.after.planEndsAt) })}</li>}{mine.after.daysKept > 0 && <li>{t('goldDaysKept', { n: mine.after.daysKept })}</li>}</ul></div>}
             <p className="text-quiet">{t('goldNoRenew')}</p>
+            {mine && me?.invites && <Link href="/app/invite" className="inline-flex min-h-11 items-center gap-2 justify-self-start font-semibold text-accent"><Icon name="share" size={18} />{t('goldInvite')}</Link>}
             {mine ? <button className="btn btn-main justify-self-start" disabled={busy} onClick={() => void buy(mine.amount)}>{t(sandbox ? 'paySandbox' : 'payMomo')}</button> : !me && <Link href="/login?next=/gold" className="btn btn-line justify-self-start">{t('signIn')}</Link>}
           </>}
           {status && <Notice tone={status.tone}>{status.text}</Notice>}<ErrorNote code={error} />

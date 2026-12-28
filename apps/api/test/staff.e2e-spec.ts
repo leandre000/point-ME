@@ -12,7 +12,7 @@ describe('a staff account', () => {
   const MINE: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'del', string]> = [
     ['post', '/jobs'], ['post', '/ai/draft-job'], ['get', `/jobs/nearby?${near}`], ['get', '/me/saved-jobs'], ['put', `/me/saved-jobs/${NOBODY}`], ['del', `/me/saved-jobs/${NOBODY}`], ['post', `/jobs/${NOBODY}/offers`], ['post', `/jobs/${NOBODY}/offers/${NOBODY}/accept`],
     ['put', '/me/worker'], ['get', '/me/earnings'], ['get', `/workers/nearby?${near}`], ['get', `/search?q=pipe&${near}`], ['get', '/me/saved'], ['put', `/me/saved/${NOBODY}`], ['del', `/me/saved/${NOBODY}`],
-    ['get', '/me/waits'], ['post', '/me/waits'], ['del', '/me/waits/plumbing'], ['post', '/billing/checkout'], ['get', '/me/invites'], ['post', '/me/invites/claim'], ['post', '/me/invites/days'],
+    ['get', '/me/waits'], ['post', '/me/waits'], ['del', '/me/waits/plumbing'], ['post', '/billing/checkout'], ['get', '/me/invites'], ['post', '/me/invites/claim'],
     ['get', '/me/verification'], ['post', '/me/verification'], ['del', '/me/verification'],
     ['get', '/me/profile'], ['put', '/me/profile'], ['post', '/me/experiences'], ['put', `/me/experiences/${NOBODY}`], ['del', `/me/experiences/${NOBODY}`], ['post', '/me/certificates'], ['del', `/me/certificates/${NOBODY}`],
     ['post', '/me/endorse-link'], ['post', `/me/endorsements/${NOBODY}/show`], ['post', `/me/endorsements/${NOBODY}/hide`], ['put', '/me/public'], ['post', '/endorse/abcdefghijklmnopqrstuvwxyz'],

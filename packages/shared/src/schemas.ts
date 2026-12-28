@@ -2,6 +2,7 @@ import { PASSWORD_MAX } from './password.js';
 import { GIVEN_ROLES } from './roles.js';
 import { z } from 'zod';
 import { CATEGORY_IDS, MAX_SKILLS } from './catalog.js';
+import { GOLD_MAX_DISCOUNT } from './gold.js';
 import { cleanCode, isInviteCode } from './invites.js';
 import { MAX_DAYS_AHEAD } from './domain.js';
 
@@ -185,8 +186,8 @@ export const EXPORTS = ['people', 'jobs', 'payments', 'audit'] as const;
 export type ExportName = (typeof EXPORTS)[number];
 
 export const inviteCodeSchema = z.object({ code: z.string().max(40).transform(cleanCode).refine(isInviteCode) });
-/** `id` is made once for each tap on the button, so sending it twice spends the points once. */
-export const spendPointsSchema = z.object({ id: z.uuid(), workerId: z.uuid().optional() });
-export type SpendPoints = z.infer<typeof spendPointsSchema>;
-export const inviteRulesSchema = z.object({ on: z.boolean(), pointsPerInvite: z.number().int().min(1).max(10_000), pointsForDays: z.number().int().min(1).max(100_000), freeDays: z.number().int().min(1).max(31), monthlyLimit: z.number().int().min(1).max(100), reason: plainText(500, 5) });
+const inviteStep = z.object({ invites: z.number().int().min(1).max(10_000), percent: z.number().int().min(1).max(GOLD_MAX_DISCOUNT) });
+/** Each step asks for more invites and gives more. */
+const rising = (steps: Array<z.infer<typeof inviteStep>>) => steps.every((s, i) => !i || (s.invites > steps[i - 1]!.invites && s.percent > steps[i - 1]!.percent));
+export const inviteRulesSchema = z.object({ on: z.boolean(), monthlyLimit: z.number().int().min(1).max(100), steps: z.array(inviteStep).min(1).max(8).refine(rising), reason: plainText(500, 5) });
 export type InviteRulesInput = z.infer<typeof inviteRulesSchema>;

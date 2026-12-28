@@ -352,7 +352,7 @@ test('work profile: built step by step, endorsed by a private link, opened to th
   }
 });
 
-test('invites: closed at first, then a code is used, a first job gives points, and points become free days', async ({ browser }) => {
+test('invites: closed at first, then a code is used, a first job counts, and Gold costs less', async ({ browser }) => {
   test.setTimeout(180_000);
   const id = (n: string) => value(`SELECT id FROM users WHERE "loginEmail" = '${mail(n)}'`);
   const ann = await person(browser, '+250788300008', 'Tom Target');
@@ -365,7 +365,10 @@ test('invites: closed at first, then a code is used, a first job gives points, a
     await boss.goto('/admin/invites');
     await expect(boss.getByText('Invites are off.', { exact: false })).toBeVisible();
     await boss.getByLabel('Invites are on').check();
-    await boss.getByLabel('Points for free days').fill('100');
+    await boss.getByLabel('Step 1: invites').fill('12'); // More than step 2 asks for.
+    await expect(boss.getByText('Each step must ask for more', { exact: false })).toBeVisible();
+    await expect(boss.getByRole('button', { name: 'Save the rules' })).toBeDisabled();
+    await boss.getByLabel('Step 1: invites').fill('2');
     await boss.getByLabel('Reason, for the permanent record').fill('Browser test');
     await boss.getByRole('button', { name: 'Save the rules' }).click();
     await expect(boss.getByText('Invites are on. Every', { exact: false })).toBeVisible();
@@ -374,6 +377,7 @@ test('invites: closed at first, then a code is used, a first job gives points, a
     await ann.reload();
     await ann.getByRole('link', { name: 'Invite friends' }).click();
     await expect(ann.getByText('Nobody yet.', { exact: false })).toBeVisible();
+    await expect(ann.getByText('2 more invites for 5% off PointMe Gold')).toBeVisible();
     await look(ann, 'invite-empty');
     const code = value(`SELECT "inviteCode" FROM users WHERE id = '${id('8')}'`);
     const guest = await (await browser.newContext({ viewport: PHONE, locale: 'en' })).newPage();
@@ -407,15 +411,19 @@ test('invites: closed at first, then a code is used, a first job gives points, a
     await ann.goto('/app/alerts');
     await ann.getByRole('link', { name: /Someone you invited finished a first job/ }).first().click();
     await expect(ann).toHaveURL(/\/app\/invite/);
-    await expect(ann.getByText('Bronze', { exact: true })).toBeVisible();
-    await expect(ann.getByText('After you finish a job with a worker, you can give them free days.')).toBeVisible();
-    await look(ann, 'invite-points');
-    await becomeWorker(ann);
-    await ann.goto('/app/invite');
-    await ann.getByRole('button', { name: 'Use 100 points for me' }).click();
-    await expect(ann.getByText('Done. The free days are added.')).toBeVisible();
-    await expect(ann.getByText('Free days you got: 7')).toBeVisible();
-    await look(ann, 'invite-days');
+    await expect(ann.getByText('1 more invite for 5% off PointMe Gold')).toBeVisible();
+    await look(ann, 'invite-counted');
+    sql(`INSERT INTO invites ("inviterId", "invitedId", state, "decidedAt") VALUES ('${id('8')}', '${id('9')}', 'done', now())`);
+    await ann.reload();
+    await expect(ann.getByText('You get 5% off your next month of PointMe Gold.')).toBeVisible();
+    await expect(ann.getByText('8 more invites for 10% off PointMe Gold')).toBeVisible();
+    await look(ann, 'invite-discount');
+    await ann.getByRole('link', { name: 'PointMe Gold', exact: true }).last().click();
+    await expect(ann.getByText('5% off, because of the people you invited')).toBeVisible();
+    await expect(ann.getByText('RWF 9,500')).toBeVisible();
+    await look(ann, 'gold-discount');
+    await ann.getByRole('link', { name: 'Invite friends and pay less for Gold' }).click();
+    await expect(ann).toHaveURL(/\/app\/invite/);
   } finally {
     sql(`TRUNCATE point_entries, invites, invite_rules; DELETE FROM jobs WHERE title = 'Invite test job'; DELETE FROM subscriptions WHERE "userId" = '${id('8')}'; DELETE FROM worker_profiles WHERE "userId" = '${id('8')}'`);
     role('9', 'member');

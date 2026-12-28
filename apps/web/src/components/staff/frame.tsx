@@ -13,7 +13,7 @@ const GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, st
   ['People', [['/admin/people', 'People', 'user', 'support'], ['/admin/staff', 'Staff', 'idCard', 'super']]],
   ['Work', [['/admin/jobs', 'Jobs', 'work', 'support'], ['/admin/services', 'Services', 'search', 'support']]],
   ['Trust and safety', [['/admin/reports', 'Reports', 'warning', 'admin'], ['/admin/workers', 'ID checks', 'shield', 'admin'], ['/admin/endorsements', 'Endorsements', 'star', 'admin']]],
-  ['Money', [['/admin/payments', 'Plans and payments', 'wallet', 'admin'], ['/admin/gold', 'PointMe Gold', 'gem', 'super'], ['/admin/invites', 'Invites and rewards', 'share', 'admin']]],
+  ['Money', [['/admin/payments', 'Plans and payments', 'wallet', 'admin'], ['/admin/gold', 'PointMe Gold', 'gem', 'super'], ['/admin/invites', 'Invites', 'share', 'admin']]],
   ['Settings', [['/admin/log', 'Activity log', 'clock', 'admin'], ['/admin/system', 'System', 'settings', 'admin'], ['/app/account', 'My account', 'user', 'support']]],
 ];
 const RoleContext = createContext<Role>('member');

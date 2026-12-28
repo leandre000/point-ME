@@ -8,6 +8,7 @@ import { AlertsService } from '../alerts/alerts.js';
 import { callable, CurrentUser, Fresh, MembersOnly, Needs, needsContact, Public } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { goldUntil } from '../common/gold.js';
+import { discountOf } from '../common/invites.js';
 import { like } from '../common/sql.js';
 import { config, webUrl } from '../config.js';
 import { AuditLog, GoldMonth, GoldRule, User, WorkerProfile } from '../db/entities.js';
@@ -29,10 +30,9 @@ export class GoldService {
     return { on: (row?.on ?? GOLD_RULES.on) && !config().PLANS_FREE, price: row?.price ?? GOLD_RULES.price };
   }
   private async ends(tx: EntityManager, id: string): Promise<Date | null> { return goldUntil(await tx.findOneByOrFail(User, { id })); }
-  async discount(_userId: string): Promise<number> { return 0; }
 
   async mine(u: User): Promise<GoldView> {
-    const [rules, discount, endsAt, plan] = await Promise.all([this.rules(), this.discount(u.id), this.ends(this.db.manager, u.id), planEnd(this.db.manager, u.id)]);
+    const [rules, discount, endsAt, plan] = await Promise.all([this.rules(), discountOf(this.db.manager, u.id), this.ends(this.db.manager, u.id), planEnd(this.db.manager, u.id)]);
     const now = Date.now();
     const goldEnd = new Date((endsAt?.getTime() ?? now) + GOLD_DAYS * DAY);
     const planAfter = u.worker ? new Date((plan?.getTime() ?? now) + GOLD_DAYS * DAY) : null;
@@ -49,7 +49,7 @@ export class GoldService {
       const waiting = await tx.findOneBy(GoldMonth, { userId: user.id, status: 'pending', createdAt: MoreThan(new Date(Date.now() - 5 * 60_000)) });
       if (waiting) return { month: waiting, repeated: true };
       const { price } = await this.rules(tx);
-      const discount = await this.discount(user.id);
+      const discount = await discountOf(tx, user.id);
       const amount = goldAmount(price, discount);
       // Nobody is asked for another amount than the one on their screen.
       if (amount !== seen) throw new AppError(409, 'GOLD_PRICE', 'The price has just changed. Look at the new price first.');

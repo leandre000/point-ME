@@ -1,4 +1,4 @@
-import type { CategoryId, EndorseRelation, InviteDoubt, InviteState, JobStatus, Role, SupportStatus, SupportTopic, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
+import type { CategoryId, EndorseRelation, InviteDoubt, InviteStep, InviteState, JobStatus, Role, SupportStatus, SupportTopic, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 const TZ = 'timestamptz' as const;
@@ -602,10 +602,12 @@ export class GoldMonth {
 export class InviteRule {
   @PrimaryColumn({ type: 'int', default: 1, primaryKeyConstraintName: 'PK_invite_rules' }) id: number;
   @Column('boolean') on: boolean;
+  // Points are not given any more. The release before this one still reads these.
   @Column('int') pointsPerInvite: number;
   @Column('int') pointsForDays: number;
   @Column('int') freeDays: number;
   @Column('int') monthlyLimit: number;
+  @Column({ type: 'jsonb', nullable: true }) steps: InviteStep[] | null;
 }
 
 /** Who brought whom. A person can be invited once. */

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { BillingService } from '../src/billing/billing.js';
+import { addDays } from '../src/billing/billing.js';
 import { app, db, finish, job, login, matched, useServer, worker, type Actor } from './kit.js';
 import { mtn } from './mtn.js';
 
@@ -81,12 +82,10 @@ describe('Money is real only when MTN says so', () => {
     const { body: next } = await c.post('/jobs', job).expect(201);
     await w.post(`/jobs/${next.id}/offers`, { price: 5000, etaMinutes: 30 }).expect(402);
   });
-  it('free days from points go behind a paid plan, and a payment goes behind free days', async () => {
+  it('days given as thanks in the past stay, and a payment goes behind them', async () => {
     const w = await worker('Pay Points'); mtn.always = 'SUCCESSFUL';
-    await db.query('INSERT INTO invite_rules ("on", "pointsPerInvite", "pointsForDays", "freeDays", "monthlyLimit") VALUES (true, 100, 300, 7, 10)');
-    await db.query(`INSERT INTO point_entries ("userId", points, kind, once) VALUES ($1, 300, 'invite', $2)`, [w.id, randomUUID()]);
     await check(w, (await pay(w)).id);
-    await w.post('/me/invites/days', { id: randomUUID() }).expect(200);
+    await db.transaction((tx) => addDays(tx, w.id, 'weekly', 7, randomUUID()));
     expect(days((await w.get('/me').expect(200)).body.plan.endsAt)).toBe(14);
     expect(days((await check(w, (await pay(w)).id)).endsAt)).toBe(21);
   });
