@@ -42,7 +42,7 @@ const DAYS: Record<Locale, readonly string[]> = {
   fr: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
 };
 /** 1 is Monday. Low-cost phones often lack Kinyarwanda day names, so we carry our own. */
-export const dayName = (locale: Locale, day: number): string => DAYS[locale][day - 1] ?? '';
+export const dayName = (locale: Locale, day: number): string => (DAYS[locale] ?? DAYS.en)[day - 1] ?? '';
 /** Such as "Monday to Friday, Sunday. 08:00 to 17:00". Three days or more in a row become a range. */
 export function hoursText(locale: Locale, h: HoursView): string {
   const runs: number[][] = [];
@@ -59,13 +59,15 @@ export const MONTHS: Record<Locale, readonly string[]> = {
   rw: ['Mutarama', 'Gashyantare', 'Werurwe', 'Mata', 'Gicurasi', 'Kamena', 'Nyakanga', 'Kanama', 'Nzeri', 'Ukwakira', 'Ugushyingo', 'Ukuboza'],
   fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
 };
+/** A language chosen in a newer release is unknown here after going back a release. English is better than an error. */
+const monthsOf = (locale: Locale): readonly string[] => MONTHS[locale] ?? MONTHS.en;
 /** Kigali is UTC+2 all year, so the date and time there are these. */
 const kigali = (iso: string) => new Date(new Date(iso).getTime() + 2 * 3_600_000);
 /** Browsers and low-cost phones have no Kinyarwanda dates, and quietly show English ones. */
-export const dateText = (locale: Locale, iso: string): string => { const d = kigali(iso); return `${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`; };
+export const dateText = (locale: Locale, iso: string): string => { const d = kigali(iso); return `${d.getUTCDate()} ${monthsOf(locale)[d.getUTCMonth()]}`; };
 /** A chosen day and time, always in Kigali time. */
 export const momentText = (locale: Locale, iso: string): string => { const d = kigali(iso); const day = dayName(locale, d.getUTCDay() || 7); return `${locale === 'en' ? day : day.toLowerCase()} ${dateText(locale, iso)}, ${d.toISOString().slice(11, 16)}`; };
-export const monthText = (locale: Locale, month: string): string => `${MONTHS[locale][Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+export const monthText = (locale: Locale, month: string): string => `${monthsOf(locale)[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
 /** The name of one bar: a day, or a month when all time is shown. */
 export const barText = (locale: Locale, from: string, period: 'week' | 'month' | 'all'): string => period === 'all' ? monthText(locale, from.slice(0, 7)) : dateText(locale, `${from}T10:00:00Z`);
 /** A day and time that reads the same in every language, for alerts: 29/12, 10:00. */

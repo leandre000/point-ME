@@ -101,6 +101,11 @@ describe('hoursText', () => {
   });
 });
 
+it('a language this release does not know yet gives English dates, not an error', () => {
+  const later = 'sw' as unknown as 'en';
+  expect(momentText(later, '2026-12-28T08:00:00Z')).toContain('December'); expect(hoursText(later, { opensAt: '08:00', closesAt: '17:30', days: [1] })).toContain('onday');
+});
+
 describe('progress line', () => {
   it('follows the real job states', () => { expect([jobStep({ status: 'open', offerCount: 0 }), jobStep({ status: 'open', offerCount: 2 }), jobStep({ status: 'matched', offerCount: 2 }), jobStep({ status: 'completed', offerCount: 2 })]).toEqual([0, 1, 2, 3]); });
   it('shows nothing for a job that ended another way', () => { for (const status of ['cancelled', 'expired', 'disputed'] as const) expect(jobStep({ status, offerCount: 1 })).toBeNull(); });
