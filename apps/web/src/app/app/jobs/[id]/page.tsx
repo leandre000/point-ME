@@ -1,10 +1,11 @@
 'use client';
-import { etaText, formatRwf, momentText, priceParts, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
+import { etaText, formatRwf, getCategory, momentText, priceParts, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
 import Link from 'next/link';
 import { use, useEffect, useRef, useState } from 'react';
 import { JobGone } from '@/components/job-gone';
 import { Icon } from '@/components/icon';
 import { OfferForm } from '@/components/offer-form';
+import { SaveJob } from '@/components/save-job';
 import { Arrive } from '@/components/site/motion';
 import { ErrorNote, Notice, Person, PhotoStrip, Pim, STATUS, useAction, useApi, Waiting } from '@/components/ui';
 import { VoicePlayer, VoiceRecorder } from '@/components/voice';
@@ -113,7 +114,7 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
   return (
     <div className="grid gap-5">
       {loadError && <ErrorNote code={loadError} />}{failed.photo === 'failed' && client && <Notice>{t('photoFailed')}</Notice>}{failed.voice === 'failed' && client && !job.voice && <Notice>{t('voiceFailed')}</Notice>}
-      <section className="card grid gap-4"><div><p className="text-sm text-quiet">{job.area}. {t(STATUS[job.status])}</p><h1 className="mt-1 text-4xl break-words">{job.title}</h1></div>
+      <section className="card grid gap-4"><div><p className="text-sm text-quiet">{client ? '' : `${getCategory(job.category).label[locale]}. `}{job.area}{!client && job.distanceKm !== null && `, ${t('kmAway', { km: job.distanceKm })}`}. {t(client || job.status !== 'open' ? STATUS[job.status] : job.urgency === 'now' ? 'neededNow' : job.urgency === 'today' ? 'neededToday' : 'flexible')}</p><h1 className="mt-1 text-4xl break-words">{job.title}</h1></div>
         {job.description && job.description !== job.title && <p className="break-words text-quiet">{job.description}</p>}
         <div><p className="font-display text-3xl font-bold">{formatRwf(job.agreedPrice ?? job.suggestedPrice)}</p>{agreed && <p className="text-quiet">{t('priceParts', agreed)}</p>}</div>
         {job.startsAt && <p className="flex items-center gap-2 font-semibold"><Icon name="calendar" className="text-accent" />{t('startsOn', { when: momentText(locale, job.startsAt) })}</p>}
@@ -129,6 +130,7 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
         {job.offers.length ? <h2 className="text-3xl">{t('chooseWho')}</h2> : <div className="card py-10 text-center" role="status"><Pim /><h2 className="mt-3 text-2xl">{t('asking')}</h2><p className="mt-2 text-quiet">{t('askingHint')}</p></div>}
         {job.offers.map((o, i) => <Arrive key={o.id}><article className="card grid gap-4"><div className="flex flex-wrap items-start justify-between gap-3"><Person p={o.worker} link /><div className="sm:text-right"><p className="font-display text-3xl font-bold">{formatRwf(o.price)}</p>{priceParts(o) && <p className="text-sm">{t('priceParts', priceParts(o)!)}</p>}<p className="text-sm text-quiet">{job.startsAt ? t('startsOn', { when: momentText(locale, job.startsAt) }) : t('hereIn', { eta: etaText(locale, o.etaMinutes) })}</p></div></div>{o.message && <p className="break-words">{o.message}</p>}<button className={`btn ${i === 0 ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => { if (confirm(t('confirmAccept', { name: o.worker.name, price: formatRwf(o.price) }))) void act(`/offers/${o.id}/accept`); }}>{t('accept', { price: formatRwf(o.price) })}</button></article></Arrive>)}
       </section>}
+      {job.role === 'viewer' && job.status === 'open' && me.worker && <div className="grid justify-items-start gap-3"><SaveJob key={String(job.saved)} job={job} onChange={() => void reload()} /></div>}
       {job.status === 'open' && !client && (me.worker ? <section className="card grid gap-4"><h2 className="text-2xl">{t('yourOffer')}</h2>{mine && <Notice tone="info">{t('offerSent')}</Notice>}{me.needsPlan && !mine ? <Notice tone="info">{t('error.PLAN_REQUIRED')} <Link href="/plan" className="font-bold underline">{t('planNeeded')}</Link></Notice> : <OfferForm key={mine?.id ?? 'new'} job={job} onSent={setData} />}</section> : <Link href="/app/work/profile" className="btn btn-main">{t('offerSkills')}</Link>)}
       {job.role === 'viewer' && job.status !== 'open' && <Notice tone="info">{t(job.status === 'cancelled' ? 'cancelledNote' : job.status === 'expired' ? 'expiredNote' : 'notChosen')}</Notice>}
       {job.status === 'matched' && party && <section id="done" className="card grid scroll-mt-4 gap-3"><h2 className="text-2xl">{t('confirmDone')}</h2><p className="text-quiet">{t(mineDone ? 'waitingOther' : 'bothConfirm')}</p>{!mineDone && <button className="btn btn-main" disabled={busy} onClick={() => void act('/done')}>{t('done')}</button>}</section>}
@@ -136,7 +138,7 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
       {job.status === 'completed' && party && (job.reviewedByMe ? <div className="grid gap-3"><Notice tone="info">{t('reviewed')}</Notice>{client && other && <Link href={`/app/new?ask=${other.id}`} className="btn btn-main justify-self-start">{t('askAgain', { name: other.name })}</Link>}</div> : <Review job={job} onSent={setData} />)}
       {party && job.status === 'cancelled' && <Notice tone="info">{t('cancelledNote')}</Notice>}
       {party && job.status === 'expired' && <Notice tone="info">{t('expiredNote')}</Notice>}
-      {client && (job.status === 'cancelled' || job.status === 'expired') && <Link href="/app/new" className="btn btn-main">{t('postAgain')}</Link>}
+      {client && (job.status === 'cancelled' || job.status === 'expired') && <Link href={`/app/new?again=${id}`} className="btn btn-main">{t('postAgain')}</Link>}
       {job.worker && party && live && <Chat job={job} />}
       {party && (job.status === 'matched' || (job.status === 'open' && client)) && <button className="btn btn-line justify-self-start" disabled={busy} onClick={() => { if (confirm(t('confirmCancel'))) void act('/cancel'); }}>{t('cancelJob')}</button>}
       {job.worker && party && job.status !== 'disputed' && <Safety jobId={id} onSent={reload} />}

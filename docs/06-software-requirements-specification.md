@@ -186,6 +186,10 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-113 | A person has an invite link and code. An invite counts after the invited person finishes a first job with somebody else. The list shows who joined, who finished and the points | Must | Tested |
 | FR-114 | Points can become free days for the person or for a worker they hired. Points cannot be spent or given twice, and at most 10 invites a month give points | Must | Tested |
 | FR-115 | Invites are off until the super admin turns them on and sets the values. Doubtful invites wait for staff, who approve or take back with a reason | Must | Tested |
+| FR-116 | A worker narrows nearby jobs by service, distance and time, and keeps jobs for later | Should | Tested |
+| FR-117 | One search finds services and workers in Kinyarwanda, English and French | Must | Tested |
+| FR-118 | A client sees jobs in progress first and can post an earlier job again without typing it | Should | Tested |
+| FR-119 | On a wide screen, my profile and shortcuts are on the left, and progress, verification and one tip on the right | Should | Tested |
 
 ## 4. Quality requirements
 

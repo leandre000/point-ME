@@ -6,7 +6,9 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { IdNotice } from '@/components/id-notice';
+import { JobFilters, type Filters } from '@/components/job-filters';
 import { OfferBox } from '@/components/offer-box';
+import { SaveJob } from '@/components/save-job';
 import { useMapStyle } from '@/components/place';
 import { Button, Card, Empty, ErrorNote, font, Heading, JobCard, Notice, Person, PhotoStrip, ServiceTile, Switcher, T, URGENCY, Waiting } from '@/components/ui';
 import { JobVoice } from '@/components/voice';
@@ -29,15 +31,17 @@ export default function Home() {
   const w = me?.worker;
   const [working, setWorking] = useState(Boolean(w));
   const [here, setHere] = useState<{ lat: number; lng: number }>(KIGALI);
+  const [filters, setFilters] = useState<Filters>({});
   const [skipped, setSkipped] = useState<string[]>([]);
   // Someone who just joined said what they came for.
   useEffect(() => { const to = takeFirst(); if (to) router.push(to); }, [router]);
   // Asking for the position is optional here. Without it the map shows the middle of Kigali.
   useEffect(() => { locate().then(setHere).catch(() => undefined); }, []);
   const from = working && w ? w : here;
-  const q = `lat=${from.lat}&lng=${from.lng}&radiusKm=${working && w ? w.radiusKm : 5}`;
+  const q = `lat=${from.lat}&lng=${from.lng}&radiusKm=${working && w ? filters.km ?? w.radiusKm : 5}`;
+  const narrow = `${filters.service ? `&category=${filters.service}` : ''}${filters.when ? `&when=${filters.when}` : ''}`;
   const mine = useApi<JobView[]>('/jobs/mine');
-  const feed = useApi<JobView[]>(working && w?.isAvailable ? `/jobs/nearby?${q}` : null);
+  const feed = useApi<JobView[]>(working && w?.isAvailable ? `/jobs/nearby?${q}${narrow}` : null);
   const workers = useApi<WorkerNearView[]>(working ? null : `/workers/nearby?${q}`);
   const saved = useApi<PersonView[]>(working ? null : '/me/saved');
   const reload = () => { void mine.reload(); void saved.reload(); void feed.reload(); void workers.reload(); void reloadMe().catch(() => undefined); };
@@ -66,6 +70,7 @@ export default function Home() {
           {me?.needsPlan ? <Notice tone="info">{t('planNeededApp')}</Notice> : null}
           {w ? <IdNotice services={toCheck(w)} idSeen={w.idVerified} /> : null}
           <T v="h2">{t('jobsNear')}</T>
+          {w?.isAvailable ? <JobFilters w={w} value={filters} onChange={setFilters} /> : null}
           {w && !w.isAvailable ? <><T>{t('unavailable')}</T><Button title={t('editWorker')} tone="line" onPress={() => router.push('/worker')} /></> : null}
           {w?.isAvailable && !feed.data ? <Waiting error={feed.error} retry={feed.reload} /> : <ErrorNote code={feed.error} />}
           {top ? <Card key={top.id} style={{ gap: space.md }}>
@@ -73,7 +78,9 @@ export default function Home() {
             <JobVoice key={top.id} job={top} />
             <PhotoStrip jobId={top.id} photos={top.photos} />
             {me?.needsPlan ? <Button title={t('skip')} tone="line" onPress={() => setSkipped([...skipped, top.id])} /> : <OfferBox job={top} onSent={() => void feed.reload()} onSkip={() => setSkipped([...skipped, top.id])} />}
-          </Card> : feed.data ? <Empty title={t('noJobs')}>{t('noJobsHint')}</Empty> : null}
+            <SaveJob key={`${top.id}${top.saved}`} job={top} onChange={() => void feed.reload()} />
+          </Card> : !feed.data ? null : Object.values(filters).some((x) => x !== undefined) ? <><T live>{t('noJobsFilter')}</T><Button title={t('clearFilters')} tone="line" onPress={() => setFilters({})} /></> : <Empty title={t('noJobs')}>{t('noJobsHint')}</Empty>}
+          {fresh.length > 1 ? <><T v="h2">{t('moreJobs')}</T>{fresh.slice(1).map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}</> : null}
           {map}
           {waiting.length ? <><T v="h2">{t('yourOffer')}</T>{waiting.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}</> : null}
         </> : <>
@@ -81,6 +88,7 @@ export default function Home() {
           {mine.data || !mine.error ? <ErrorNote code={mine.error} /> : <Waiting error={mine.error} retry={mine.reload} />}
           <Heading>{t('describe')}</Heading>
           <Button title={t('getHelpNow')} tone="main" onPress={() => router.push('/new')} />
+          <Button title={t('findTitle')} icon="search" tone="line" onPress={() => router.push('/find')} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{TILES.map((x) => <ServiceTile key={x.id} label={x.label[locale]} icon={x.id} onPress={() => router.push({ pathname: '/new', params: { kind: x.id } })} />)}</View>
           {workers.data?.length ? <T v="h2">{t('peopleNear', { n: workers.data.length })}</T> : null}{map}
           {saved.data?.length ? <><T v="h2">{t('savedWorkers')}</T>{saved.data.map((p) => <Card key={p.id}><Person p={p} onPress={() => router.push({ pathname: '/person/[id]', params: { id: p.id } })} /><Button title={t('askAgain', { name: p.name })} tone="line" onPress={() => router.push({ pathname: '/new', params: { ask: p.id } })} /></Card>)}</> : null}

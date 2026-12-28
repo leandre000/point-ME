@@ -1,7 +1,8 @@
 import { Controller, Delete, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Patch, Post, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, atLeast, earningsSchema, type EarningPeriod, type EarningsView, FREE_WORKER_JOBS, getCategory, inServiceArea, knownTo, MAX_SKILLS, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type AdminMatchView, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
+import { approximate, atLeast, earningsSchema, type EarningPeriod, type EarningsView, FREE_WORKER_JOBS, getCategory, inServiceArea, knownTo, MAX_SKILLS, nearbySchema, needsPlan, plain, pushTokenSchema, searchSchema, searchServices, trustLevel, updateMeSchema, workerProfileSchema, type AdminMatchView, type CategoryId, type MeView, type PersonView, type ProfileView, type SearchView, type TrustNeeded, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
 import type { Request } from 'express';
 import { DataSource, In, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
@@ -12,7 +13,7 @@ import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { ADMINS, asRole, keepOneSuperAdmin, roleOf } from '../common/roles.js';
 import { config } from '../config.js';
-import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PointEntry, PushToken, RefreshToken, Review, SavedWorker, ServiceWait, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
+import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PointEntry, PushToken, RefreshToken, Review, SavedJob, SavedWorker, ServiceWait, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
 import { partsOf } from '../profiles/parts.js';
 import { apart } from './blocks.js';
@@ -30,7 +31,10 @@ export const distanceSql = (alias: string) => `6371 * 2 * asin(least(1, sqrt(pow
 /** Cheap index-friendly box applied before the exact distance. */
 export const boxSql = (alias: string) => `${alias}.lat BETWEEN :lat - :r / 111.0 AND :lat + :r / 111.0 AND ${alias}.lng BETWEEN :lng - :r / 110.0 AND :lng + :r / 110.0`;
 
-export interface Nearby { lat: number; lng: number; radiusKm: number; category?: CategoryId }
+export interface Nearby { lat: number; lng: number; radiusKm: number; category?: CategoryId; when?: 'now' | 'today' | 'flexible' }
+/** "Désiré" and "desire" are the same search, like `plain` in the shared package. */
+const bare = (column: string) => `translate(lower(${column}), 'àâäéèêëîïôöùûüç', 'aaaeeeeiioouuuc')`;
+const SEARCH_KM = 15;
 
 @Injectable()
 export class UsersService {
@@ -93,6 +97,22 @@ export class UsersService {
     return (await qb.getMany()).map((w) => ({ ...personView(Object.assign(w.user, { worker: w })), skills: w.skills, ...approximate(w) }));
   }
 
+  /** Services by their words in three languages, and people nearby by service, name or headline. Same rules as the list of people nearby. */
+  async search(viewerId: string, q: { q: string; lat: number; lng: number }): Promise<SearchView> {
+    const services = searchServices(q.q).slice(0, 6);
+    const words = plain(q.q).split(/\s+/).slice(0, 5);
+    const which = (needs: TrustNeeded) => services.filter((c) => c.needs === needs).map((c) => c.id);
+    const text = words.map((_, i) => `(${bare('u.name')} || ' ' || ${bare('w.headline')}) LIKE :w${i}`).join(' AND ');
+    const near = await this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id')
+      .where(boxSql('w')).andWhere(`${distanceSql('w')} <= :r`).andWhere('w."isAvailable" AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND w."userId" <> :viewerId').andWhere(apart(':viewerId', 'w."userId"'))
+      // By service, only people who may answer it today.
+      .andWhere(`((${text}) OR w.skills && CAST(:open AS varchar[]) OR (w."idVerifiedAt" IS NOT NULL AND (w.skills && CAST(:id AS varchar[]) OR (w.skills && CAST(:licence AS varchar[]) AND w.licences && CAST(:licence AS varchar[])))))`)
+      .setParameters({ lat: q.lat, lng: q.lng, r: SEARCH_KM, viewerId, open: which('open'), id: which('id'), licence: which('licence'), ...Object.fromEntries(words.map((w, i) => [`w${i}`, `%${w.replace(/[\\%_]/g, '\\$&')}%`])) })
+      .orderBy(distanceSql('w')).limit(30).getRawMany<{ id: string }>();
+    const found = await this.workers.find({ where: { userId: In(near.map((n) => n.id)) }, relations: { user: true } });
+    return { services: services.map((c) => c.id), workers: near.flatMap((n) => found.filter((w) => w.userId === n.id)).map((w) => ({ ...personView(Object.assign(w.user, { worker: w })), skills: w.skills, ...approximate(w) })) };
+  }
+
   async saved(clientId: string): Promise<PersonView[]> {
     const rows = await this.db.getRepository(SavedWorker).find({ where: { clientId }, relations: { worker: { worker: true } }, order: { createdAt: 'DESC' }, take: 50 });
     return rows.filter((r) => r.worker.worker && !r.worker.suspendedAt).map((r) => personView(r.worker));
@@ -115,12 +135,13 @@ export class UsersService {
 
   /** Data access right: everything we hold that the person gave us. */
   async exportData(id: string) {
-    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers, blocked, requests, idChecks, parts, written, invites, points] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
+    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers, blocked, requests, idChecks, parts, written, invites, points, keptJobs] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
       // The client's exact place belongs to the client, so a worker's copy leaves it out.
       this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id }), this.saved(id), this.db.getRepository(Block).find({ where: { blockerId: id }, relations: { blocked: true } }), this.db.getRepository(SupportTicket).find({ where: { userId: id }, relations: { messages: true }, order: { createdAt: 'ASC', messages: { createdAt: 'ASC' } } }), this.db.getRepository(IdCheck).find({ where: { userId: id }, select: { status: true, wantedAt: true, wish: true, place: true, meetAt: true, createdAt: true }, order: { createdAt: 'ASC' } }), partsOf(this.db, id, true), this.db.getRepository(Endorsement).find({ where: { authorId: id }, select: { relation: true, skills: true, note: true, createdAt: true } }),
       // How many and how far, not who: a name belongs to that person.
-      this.db.getRepository(Invite).find({ where: { inviterId: id }, select: { state: true, createdAt: true, decidedAt: true } }), this.db.getRepository(PointEntry).find({ where: { userId: id }, select: { points: true, kind: true, days: true, createdAt: true } })]);
-    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, savedWorkers: savedWorkers.map((p) => p.name), blocked: blocked.map((b) => b.blocked.name), idChecks, profile: parts, endorsementsWritten: written, invites, points, requests: requests.map((x) => ({ number: x.number, topic: x.topic, email: x.email, status: x.status, createdAt: x.createdAt, messages: x.messages.filter((m) => !m.private).map((m) => ({ from: m.staffId ? 'PointMe' : 'me', body: m.body, createdAt: m.createdAt })) })) };
+      this.db.getRepository(Invite).find({ where: { inviterId: id }, select: { state: true, createdAt: true, decidedAt: true } }), this.db.getRepository(PointEntry).find({ where: { userId: id }, select: { points: true, kind: true, days: true, createdAt: true } }),
+      this.db.getRepository(SavedJob).find({ where: { userId: id }, relations: { job: true } })]);
+    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, savedWorkers: savedWorkers.map((p) => p.name), savedJobs: keptJobs.map((k) => k.job.title), blocked: blocked.map((b) => b.blocked.name), idChecks, profile: parts, endorsementsWritten: written, invites, points, requests: requests.map((x) => ({ number: x.number, topic: x.topic, email: x.email, status: x.status, createdAt: x.createdAt, messages: x.messages.filter((m) => !m.private).map((m) => ({ from: m.staffId ? 'PointMe' : 'me', body: m.body, createdAt: m.createdAt })) })) };
   }
 
   /** Erasure right: identity is removed; job and payment records stay without a name for accounting and safety. */
@@ -149,6 +170,7 @@ export class UsersService {
       await tx.update(Message, { senderId: user.id }, { body: '[deleted]' });
       await tx.update(Job, { askedWorkerId: user.id }, { askedWorkerId: null });
       await tx.delete(SavedWorker, [{ clientId: user.id }, { workerId: user.id }]);
+      await tx.delete(SavedJob, { userId: user.id });
       await tx.delete(ServiceWait, { userId: user.id });
       await tx.delete(IdCheck, { userId: user.id });
       await tx.delete(Experience, { userId: user.id });
@@ -189,6 +211,7 @@ export class UsersController {
   /** On sign-out, so the next person on this phone does not get these alerts. */
   @Delete('me/push-tokens') @HttpCode(204) async unpush(@CurrentUser() u: User, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.delete({ token: b.token, userId: u.id }); }
   @Get('workers/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearbyWorkers(u.id, q); }
+  @Get('search') @Throttle({ default: { limit: 40, ttl: 60_000 } }) search(@CurrentUser() u: User, @ZQuery(searchSchema) q: { q: string; lat: number; lng: number }) { return this.svc.search(u.id, q); }
   @Get('people/:id') profile(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.profile(id, u.id); }
   @Get('me/saved') saved(@CurrentUser() u: User) { return this.svc.saved(u.id); }
   @Put('me/saved/:id') @HttpCode(204) save(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.save(u.id, id); }

@@ -75,6 +75,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | invite_rules | The switch and the values | One row at most. No row means off |
 | invites | Who invited whom, state, doubt | A person can be invited once |
 | point_entries | Points given, taken back and used | Rows are only added. The database refuses a change |
+| saved_jobs | Jobs a worker keeps for later | Goes with the account or the job |
 | service_waits | Who wants to know when a service starts near them. Neighbourhood only | Many for each user, 90 days |
 | user_photos | The photo on a profile. Kept like job photos, one for each user | One for each user |
 | blocks | Who blocked whom | Many for each user, until unblocked or the account is deleted |
@@ -130,6 +131,7 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | POST /me/endorsements/:id/show, /hide, POST /endorsements/:id/report | The worker decides what appears. Anyone who sees one can report it |
 | PUT /me/public, GET /public/workers/:slug, /photo | Turn the public page on or off, and read it without signing in |
 | GET /me/invites, POST /me/invites/claim, /me/invites/days, GET /public/invites/:code | My invites, saying who invited me, points into free days, and the first name behind a code |
+| GET /search, GET /me/saved-jobs, PUT and DELETE /me/saved-jobs/:id | Services and people by words, and the jobs a worker keeps. `/jobs/nearby` also takes `when` |
 | GET /admin/checks | Requests and meetings, oldest first |
 | POST /admin/checks/:id/book, /cancel | Agree a time and place, or cancel with a reason |
 | GET, POST /admin/places, POST /admin/places/:id | Meeting places. Only the super admin changes them |

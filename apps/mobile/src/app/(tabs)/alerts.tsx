@@ -24,7 +24,7 @@ export default function Alerts() {
   };
   const sections = [{ title: t('today'), data: list.filter((a) => isToday(a.createdAt)) }, { title: t('jobsEarlier'), data: list.filter((a) => !isToday(a.createdAt)) }].filter((s) => s.data.length);
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}><SectionList sections={sections} keyExtractor={(a) => a.id} stickySectionHeadersEnabled={false} contentContainerStyle={{ padding: space.lg, gap: 12 }} refreshing={false} onRefresh={() => void reload()}
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}><SectionList sections={sections} keyExtractor={(a) => a.id} stickySectionHeadersEnabled={false} contentContainerStyle={{ padding: space.md, gap: 12 }} refreshing={false} onRefresh={() => void reload()}
       ListHeaderComponent={<View style={{ gap: 12 }}><Heading>{t('alerts')}</Heading>{list.some((a) => !a.read) ? <Button title={t('markAllRead')} icon="check" tone="line" busy={all.busy} onPress={() => void all.run(async () => { await api('POST', '/alerts/read'); await Promise.all([reload(), reloadMe()]); })} /> : null}{data ? <ErrorNote code={all.error ?? error} /> : null}</View>}
       ListEmptyComponent={data ? <Empty title={t('alerts')}>{t('noAlerts')}</Empty> : <Waiting error={error} retry={reload} />}
       renderSectionHeader={({ section }) => <T v="h2" style={{ marginTop: space.sm }}>{section.title}</T>}

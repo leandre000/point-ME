@@ -156,3 +156,7 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-113 | Must | Done, switched off | `api/src/invites`, `web/src/app/app/invite`, `web/src/app/i`, `mobile/src/app/invite.tsx` | API: invites. Browser: invites. Phone: `worker.yaml` |
 | FR-114 | Must | Done, switched off | `api/src/invites/invites.ts`, `addDays` in `api/src/billing/billing.ts` | API: invites. Browser: invites |
 | FR-115 | Must | Done | `api/src/invites/invites.ts`, `web/src/app/admin/invites` | API: invites, staff rules. Browser: invites |
+| FR-116 | Should | Done | `api/src/jobs/jobs.ts`, `web/src/app/app/work`, `mobile/src/components/job-filters.tsx` | API: layout. Browser: finding work. Phone: `worker.yaml` |
+| FR-117 | Must | Done | `search` in `api/src/users/users.ts`, `web/src/app/app/find`, `mobile/src/app/find.tsx` | API: layout. Browser: finding work. Phone: `client.yaml` |
+| FR-118 | Should | Done | `web/src/app/app/page.tsx`, `mobile/src/app/(tabs)/jobs.tsx` | Browser: finding work |
+| FR-119 | Should | Done | `web/src/components/sides.tsx` | Browser: finding work |

@@ -378,6 +378,73 @@ test('invites: closed at first, then a code is used, a first job gives points, a
   }
 });
 
+test('finding work and workers: filters, saved jobs, a search in three languages, post again, and three columns', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const id = (n: string) => value(`SELECT id FROM users WHERE "loginEmail" = '${mail(n)}'`);
+  const mia = await person(browser, '+250788300006', 'Mia Member');
+  const tom = await person(browser, '+250788300008', 'Tom Target');
+  try {
+    await becomeWorker(tom);
+    sql(`INSERT INTO jobs ("clientId", category, title, description, "suggestedPrice", urgency, status, area, lat, lng, "expiresAt") SELECT '${id('6')}', 'plumbing', x.title, 'Water everywhere', 7000, x.urgency, x.status, 'Layout Street', w.lat, w.lng, now() + interval '5 hours' FROM worker_profiles w, (VALUES ('Layout job now', 'now', 'open'), ('Layout job later', 'flexible', 'open'), ('Layout job over', 'today', 'cancelled')) AS x(title, urgency, status) WHERE w."userId" = '${id('8')}'`);
+    await tom.goto('/app/work');
+    const card = (title: string) => tom.getByRole('listitem').filter({ hasText: title });
+    await expect(card('Layout job later')).toBeVisible();
+    await tom.getByLabel('When').selectOption('now');
+    await expect(card('Layout job later')).toHaveCount(0);
+    await expect(card('Layout job now')).toBeVisible();
+    await card('Layout job now').getByRole('button', { name: 'Save job' }).click();
+    await expect(card('Layout job now').getByRole('button', { name: 'Saved' })).toBeVisible();
+    await tom.getByLabel('Distance').selectOption('1');
+    await look(tom, 'work-filters');
+    await tom.getByRole('button', { name: 'Saved jobs' }).click();
+    await expect(card('Layout job now')).toBeVisible();
+    await expect(card('Layout job later')).toHaveCount(0);
+    await tom.getByRole('link', { name: 'Layout job now' }).click();
+    await expect(tom).toHaveURL(/\/app\/jobs\//);
+    await expect(tom.getByRole('button', { name: /^Saved ?: Layout job now/ })).toBeVisible();
+    await expect(tom.getByRole('heading', { name: 'Your offer' })).toBeVisible();
+    await look(tom, 'work-job');
+
+    // The client: one box for services and people, and an earlier job sent again without typing it twice.
+    await mia.goto('/app');
+    await expect(mia.getByRole('heading', { name: 'Waiting for offers' })).toBeVisible();
+    await mia.goto('/app/find?q=plumber'); // Plumbing needs an ID check, so nobody is promised who may not come.
+    await expect(mia.getByText('No worker for this near you right now.')).toBeVisible();
+    sql(`UPDATE worker_profiles SET "idVerifiedAt" = now() WHERE "userId" = '${id('8')}'`);
+    for (const word of ['amazi', 'plomberie', 'plumber']) {
+      await mia.goto('/app');
+      await mia.getByRole('searchbox').fill(word);
+      await mia.getByRole('button', { name: 'Search' }).click();
+      await expect(mia.getByRole('link', { name: 'Post a job: Plumbing' })).toBeVisible();
+      await expect(mia.getByRole('link', { name: 'Tom Target' })).toBeVisible();
+    }
+    await look(mia, 'find');
+    await mia.getByRole('searchbox').fill('xyzzy');
+    await mia.getByRole('button', { name: 'Search' }).click();
+    await expect(mia.getByText('Nothing found.', { exact: false })).toBeVisible();
+    await mia.goto('/app');
+    await mia.getByRole('link', { name: /^Post it again ?: Layout job over/ }).click();
+    await expect(mia.getByLabel('Describe it in your own words')).toHaveValue('Water everywhere');
+    await mia.getByRole('button', { name: 'Continue' }).click();
+    await expect(mia.getByLabel('Neighbourhood')).toHaveValue('Layout Street');
+
+    await tom.setViewportSize({ width: 1280, height: 900 });
+    await tom.goto('/app/work');
+    await expect(tom.getByRole('complementary', { name: 'Shortcuts' }).getByRole('link', { name: 'Get verified' })).toBeVisible();
+    await expect(tom.getByRole('complementary', { name: 'Good to know' })).toBeVisible();
+    await expect(card('Layout job later')).toBeVisible();
+    await look(tom, 'work-wide');
+    await mia.setViewportSize({ width: 1280, height: 900 });
+    await mia.goto('/app');
+    await expect(mia.getByRole('complementary', { name: 'Shortcuts' })).toBeVisible();
+    await look(mia, 'home-wide');
+    await mia.goto('/app/new'); // A form keeps the whole attention.
+    await expect(mia.getByRole('complementary', { name: 'Shortcuts' })).toHaveCount(0);
+  } finally {
+    sql(`DELETE FROM jobs WHERE title LIKE 'Layout job%'; DELETE FROM worker_profiles WHERE "userId" = '${id('8')}'`);
+  }
+});
+
 test('get verified: a worker asks for a time, staff agree a place, and the check is recorded', async ({ browser }) => {
   test.setTimeout(150_000);
   const w = await person(browser, '+250788300008', 'Tom Target');

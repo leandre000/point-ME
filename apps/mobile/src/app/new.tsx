@@ -1,7 +1,7 @@
 import { formatRwf, fromKigali, getCategory, isCategory, MAX_PHOTOS, radius, space, toKigali, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Image, Linking, View } from 'react-native';
 import { PlacePicker, type Spot } from '@/components/place';
 import { ServiceField, ServicePicker } from '@/components/service-picker';
@@ -23,9 +23,11 @@ export default function Page() { return <NeedsContact><NewJob /></NeedsContact>;
 
 function NewJob() {
   const router = useRouter();
-  const { ask, kind } = useLocalSearchParams<{ ask?: string; kind?: string }>();
+  const { ask, again, kind } = useLocalSearchParams<{ ask?: string; again?: string; kind?: string }>();
+  const before = useApi<JobView>(again ? `/jobs/${again}` : null).data;
+  const known = kind ?? before?.category;
   // Named in the help assistant. The person still says what they need in their own words.
-  const named = kind && isCategory(kind) ? getCategory(kind) : undefined;
+  const named = known && isCategory(known) ? getCategory(known) : undefined;
   const { t, locale, date } = useSession();
   const asked = useApi<ProfileView>(ask ? `/people/${ask}` : null).data;
   const [day, setDay] = useState('');
@@ -46,9 +48,15 @@ function NewJob() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [waiting, setWaiting] = useState(false);
   const near = useApi<WorkerNearView[]>(draft && spot ? `/workers/nearby?lat=${spot.lat}&lng=${spot.lng}&radiusKm=5&category=${draft.category}` : null).data;
+  const filled = useRef(false);
+  useEffect(() => {
+    if (filled.current || before?.role !== 'client') return;
+    filled.current = true;
+    setText((before.description || before.title).slice(0, 500)); setArea(before.area); setSpot({ lat: before.lat, lng: before.lng }); setSpoken(before.category);
+  }, [before]);
   // The same key goes out when "Send" is pressed again after a dropped connection, so the job is made once.
   const requestKey = useRef('');
-  const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', onlyVoice ? { category: spoken } : { text: words, ...(named ? { category: named.id } : {}) }); setDraft(onlyVoice ? { ...d, title: voiceTitle(d.category) } : d); setPrice(Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
+  const read = () => run(async () => { const d = await api<JobDraft>('POST', '/ai/draft-job', onlyVoice ? { category: spoken } : { text: words, ...(named ? { category: named.id } : {}) }); setDraft(onlyVoice ? { ...d, title: voiceTitle(d.category) } : d); setPrice(filled.current && before ? before.suggestedPrice : Math.round((d.priceMin + d.priceMax) / 1000) * 500); requestKey.current = newKey(); });
   if (!draft) return (
     <Form key="ask" contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
       <T v="title">{t('describe')}</T>{asked ? <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice> : null}{named ? <Notice tone="info">{named.label[locale]}</Notice> : null}<Field label={t('ownWords')} value={text} onChangeText={setText} multiline maxLength={500} style={{ minHeight: 140, textAlignVertical: 'top' }} placeholder={t('describeHint')} autoFocus />
