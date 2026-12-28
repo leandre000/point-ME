@@ -8,11 +8,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Test site.*|Urubuga rw.igerageza.*|Site de test.*", timeout: 90000 }
 - tapOn: { below: "Email address|Aderesi ya imeyili|Adresse e-mail" }
 - inputText: "client@pointme.test"
-- retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
-    maxRetries: 2
-    commands:
-      - tapOn: "Email address|Aderesi ya imeyili|Adresse e-mail"
-      - tapOn: "Send code|Ohereza kode|Envoyer le code"
+- pressKey: Enter # Sends the code, like the key on a real keyboard. The other flows press the button.
 - extendedWaitUntil: { visible: "Enter your code|Andika kode yawe|Entrez votre code", timeout: 90000 }
 - inputText: ${CODE}
 - tapOn: "Enter your code|Andika kode yawe|Entrez votre code"

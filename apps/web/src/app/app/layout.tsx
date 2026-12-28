@@ -3,7 +3,7 @@ import type { IconName, MeView } from '@pointme/shared';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { HelpButton } from '@/components/help/button';
+import { AskPim } from '@/components/help/ask-pim';
 import { Icon } from '@/components/icon';
 import { ErrorNote, Logo, OfflineBar, Pim, SandboxBar, useAction, useApi, Waiting, WakingNote } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -31,7 +31,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="min-h-dvh bg-background">
         <OfflineBar /><SandboxBar /><WakingNote />
         <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-5 py-3"><Link href="/app" aria-label={t('home')}><Logo /></Link><div className="flex min-w-0 max-w-full items-center gap-2"><HelpButton round signedIn /><LanguagePicker /></div></div>
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-5 py-3"><Link href="/app" aria-label={t('home')}><Logo /></Link><div className="flex min-w-0 max-w-full items-center gap-2"><LanguagePicker /></div></div>
           {me?.name && <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-3" aria-label="PointMe">
             {links.map(([href, label, icon, active]) => { const here = href === '/app/account' ? path.startsWith(href) : path === href; return <Link key={href} href={href} aria-current={here ? 'page' : undefined} className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-b-4 px-1 py-1 text-center text-xs font-semibold sm:min-h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${here ? 'border-action text-accent' : 'border-transparent text-quiet hover:text-ink'}`}><Icon name={here ? active : icon} />{label}{href === '/app/alerts' && me.unreadAlerts > 0 && <span className="rounded-full bg-urgent px-1.5 text-xs text-surface max-sm:absolute max-sm:top-0.5 max-sm:left-[calc(50%+4px)]">{me.unreadAlerts}</span>}</Link>; })}
             {(me.isAdmin || (me.role && me.role !== 'member')) && <Link href="/admin" className="flex min-h-12 shrink-0 items-center px-3 text-sm font-semibold text-quiet">Admin</Link>}
@@ -46,7 +46,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </form>
             : joined ? <Welcome onChoose={() => setJoined(false)} /> : children}
         </main>
-        <footer className="pb-8 text-center"><Link href="/contact" className="inline-flex min-h-11 items-center px-3 text-sm text-quiet underline underline-offset-4">{t('contactSupport')}</Link></footer>
+        {me?.name && !joined && <AskPim />}
+        <footer className="pb-24 text-center"><Link href="/contact" className="inline-flex min-h-11 items-center px-3 text-sm text-quiet underline underline-offset-4">{t('contactSupport')}</Link></footer>
       </div>
     </MeContext>
   );

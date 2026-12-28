@@ -1,10 +1,11 @@
 import { formatRwf, getCategory, jobStep, radius, space, type IconName, type JobStatus, type JobView, type MessageKey, type PersonView } from '@pointme/shared';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type TextInputProps, type TextStyle, type ViewInstance, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import { faceSource, photoSource } from '@/lib/api';
 import { useColors } from '@/lib/look';
+import { useKeepClear } from '@/lib/pim';
 import { useSession } from '@/lib/session';
 import { useRouter } from 'expo-router';
 import { Icon, IconTile } from './icon';
@@ -31,17 +32,21 @@ export function Button({ title, icon, mark, onPress, tone = 'dark', busy, disabl
   const still = useReducedMotion();
   const press = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const c = useColors();
+  const own = useRef<ViewInstance>(null);
+  useKeepClear(own);
   const [bg, fg] = [c[tones[tone][0]], c[tones[tone][1]]];
   return (
     <Animated.View style={[press, style]}>
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={() => { if (tone === 'main') tick(); onPress(); }} onPressIn={() => { if (!still) scale.value = withTiming(0.97, { duration: 100 }); }} onPressOut={() => { scale.value = withTiming(1, { duration: 140 }); }}
+      <Pressable ref={own} accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={() => { if (tone === 'main') tick(); onPress(); }} onPressIn={() => { if (!still) scale.value = withTiming(0.97, { duration: 100 }); }} onPressOut={() => { scale.value = withTiming(1, { duration: 140 }); }}
         style={[s.button, { backgroundColor: bg, opacity: disabled ? 0.45 : 1 }, tone === 'line' && { borderWidth: 1, borderColor: c.edge }]}>{busy ? <ActivityIndicator color={fg} /> : <>{mark}{icon ? <Icon name={icon} color={fg} /> : null}<Text style={{ fontFamily: font.bold, fontSize: 16, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}</Pressable>
     </Animated.View>
   );
 }
 export function Field({ label, style, ...p }: TextInputProps & { label: string }) {
   const c = useColors();
-  return <View style={{ gap: space.sm }}><T v="strong">{label}</T><TextInput accessibilityLabel={label} placeholderTextColor={c.quiet} selectionColor={c.accent} style={[s.field, { borderColor: c.edge, color: c.text, backgroundColor: c.surface }, style]} {...p} /></View>;
+  const own = useRef<ViewInstance>(null);
+  useKeepClear(own);
+  return <View ref={own} collapsable={false} style={{ gap: space.sm }}><T v="strong">{label}</T><TextInput accessibilityLabel={label} placeholderTextColor={c.quiet} selectionColor={c.accent} style={[s.field, { borderColor: c.edge, color: c.text, backgroundColor: c.surface }, style]} {...p} /></View>;
 }
 /** A scrolling form. When the keyboard opens, the box being typed in and the button under it move above it: Android does not do that by itself. */
 export function Form({ children, view, ...p }: ScrollViewProps & { /** To scroll to a part of the form. */ view?: RefObject<ScrollViewInstance | null> }) {
@@ -112,14 +117,14 @@ export function Face({ id, name, photo, size = 46 }: { id: string; name: string;
   return photo ? <Image source={faceSource(id, photo)} accessible={false} style={[round, { backgroundColor: c.line }]} />
     : <View style={[s.avatar, round, { backgroundColor: c.action }]}><Text style={{ fontFamily: font.display, fontSize: size * 0.4, color: c.onAction }}>{name.slice(0, 1)}</Text></View>;
 }
-/** The way to a person, at the top of every screen. */
+/** The way to a person, at the top of forms and chats, where the floating button steps aside. */
 export function SupportMark() {
   const c = useColors();
   const router = useRouter();
   const { t } = useSession();
   return <Pressable accessibilityRole="button" accessibilityLabel={t('contactSupport')} hitSlop={6} onPress={() => router.push('/contact')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" color={c.quiet} /></Pressable>;
 }
-export const Heading = ({ children }: { children: string }) => <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}><T v="title" style={{ flex: 1 }}>{children}</T><SupportMark /></View>;
+export const Heading = ({ children }: { children: string }) => <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}><T v="title" style={{ flex: 1 }}>{children}</T></View>;
 /** One line of a list that opens a screen. */
 export function Row({ icon, label, hint, onPress }: { icon: IconName; label: string; hint?: string; onPress: () => void }) {
   const c = useColors();

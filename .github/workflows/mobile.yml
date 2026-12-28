@@ -15,7 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 100
     env:
-      EXPO_PUBLIC_API_URL: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
+      # A pull request is tested with its own server, which runs beside the emulator. What is published uses the test site.
+      EXPO_PUBLIC_API_URL: ${{ github.event_name == 'pull_request' && 'http://10.0.2.2:4000' || vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -28,6 +29,12 @@ jobs:
       - run: pnpm --filter @pointme/shared build
       - run: pnpm exec expo prebuild --platform android --no-install
         working-directory: apps/mobile
+      # Android refuses a server without https. Only the build that talks to the server beside the emulator may use one.
+      - if: github.event_name == 'pull_request'
+        working-directory: apps/mobile/android/app/src/main
+        run: |
+          sed -i -E 's/ android:usesCleartextTraffic="[^"]*"//; s/<application /<application android:usesCleartextTraffic="true" /' AndroidManifest.xml
+          grep -c 'usesCleartextTraffic="true"' AndroidManifest.xml
       # arm64 and arm cover phones, x86_64 covers the emulator test below. A pull request only needs the emulator.
       # The first setting packs the app's own libraries, so the download costs people less data. Google Play does this by itself.
       - run: ./gradlew assembleRelease -Pexpo.useLegacyPackaging=true --no-daemon --build-cache -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease -PreactNativeArchitectures=$ARCHS -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
@@ -68,13 +75,37 @@ jobs:
           gh release upload android-test pointme-test.apk --clobber
   emulator:
     needs: apk
-    concurrency: { group: live-test-accounts, cancel-in-progress: false, queue: max } # Two runs would sign in as the same people.
+    # On the test site two runs would sign in as the same people. A pull request has its own people.
+    concurrency: { group: "${{ github.event_name == 'pull_request' && format('own-server-{0}', github.ref) || 'live-test-accounts' }}", cancel-in-progress: false, queue: max }
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: pointme, POSTGRES_PASSWORD: pointme, POSTGRES_DB: pointme_phone }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U pointme" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v6
         with: { name: pointme-android }
+      - if: github.event_name == 'pull_request'
+        uses: pnpm/action-setup@v6
+      - if: github.event_name == 'pull_request'
+        uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - if: github.event_name == 'pull_request'
+        name: Start this pull request's own server
+        env: { DATABASE_URL: "postgres://pointme:pointme@localhost:5432/pointme_phone" } # Lives as long as this job.
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @pointme/shared --filter @pointme/api build
+          export JWT_SECRET=$(openssl rand -hex 32) OTP_PEPPER=$(openssl rand -hex 16)
+          pnpm --filter @pointme/api migration:run:prod
+          (cd apps/api && node dist/db/seed.js)
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/mobile/e2e/people.sql
+          SANDBOX_CODE=246810 SANDBOX_EMAILS=staff@pointme.test,client@pointme.test,worker@pointme.test,worker2@pointme.test GOOGLE_CLIENT_ID=not-real GOOGLE_CLIENT_SECRET=not-real PORT=4000 nohup pnpm --filter @pointme/api start > api.log 2>&1 &
+          for i in $(seq 60); do curl -sf localhost:4000/health/ready && exit 0; sleep 1; done; cat api.log; exit 1
       - name: Let the emulator use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -82,13 +113,15 @@ jobs:
           curl -Ls "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - uses: reactivecircus/android-emulator-runner@v2
-        env: { CODE: "${{ secrets.STAGING_SANDBOX_CODE }}" }
+        env: { CODE: "${{ github.event_name == 'pull_request' && '246810' || secrets.STAGING_SANDBOX_CODE }}", API_URL: "${{ github.event_name == 'pull_request' && 'http://localhost:4000' || '' }}" }
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_4a
           script: bash apps/mobile/e2e/run.sh
+      - if: failure() && github.event_name == 'pull_request'
+        run: tail -n 60 api.log
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: android-screens, path: "shots/*.png", retention-days: 7 }

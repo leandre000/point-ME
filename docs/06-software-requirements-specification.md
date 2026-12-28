@@ -173,6 +173,8 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-100 | The owner can make plans free for a time. Then every worker may send offers, and no payment is taken | Should | Tested, off |
 | FR-101 | A person chooses White, Green or Dark after signing in. White is the start for everyone | Should | Tested |
 | FR-102 | Opening an alert, in the list or from the phone, leads to what it is about and marks it as read. All can be marked as read at once | Must | Tested |
+| FR-103 | After signing in, one button "Ask Pim" opens help from every screen. It is hidden in chats and forms, and never covers a button, the keyboard or the bottom bar | Should | Tested |
+| FR-104 | Pim suggests three questions that fit the screen, and offers a person. The conversation goes to our team only when the person agrees | Should | Tested |
 
 ## 4. Quality requirements
 

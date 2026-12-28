@@ -164,6 +164,48 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
   }
 });
 
+test('ask Pim: one button after sign-in, away from forms, fitting questions, and a person when asked', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const p = await person(browser, '+250788300008', 'Tom Target');
+  const open = p.getByRole('button', { name: 'Ask Pim' });
+  await p.goto('/app/account');
+  await expect(open).toBeVisible();
+  await expect(p.getByRole('button', { name: 'Ask a question' })).toHaveCount(0);
+  await look(p, 'ask-pim-button');
+  await p.goto('/app/new'); // A form: the button steps aside.
+  await expect(p.locator('main form')).toBeVisible();
+  await expect(open).toHaveCount(0);
+
+  await p.goto('/app/account/settings');
+  await open.click();
+  const chat = p.getByRole('dialog');
+  await expect(chat.getByRole('button', { name: 'How do I block someone?' })).toBeVisible();
+  await expect(chat.getByText(/\bAI\b/)).toHaveCount(0);
+  await look(p, 'ask-pim-panel');
+  const ask = async (q: string) => { await chat.getByRole('textbox').fill(q); await chat.getByRole('textbox').press('Enter'); };
+  await ask('there is smoke from the socket');
+  await expect(chat.getByRole('link', { name: 'Call 112' })).toHaveAttribute('href', 'tel:112');
+  await ask('are you a robot?');
+  await expect(chat.getByText('Our team wrote my answers')).toBeVisible();
+  await ask('I lost my phone');
+  await expect(chat.getByText('The lost phone is signed out at once', { exact: false })).toBeVisible();
+  await look(p, 'ask-pim-answer');
+
+  // The conversation goes along only after the person ticks the box.
+  let sent = '';
+  p.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/support')) sent = r.postData() ?? ''; });
+  await chat.getByRole('button', { name: 'Talk to a person' }).last().click();
+  await expect(chat.getByRole('checkbox', { name: 'Send this conversation too' })).not.toBeChecked();
+  await chat.getByLabel('Your message').fill('Please help me sign out everywhere.');
+  await chat.getByRole('checkbox', { name: 'Send this conversation too' }).check();
+  await look(p, 'ask-pim-person');
+  await chat.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(chat.getByText(/We have your request: PM-\d{4}/)).toBeVisible();
+  expect(JSON.parse(sent)).toMatchObject({ topic: 'safety', message: expect.stringContaining('- I lost my phone') as unknown });
+  await chat.getByRole('link', { name: 'My requests' }).click();
+  await expect(p.getByText('Please help me sign out everywhere.')).toBeVisible();
+});
+
 test('support: a visitor writes without an account, staff answer, and a member finds the answer', async ({ browser, page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(PHONE);
@@ -319,6 +361,22 @@ test('a sleeping server: a note explains the wait, and what was typed stays', as
   await expect(page.getByText('Try again in a moment.')).toBeVisible();
   await expect(page.getByText('This can take a minute.')).toBeHidden();
   await expect(page.getByLabel('Email address')).toHaveValue('someone@pointme.test');
+});
+
+test('a slow phone: what is typed before the page is ready stays, and the button waits', async ({ page }) => {
+  await page.route('**/_next/static/**/*.js', async (route) => { await new Promise((r) => { setTimeout(r, 3000); }); await route.continue(); });
+  await page.goto('/login?lang=en', { waitUntil: 'commit' });
+  await page.getByLabel('Email address').fill('early@pointme.test');
+  await expect(page.getByRole('button', { name: 'Send code' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Send code' })).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByLabel('Email address')).toHaveValue('early@pointme.test');
+  const sent = page.waitForRequest('**/api/auth/otp');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ email: 'early@pointme.test' });
+  await page.goto('/contact?lang=en', { waitUntil: 'commit' });
+  await page.getByLabel('Your message').fill('I cannot sign in on my old phone.');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByLabel('Your message')).toHaveValue('I cannot sign in on my old phone.');
 });
 
 test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {

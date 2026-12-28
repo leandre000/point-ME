@@ -1,15 +1,15 @@
 'use client';
-import type { MeView, SiteView } from '@pointme/shared';
-import { useEffect, useState, type ReactNode } from 'react';
+import { askUntilAnswered, type MeView, type SiteView } from '@pointme/shared';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/me';
-import { ErrorNote, useAction } from './ui';
+import { ErrorNote, useAction, useEarlyForm } from './ui';
 
 /** Whether Google is switched on. Off until the server answers, so no button appears that cannot work. Email is always there. */
 export function useSite(): SiteView {
   const [site, setSite] = useState<SiteView>({ sandbox: false });
-  useEffect(() => { void api<SiteView>('GET', '/site', undefined, { quiet: true }).then(setSite).catch(() => undefined); }, []);
+  useEffect(() => askUntilAnswered(() => api<SiteView>('GET', '/site', undefined, { quiet: true }), setSite), []);
   return site;
 }
 
@@ -23,6 +23,8 @@ export function CodeForm({ add = false, onSent, onDone }: { add?: boolean; onSen
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [wait, setWait] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  const ready = useEarlyForm(form, { email: setTo });
   useEffect(() => { if (!wait) return; const id = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(id); }, [wait]);
   const show = (on: boolean) => { setSent(on); setCode(''); onSent?.(on); };
   const ask = async () => { await api('POST', add ? '/me/contact' : '/auth/otp', { email: to, locale }); setWait(WAIT); show(true); };
@@ -32,12 +34,12 @@ export function CodeForm({ add = false, onSent, onDone }: { add?: boolean; onSen
     await onDone();
   });
   return (
-    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+    <form ref={form} className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       {/* A pasted code may hold a space or a dash, so the length is cut after cleaning, not by the browser. */}
       {sent ? <div key="code" className="grid gap-2"><label className="grid gap-2 font-medium"><span className="break-words">{t('codeSent', { to })}</span><input className="field text-2xl tracking-[.3em]" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus required /></label><p className="text-sm text-quiet">{t('codeSpam')}</p></div>
-        : <label key="email" className="grid gap-2 font-medium">{t('emailAddress')}<input className="field" type="email" autoComplete="email" maxLength={254} value={to} onChange={(e) => setTo(e.target.value)} required /></label>}
+        : <label key="email" className="grid gap-2 font-medium">{t('emailAddress')}<input className="field" type="email" name="email" autoComplete="email" maxLength={254} value={to} onChange={(e) => setTo(e.target.value)} required /></label>}
       <ErrorNote code={error} />
-      <button className="btn btn-main" disabled={busy}>{busy ? t('loading') : t(!sent ? 'sendCode' : add ? 'confirmCode' : 'signIn')}</button>
+      <button className="btn btn-main" disabled={busy || !ready}>{busy ? t('loading') : t(!sent ? 'sendCode' : add ? 'confirmCode' : 'signIn')}</button>
       {sent && <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm font-medium">
         <button type="button" className="min-h-11 text-accent" onClick={() => { show(false); setError(null); }}>{t('otherEmail')}</button>
         {wait ? <span className="text-quiet">{t('sendAgainIn', { n: wait })}</span> : <button type="button" className="min-h-11 text-accent" disabled={busy} onClick={() => void run(ask)}>{t('sendAgain')}</button>}

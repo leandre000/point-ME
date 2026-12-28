@@ -51,6 +51,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Work done through PointMe", timeout: 30000 }
 - takeScreenshot: 16-own-profile
 - back
+- scrollUntilVisible: { element: "Privacy and data", centerElement: true }
 - tapOn: "Privacy and data"
 - extendedWaitUntil: { visible: "Who sees what", timeout: 20000 }
 - takeScreenshot: 17-privacy
