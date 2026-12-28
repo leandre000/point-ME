@@ -20,7 +20,7 @@ appId: rw.pointme.app
 - tapOn: "Sign in"
 - extendedWaitUntil: { visible: "Jobs near you", timeout: 60000 }
 - takeScreenshot: iphone-worker-home
-- scrollUntilVisible: { element: "Accept RWF 6,000" }
+- scrollUntilVisible: { element: "Accept RWF 6,000", centerElement: true } # Not behind the bar at the bottom.
 - waitForAnimationToEnd
 - tapOn: "Accept RWF 6,000"
 - extendedWaitUntil: { notVisible: "Accept RWF 6,000", timeout: 30000 }

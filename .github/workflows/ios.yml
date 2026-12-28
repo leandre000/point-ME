@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 110
     env:
       EXPO_PUBLIC_API_URL: http://localhost:4000
+      EXPO_PUBLIC_ALERT_TEST: ask # Never set for a build that people get.
       # The first start of a simulator on a busy free Mac can take minutes.
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
     steps:
