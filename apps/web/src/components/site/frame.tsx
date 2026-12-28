@@ -6,16 +6,16 @@ import { Logo, SandboxBar } from '@/components/ui';
 import { LanguagePicker } from '@/lib/i18n';
 import { site } from './text';
 
-export function SiteHeader({ l, dark = false }: { l: Locale; dark?: boolean }) {
+export function SiteHeader({ l }: { l: Locale }) {
   return (
-    <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-5 py-4 sm:py-5">
-      <Link href="/" aria-label={t(l, 'home')}><Logo light={dark} /></Link>
+    <header className="border-b border-on-bar/12 bg-bar text-on-bar"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-5 py-3">
+      <Link href="/" aria-label={t(l, 'home')}><Logo /></Link>
       <nav className="flex min-w-0 items-center sm:gap-3" aria-label={t(l, 'menu')}>
-        <Link href="/get" aria-label={t(l, 'getApp')} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full font-medium sm:px-4 ${dark ? 'hover:bg-white/10' : 'hover:bg-background'}`}><Icon name="download" className="sm:hidden" /><span className="max-sm:hidden">{t(l, 'getApp')}</span></Link>
-        <LanguagePicker light={dark} refresh compact />
-        <Link href="/login" className={`btn min-h-11 whitespace-nowrap px-4 max-sm:px-2.5 max-sm:text-sm ${dark ? 'border border-white/40 hover:bg-white/10' : 'btn-line'}`}>{t(l, 'signIn')}</Link>
+        <Link href="/get" aria-label={t(l, 'getApp')} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full font-medium hover:bg-on-bar/10 sm:px-4"><Icon name="download" className="sm:hidden" /><span className="max-sm:hidden">{t(l, 'getApp')}</span></Link>
+        <LanguagePicker light refresh compact />
+        <Link href="/login" className={"btn min-h-11 border border-bar-quiet px-4 whitespace-nowrap hover:bg-on-bar/10 max-sm:px-2.5 max-sm:text-sm"}>{t(l, 'signIn')}</Link>
       </nav>
-    </header>
+    </div></header>
   );
 }
 
@@ -28,13 +28,13 @@ export const DownloadButton = ({ l, className = 'btn-main' }: { l: Locale; class
 
 export function SiteFooter({ l }: { l: Locale }) {
   const links: Array<[string, string]> = [[t(l, 'help'), '/help'], [t(l, 'contactSupport'), '/contact'], [t(l, 'privacy'), '/privacy'], [t(l, 'terms'), '/terms'], [site[l].deletion, '/delete-account'], [site[l].security, '/security']];
-  const link = 'inline-flex min-h-11 items-center text-white/80 underline-offset-4 hover:text-white hover:underline';
+  const link = 'inline-flex min-h-11 items-center text-bar-quiet underline-offset-4 hover:text-on-bar hover:underline';
   return (
-    <footer className="bg-pine-deep text-white">
+    <footer className="border-t border-on-bar/12 bg-bar text-on-bar">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-10 gap-y-3 px-5 py-8">
-        <Link href="/" aria-label={t(l, 'home')}><Logo light /></Link>
+        <Link href="/" aria-label={t(l, 'home')}><Logo /></Link>
         <ul className="flex flex-wrap gap-x-6">{links.map(([label, href]) => <li key={href}><Link href={href} className={link}>{label}</Link></li>)}</ul>
-        <ul aria-label={t(l, 'language')} className="flex flex-wrap gap-x-5">{LOCALES.map((x) => <li key={x}><a href={`?lang=${x}`} lang={x} aria-current={x === l ? 'true' : undefined} className={`${link} aria-[current]:font-semibold aria-[current]:text-white`}>{LOCALE_NAMES[x]}</a></li>)}</ul>
+        <ul aria-label={t(l, 'language')} className="flex flex-wrap gap-x-5">{LOCALES.map((x) => <li key={x}><a href={`?lang=${x}`} lang={x} aria-current={x === l ? 'true' : undefined} className={`${link} aria-[current]:font-semibold aria-[current]:text-on-bar`}>{LOCALE_NAMES[x]}</a></li>)}</ul>
       </div>
     </footer>
   );

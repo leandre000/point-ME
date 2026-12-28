@@ -1,11 +1,11 @@
 'use client';
-import { edgesOf, groupPins, ICONS, inServiceArea, MAP_WAIT_MS, mapStyle, nextInGroup, PIN_ZOOM, type IconName, type Pin, type PinGroup } from '@pointme/shared';
+import { edgesOf, groupPins, ICONS, inServiceArea, MAP_WAIT_MS, nextInGroup, PIN_ZOOM, type IconName, type Pin, type PinGroup } from '@pointme/shared';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Map as GlMap, Marker } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { Icon } from './icon';
-import { gestureText, isDark, loadGl } from './map';
+import { gestureText, loadGl, useMapTheme } from './map';
 
 export interface NearPin extends Pin { icon: IconName; label: string }
 export interface Around { lat: number; lng: number; km: number }
@@ -26,6 +26,7 @@ export function NearMap({ pins, chosen, onChoose, me, meLabel, onArea, onFail }:
   const { t } = useT();
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<GlMap | null>(null);
+  const style = useMapTheme(map);
   const [zoom, setZoom] = useState(13);
   const [moved, setMoved] = useState(false);
   const [full, setFull] = useState(false);
@@ -41,7 +42,7 @@ export function NearMap({ pins, chosen, onChoose, me, meLabel, onArea, onFail }:
     void loadGl().then((gl) => {
       if (gone || !box.current) return;
       const at = latest.current.me;
-      live = new gl.Map({ container: box.current, style: mapStyle(isDark()), center: [at.lng, at.lat], zoom: 13, cooperativeGestures: true, locale: gestureText(latest.current.t) });
+      live = new gl.Map({ container: box.current, style: style(), center: [at.lng, at.lat], zoom: 13, cooperativeGestures: true, locale: gestureText(latest.current.t) });
       live.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right');
       const dot = document.createElement('div'); dot.className = 'pm-me'; dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', meLabel); dot.title = meLabel;
       you.current = new gl.Marker({ element: dot }).setLngLat([at.lng, at.lat]).addTo(live);
@@ -53,7 +54,7 @@ export function NearMap({ pins, chosen, onChoose, me, meLabel, onArea, onFail }:
       setMap(live);
     }).catch(fail);
     return () => { gone = true; clearTimeout(wait); live?.remove(); };
-  }, [meLabel]);
+  }, [meLabel, style]);
 
   const now = useRef({ chosen, onChoose });
   useEffect(() => { now.current = { chosen, onChoose }; }, [chosen, onChoose]);

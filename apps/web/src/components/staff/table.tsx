@@ -33,7 +33,7 @@ export function StaffTable<T extends { id: string }>({ name, path, search, colum
   const { data, error, reload } = useApi<T[]>(`${path}?${new URLSearchParams({ ...find, page: String(page) })}`);
   const first = <V,>(set: (v: V) => void) => (v: V) => { set(v); setPage(1); };
   return (
-    <><form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); first(setQ)(text.trim()); }}>
+    <><form method="post" className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); first(setQ)(text.trim()); }}>
       <label className="grid min-w-52 grow gap-2 font-medium">{search}<input className="field" type="search" value={text} onChange={(e) => setText(e.target.value)} maxLength={100} /></label>
       {filter && <label className="grid gap-2 font-medium">{filter.name}<select className="field" value={only} onChange={(e) => first(setOnly)(e.target.value)}>{filter.choices.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>}
       <label className="grid gap-2 font-medium">Order<select className="field" value={sort} onChange={(e) => first(setSort)(e.target.value)}>{sorts.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
