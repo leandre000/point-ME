@@ -49,7 +49,7 @@ jobs:
       - run: ./gradlew assembleRelease -Pexpo.useLegacyPackaging=true --no-daemon --build-cache -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease -PreactNativeArchitectures=$ARCHS -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
         working-directory: apps/mobile/android
         env: { ARCHS: "${{ github.event_name == 'pull_request' && 'x86_64' || 'armeabi-v7a,arm64-v8a,x86_64' }}" }
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with: { name: pointme-android, path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk, retention-days: 30 }
       # What Google Play will read. Fails if a permission we do not use slips in, or the target is too old for new apps.
       - name: Check the package
@@ -70,7 +70,7 @@ jobs:
         run: ./gradlew bundleRelease --no-daemon --build-cache -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
         working-directory: apps/mobile/android
       - if: github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with: { name: pointme-play-bundle, path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab, retention-days: 30 }
   # Only a build that passed the emulator is offered for download.
   download:
@@ -137,5 +137,5 @@ jobs:
       - if: failure() && github.event_name == 'pull_request'
         run: tail -n 60 api.log
       - if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with: { name: android-screens, path: "shots/*.png", retention-days: 7 }
