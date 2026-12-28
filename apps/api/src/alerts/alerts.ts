@@ -1,7 +1,7 @@
 import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
-import { lockText, type AlertType, type AlertView, type Locale, type MessageKey } from '@pointme/shared';
+import { lockText, type AlertType, type AlertView, type MessageKey } from '@pointme/shared';
 import type { Request } from 'express';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { CurrentUser } from '../common/auth.js';
