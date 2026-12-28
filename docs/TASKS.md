@@ -55,9 +55,9 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 3 | Card "Your level" with a checklist, and one next step when all is zero | Built |
 | 4 | "Get verified" page and booking a time and place | Built |
 | 4 | Staff confirm, both are reminded, meeting places set by the super admin | Built. The super admin still has to add the first place |
-| 5 | Profile order, experience, skills, certificates | Open |
-| 5 | Endorsements by private link, approval, hiding, reporting | Open |
-| 5 | Profile strength, public page, privacy, export and deletion | Open |
+| 5 | Profile order, experience, skills, certificates | Built |
+| 5 | Endorsements by private link, approval, hiding, reporting | Built |
+| 5 | Profile strength, public page, privacy, export and deletion | Built |
 | 6 | Invite link and code, points record, badges | Open |
 | 6 | Abuse checks, staff review, the switch (off) | Open |
 | 7 | Three columns on the website, one purpose for each tab in the app | Open |

@@ -100,3 +100,9 @@ Choices made while building without the owner present. Newest last.
 | D94 | The alert about a booked ID check gives the time, not the place | An alert can be read on a locked phone. The place is on the page. |
 | D95 | A meeting place is switched off, never deleted | Meetings that were agreed there keep their place. |
 | D96 | Meetings are deleted 180 days after they end | We need to know that the ID was checked, not where we met. |
+| D97 | An endorsement comes only by the worker's private link, from someone who signed in | A name stands behind the words, and strangers cannot fill a page with praise or insults. |
+| D98 | "Hired on PointMe" is worked out from finished jobs each time it is shown, not stored | It can never say more than the jobs prove. |
+| D99 | Phone numbers, email addresses and links are refused in profiles and endorsements | These texts are open to everyone. The contact number has its own field, for the matched person only. |
+| D100 | The public page is not in search engines and is never cached | A copy would outlive the moment the worker turns it off. |
+| D101 | The public page shows only the first name of an endorser, and no id of anyone | The endorser agreed to be on a profile, not on the open internet. |
+| D102 | The same contact number on both accounts counts as endorsing yourself | It is the cheapest way to fake praise. |
