@@ -43,6 +43,8 @@ appId: rw.pointme.app
 - extendedWaitUntil: { notVisible: "Accept RWF 6,000", timeout: 30000 }
 - runScript: { file: other.js, env: { STEP: clientAccepts } }
 - extendedWaitUntil: { visible: ".*In progress", timeout: 30000 } # Arrives live.
+- scrollUntilVisible: { element: "Bathroom tap is broken", direction: UP } # The page is still where the offer was sent.
+- waitForAnimationToEnd
 - tapOn: "Bathroom tap is broken"
 - extendedWaitUntil: { visible: "Directions", timeout: 30000 }
 - takeScreenshot: 13-worker-matched
