@@ -1,4 +1,5 @@
 import { APP_DOWNLOAD_URL, LOCALE_NAMES, LOCALES, t, type Locale } from '@pointme/shared';
+import { cookies } from 'next/headers';
 import Image, { type StaticImageData } from 'next/image';
 import Link from 'next/link';
 import { Icon } from '@/components/icon';
@@ -6,14 +7,16 @@ import { Logo, SandboxBar } from '@/components/ui';
 import { LanguagePicker } from '@/lib/i18n';
 import { site } from './text';
 
-export function SiteHeader({ l }: { l: Locale }) {
+export async function SiteHeader({ l }: { l: Locale }) {
+  // Someone who is signed in reads Help and Privacy too. Their way back is Home, not a new sign-in.
+  const inside = (await cookies()).has('pm_refresh');
   return (
-    <header className="border-b border-on-bar/12 bg-bar text-on-bar"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-5 py-3">
-      <Link href="/" aria-label={t(l, 'home')}><Logo /></Link>
+    <header className="sticky top-0 z-30 border-b border-on-bar/12 bg-bar text-on-bar"><div className="mx-auto flex min-h-14 max-w-7xl items-center justify-between gap-1 px-4">
+      <Link href="/" aria-label="PointMe" className="flex min-h-11 shrink-0 items-center"><Logo /></Link>
       <nav className="flex min-w-0 items-center sm:gap-3" aria-label={t(l, 'menu')}>
         <Link href="/get" aria-label={t(l, 'getApp')} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full font-medium hover:bg-on-bar/10 sm:px-4"><Icon name="download" className="sm:hidden" /><span className="max-sm:hidden">{t(l, 'getApp')}</span></Link>
         <LanguagePicker light refresh compact />
-        <Link href="/login" className={"btn min-h-11 border border-bar-quiet px-4 whitespace-nowrap hover:bg-on-bar/10 max-sm:px-2.5 max-sm:text-sm"}>{t(l, 'signIn')}</Link>
+        <Link href={inside ? '/app' : '/login'} className="btn min-h-11 border border-bar-quiet px-4 whitespace-nowrap hover:bg-on-bar/10 max-sm:px-2.5 max-sm:text-sm">{t(l, inside ? 'home' : 'signIn')}</Link>
       </nav>
     </div></header>
   );

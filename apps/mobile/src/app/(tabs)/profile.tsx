@@ -1,6 +1,6 @@
 import { isStaff, LOCALE_NAMES, space, SPOKEN_NAMES } from '@pointme/shared';
 import { useRouter } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 import { Button, Card, Face, Row, T } from '@/components/ui';
 import { WorkProgress } from '@/components/progress';
 import { signOut } from '@/lib/api';
@@ -13,6 +13,7 @@ export default function Account() {
   const router = useRouter();
   const { me, t, locale, date } = useSession();
   const { theme } = useLook();
+  const leave = () => Alert.alert(t('signOutAsk'), undefined, [{ text: t('cancel'), style: 'cancel' }, { text: t('signOut'), style: 'destructive', onPress: () => void signOut() }]);
   if (!me) return null;
   const staff = isStaff(me);
   const w = staff ? null : me.worker;
@@ -35,7 +36,7 @@ export default function Account() {
         <Row icon="chat" label={t('myRequests')} onPress={() => router.push('/requests')} />
         <Row icon="help" label={t('help')} onPress={() => router.push('/help')} />
       </Card>
-      <Button title={t('signOut')} icon="signOut" tone="line" onPress={() => void signOut()} />
+      <Button title={t('signOut')} icon="signOut" tone="line" onPress={leave} />
     </ScrollView>
   );
 }

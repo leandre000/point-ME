@@ -178,3 +178,4 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-135 | Must | Done | `web/src/components/offer-form.tsx`, `mobile/src/components/offer-box.tsx` | Browser: get verified |
 | FR-136 | Must | Done | Every `<form>` in `apps/web` | Browser: public pages |
 | FR-137 | Must | Done | `web/src/lib/theme.tsx`, `web/src/components/theme-list.tsx`, `mobile/src/app/display.tsx`, `shared/src/themes.ts` | Unit: contrast of every pair. Browser: "theme". Phone: `signin.yaml` |
+| FR-138 | Must | Done | `web/src/components/top-bar.tsx`, `web/src/lib/tabs.ts`, `web/src/components/leave.tsx`, `mobile/src/components/tab-bar.tsx` | Browser: "navigation". Phone: `worker.yaml`, `iphone-worker.yaml` |

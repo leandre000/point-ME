@@ -13,7 +13,7 @@ export function AboutMe({ me }: { me: MeView }) {
   const w = me.worker;
   const links: Array<[string, IconName, string]> = [['/app/new', 'plus', t('needHelp')], ['/app/find', 'search', t('findTitle')], ...(w ? [['/app/work/details', 'star', t('pfTitle')], ['/app/verify', 'idCard', t('getVerified')]] as Array<[string, IconName, string]> : []), ...(me.invites ? [['/app/invite', 'share', t('ivTitle')] as [string, IconName, string]] : []), ['/help', 'help', t('help')]];
   return (
-    <aside aria-label={t('shortcuts')} className="sticky top-6 grid gap-5">
+    <aside aria-label={t('shortcuts')} className="sticky top-20 grid gap-5">
       <Link href={`/app/people/${me.id}`} className="card grid justify-items-center gap-3 text-center transition-colors hover:border-accent"><Face id={me.id} name={me.name} photo={me.photo} big /><span className="w-full min-w-0"><span className="block font-display text-xl font-bold break-words">{me.name}</span>{(w?.headline || me.area) && <span className="block text-sm break-words text-quiet">{w?.headline || me.area}</span>}</span>{w && <span className="tag bg-tint text-ink">{t(levelKey(w.trustLevel))}</span>}</Link>
       <ul className="grid gap-1">{links.map(([href, icon, label]) => <li key={href}><Link href={href} className="flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 font-medium hover:bg-tint"><Icon name={icon} className="shrink-0 text-accent" />{label}</Link></li>)}</ul>
     </aside>

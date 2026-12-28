@@ -2,9 +2,11 @@
 import { formatRwf, PLANS, type MeView, type PlanId } from '@pointme/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ErrorNote, Logo, Notice, SandboxBar, useAction } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { TopBar } from '@/components/top-bar';
+import { ErrorNote, Notice, SandboxBar, useAction } from '@/components/ui';
 import { api } from '@/lib/api';
-import { LanguagePicker, useT } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 
 /** Plans are sold here, on the web. See docs/technical/payments.md for the app store reasoning. */
 export default function Plan() {
@@ -31,9 +33,9 @@ export default function Plan() {
   });
   return (
     <><SandboxBar />
-      <header className="border-b border-on-bar/12 bg-bar text-on-bar"><div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-3"><Link href={me ? '/app' : '/'} aria-label={t('home')}><Logo /></Link><LanguagePicker light /></div></header>
+      <TopBar me={me} />
       <main className="mx-auto max-w-4xl px-5 py-6">
-        <h1 className="mt-6 max-w-2xl text-5xl">{t(plansFree ? 'planFreeTitle' : 'planTitle')}</h1><p className="mt-4 max-w-xl text-lg text-quiet">{t(plansFree ? 'planFreeIntro' : 'planIntro')}</p>
+        {me && <Link href="/app/account" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent"><Icon name="back" size={18} />{t('tabAccount')}</Link>}<h1 className="mt-4 max-w-2xl text-5xl">{t(plansFree ? 'planFreeTitle' : 'planTitle')}</h1><p className="mt-4 max-w-xl text-lg text-quiet">{t(plansFree ? 'planFreeIntro' : 'planIntro')}</p>
         {me?.plan && !plansFree && <div className="mt-6"><Notice tone="info">{t('planActive', { date: date(me.plan.endsAt) })}. {t('planStack')}</Notice></div>}
         <div className="mt-10 grid gap-5 sm:grid-cols-2">{Object.values(PLANS).map((p) => <section key={p.id} className="card grid gap-4"><h2 className="text-2xl">{t(p.id)}</h2><p className="font-display text-5xl font-bold">{formatRwf(p.priceRwf)}</p><p className="text-quiet">{t('planDays', { n: p.days })}</p>{plansFree ? null : me?.worker ? <button className={`btn ${p.id === 'monthly' ? 'btn-main' : 'btn-dark'}`} disabled={busy} onClick={() => void buy(p.id)}>{t(sandbox ? 'paySandbox' : 'payMomo')}</button> : <Link href={me ? '/app/work/profile' : '/login?next=/plan'} className="btn btn-line">{t(me ? 'setUpWorker' : 'signInToChoose')}</Link>}</section>)}</div>
         <div className="mt-6 grid gap-3">{status && <Notice tone={status.tone}>{status.text}</Notice>}<ErrorNote code={error} /></div>

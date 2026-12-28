@@ -1,6 +1,7 @@
 'use client';
 import { INVITE_STATE_TEXT, inviteBadge, nextInviteBadge, type InvitesView } from '@pointme/shared';
 import { useEffect, useRef, useState } from 'react';
+import { AccountTitle } from '@/components/back';
 import { Share } from '@/components/profile';
 import { ErrorNote, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -13,12 +14,12 @@ type Props = { v: On; onDone: (v: InvitesView) => void };
 export default function Invite() {
   const { t, date } = useT();
   const { data: v, setData, error, reload } = useApi<InvitesView>('/me/invites');
-  if (!v) return <div className="mx-auto grid max-w-xl gap-5"><h1 className="text-4xl">{t('ivTitle')}</h1><Waiting error={error} retry={reload} /></div>;
-  if (!v.on) return <div className="mx-auto grid max-w-xl gap-5"><h1 className="text-4xl">{t('ivTitle')}</h1><p>{t('ivOff')}</p></div>;
+  if (!v) return <div className="mx-auto grid max-w-xl gap-5"><AccountTitle title="ivTitle" /><Waiting error={error} retry={reload} /></div>;
+  if (!v.on) return <div className="mx-auto grid max-w-xl gap-5"><AccountTitle title="ivTitle" /><p>{t('ivOff')}</p></div>;
   const badge = inviteBadge(v.done);
   const next = nextInviteBadge(v.done);
   return (
-    <div className="mx-auto grid max-w-xl gap-5"><div><h1 className="text-4xl">{t('ivTitle')}</h1><p className="mt-2 text-quiet">{t('ivIntro')}</p></div>
+    <div className="mx-auto grid max-w-xl gap-5"><div><AccountTitle title="ivTitle" /><p className="mt-2 text-quiet">{t('ivIntro')}</p></div>
       {v.canClaim && <Claim v={v} onDone={setData} />}
       {v.invitedBy && <p className="font-semibold">{t('ivInvitedBy', { name: v.invitedBy })}</p>}
       <section className="card grid gap-4"><div><p className="text-sm text-quiet">{t('ivCode')}</p><p className="font-display text-4xl font-bold tracking-[.12em]">{v.code}</p></div><Share main label={t('ivShare')} text={t('ivShareText', { url: `${location.origin}/i/${v.code}` })} />

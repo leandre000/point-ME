@@ -2,6 +2,7 @@
 import { REQUEST_LABEL, ticketName, TOPIC_LABEL, type SupportView } from '@pointme/shared';
 import Link from 'next/link';
 import { useState } from 'react';
+import { AccountTitle } from '@/components/back';
 import { Empty, ErrorNote, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -25,7 +26,7 @@ export default function Requests() {
   const { t } = useT();
   const { data, error, reload } = useApi<SupportView[]>('/support/mine', 60_000);
   return (
-    <div className="mx-auto grid max-w-xl gap-6"><h1 className="text-4xl">{t('myRequests')}</h1>
+    <div className="mx-auto grid max-w-xl gap-6"><AccountTitle title="myRequests" />
       {data ? <ErrorNote code={error} /> : <Waiting error={error} retry={reload} />}
       {data?.length === 0 && <Empty title={t('myRequests')}>{t('noRequests')}</Empty>}
       <ul className="grid gap-4">{data?.map((x) => <Request key={x.id} x={x} onChange={reload} />)}</ul>

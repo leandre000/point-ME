@@ -208,6 +208,7 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-135 | A worker who lacks a needed check sees which one and where to go, before writing an offer | Must | Tested |
 | FR-136 | What is typed in a form never goes into the web address | Must | Tested without scripts |
 | FR-137 | A theme (White, Dark, Green) is chosen under Settings, Display, and changes the colours at once, without the server, in every open page | Must | Tested offline and on a slow line |
+| FR-138 | Every page after signing in belongs to one marked tab, has a title and a way back, and signing out asks first | Must | Every page and link tested at five widths and with double text |
 
 ## 4. Quality requirements
 

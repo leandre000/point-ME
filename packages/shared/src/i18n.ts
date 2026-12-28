@@ -81,6 +81,8 @@ const text = {
   askName: ['What should people call you?', 'Bakwita nde?', 'Comment vous appeler ?'],
   yourName: ['Your name', 'Izina ryawe', 'Votre nom'],
   signOut: ['Sign out', 'Sohoka', 'Se déconnecter'],
+  signOutAsk: ['Sign out of PointMe?', 'Usohoke muri PointMe?', 'Se déconnecter de PointMe ?'],
+  cancel: ['Cancel', 'Reka', 'Annuler'],
   // Home
   needHelp: ['I need help', 'Ndashaka umukozi', 'J’ai besoin d’aide'],
   offerHelp: ['I offer help', 'Ndashaka akazi', 'Je propose mon aide'],
@@ -485,6 +487,7 @@ const text = {
   alertDaysGift: ['Someone who hired you gave you {days} free days. Thank them when you see them.', 'Umuntu wagukoresheje yaguhaye iminsi {days} y’ubuntu. Mushimire nimuhura.', 'Une personne qui vous a engagé vous offre {days} jours gratuits. Remerciez-la à l’occasion.'],
   findTitle: ['Find a service or a worker', 'Shakisha serivisi cyangwa umukozi', 'Trouver un service ou un artisan'],
   search: ['Search', 'Shakisha', 'Chercher'],
+  findShort: ['Search services or people', 'Shakisha serivisi cyangwa umuntu', 'Service ou personne'],
   findHint: ['For example: tap, cleaning, or a name', 'Urugero: robine, isuku, cyangwa izina', 'Par exemple : robinet, ménage ou un nom'],
   findNone: ['Nothing found. Try another word, or say what you need and people nearby will answer.', 'Nta kibonetse. Gerageza irindi jambo, cyangwa uvuge icyo ukeneye abantu bari hafi bagusubize.', 'Rien trouvé. Essayez un autre mot, ou dites ce qu’il vous faut et des personnes proches répondront.'],
   findWorkers: ['Workers near you', 'Abakozi bari hafi yawe', 'Artisans près de vous'],
