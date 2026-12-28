@@ -148,3 +148,4 @@ Choices made while building without the owner present. Newest last.
 | D142 | Passwords use Argon2id with 19 MB and two rounds, one at a time | The least OWASP advises, about 20 ms on the test computer. The server has half a gigabyte of memory |
 | D143 | Common passwords are refused by a rule on our side: known words, runs, repeats, phone numbers and the person's own name | Nothing about a password leaves PointMe. A full list of leaked passwords would need an outside service |
 | D144 | The staff pages of a super admin have their own door: a password of 14 characters, and a code on a new device. It stays open for 8 hours | A stolen session or an open Google account is not enough |
+| D150 | A browser gets one language, as a file of its own for each release. The server and the app keep all of them | Every page carried every language, and the help page passed the limit of 290 KB. It is now 271 KB, with room for a fourth language |
