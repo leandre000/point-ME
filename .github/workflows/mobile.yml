@@ -65,7 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with: { name: pointme-android }
       - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
@@ -87,7 +87,7 @@ jobs:
         options: --health-cmd "pg_isready -U pointme" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with: { name: pointme-android }
       - if: github.event_name == 'pull_request'
         uses: pnpm/action-setup@v6
