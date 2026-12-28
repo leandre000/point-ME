@@ -169,4 +169,4 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-126 | Must | Done | `api/src/admin/today.ts`, `web/src/app/admin/page.tsx` | API: staff. Unit: staff words. Browser: staff pages |
 | FR-127 | Should | Done | `api/src/admin/staff.ts`, `csv.ts`, `web/src/components/staff/table.tsx` | API: staff. Unit: csv. Browser: staff pages |
 | FR-128 | Must | Done | `reasonSchema` in `shared/src/schemas.ts`, `web/src/components/staff/confirm.tsx` | API: roles, checks, profiles, invites. Browser: staff actions, support, get verified |
-| FR-129 | Should | Done | `mobile/src/components/today.tsx`, `support.tsx`, `reports.tsx` in `mobile/src/app/(tabs)` | Phone: `staff.yaml` |
+| FR-129 | Should | Done | `mobile/src/components/staff/today.tsx`, `support.tsx`, `reports.tsx` in `mobile/src/app/(tabs)` | Phone: `staff.yaml` |
