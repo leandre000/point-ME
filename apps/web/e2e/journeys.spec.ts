@@ -544,6 +544,7 @@ test('get verified: a worker asks for a time, staff agree a place, and the check
     await expect(w.getByRole('main').getByRole('link', { name: 'Get verified' }).first()).toBeVisible();
     await expect(w.getByRole('button', { name: 'Send offer' })).toHaveCount(0);
     await look(w, 'job-needs-id');
+    sql(`UPDATE jobs SET status = 'cancelled' WHERE title = 'My sink is leaking'`); // Out of the way of the next journeys.
     await w.goto('/app/work');
     await expect(w.getByText('Before you can send offers for Plumbing', { exact: false })).toBeVisible();
     await w.getByRole('link', { name: 'Get verified' }).click();
