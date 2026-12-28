@@ -1,5 +1,5 @@
 'use client';
-import type { MeView, SiteView } from '@pointme/shared';
+import { askUntilAnswered, type MeView, type SiteView } from '@pointme/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -9,7 +9,7 @@ import { ErrorNote, useAction } from './ui';
 /** Whether Google is switched on. Off until the server answers, so no button appears that cannot work. Email is always there. */
 export function useSite(): SiteView {
   const [site, setSite] = useState<SiteView>({ sandbox: false });
-  useEffect(() => { void api<SiteView>('GET', '/site', undefined, { quiet: true }).then(setSite).catch(() => undefined); }, []);
+  useEffect(() => askUntilAnswered(() => api<SiteView>('GET', '/site', undefined, { quiet: true }), setSite), []);
   return site;
 }
 
