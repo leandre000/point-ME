@@ -1,5 +1,5 @@
 'use client';
-import { errorText, isSlow, watchSlow, type JobStatus, type MessageKey, type PersonView } from '@pointme/shared';
+import { askUntilAnswered, errorText, isSlow, watchSlow, type JobStatus, type MessageKey, type PersonView } from '@pointme/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { api, RequestError } from '@/lib/api';
@@ -72,7 +72,7 @@ export function OfflineBar() {
 export function SandboxBar() {
   const { t } = useT();
   const [on, setOn] = useState(process.env.NEXT_PUBLIC_LIVE !== 'true');
-  useEffect(() => { void api<{ sandbox: boolean }>('GET', '/site', undefined, { quiet: true }).then((s) => setOn(s.sandbox)).catch(() => undefined); }, []);
+  useEffect(() => askUntilAnswered(() => api<{ sandbox: boolean }>('GET', '/site', undefined, { quiet: true }), (s) => setOn(s.sandbox)), []);
   return on ? <p className="bg-info-soft px-5 py-2 text-center text-sm font-medium text-info">{t('sandbox')}</p> : null;
 }
 
