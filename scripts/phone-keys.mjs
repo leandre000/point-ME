@@ -8,7 +8,7 @@ const run = promisify(execFile);
 const adb = async (...args) => (await run('adb', ['shell', ...args], { maxBuffer: 64 * 1024 * 1024 })).stdout;
 const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const awake = async () => /mWakefulness=Awake/.test(await adb('dumpsys', 'power'));
-const steps = {
+const steps = new Map(Object.entries({
   // Only the power button locks at once. Any other way Android waits a while.
   '/sleep': async () => {
     await adb('locksettings', 'set-disabled', 'false'); await adb('settings', 'put', 'secure', 'lock_screen_lock_after_timeout', '0');
@@ -22,8 +22,8 @@ const steps = {
     if (!locked) console.log('No lock screen. The phone says:\n' + [...new Set(says)].slice(0, 30).join('\n'));
     return locked;
   },
-};
+}));
 createServer(async (req, res) => {
-  const ok = await steps[req.url]?.().catch((e) => { console.log(`${req.url}: ${e.message}`); return false; });
+  const ok = await steps.get(req.url)?.().catch((e) => { console.log(`${req.url}: ${e.message}`); return false; });
   res.writeHead(ok ? 200 : 500).end();
 }).listen(4555, '127.0.0.1');
