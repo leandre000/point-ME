@@ -1258,7 +1258,9 @@ test('passwords: join with one, sign in, forget it, choose another, and change i
   await page.getByLabel('Your name').fill('Diane Email');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/app\/alerts/);
-  await page.context().clearCookies(); await page.goto('/app/account/settings'); // They come back to the page they wanted.
+  // The language is saved a moment after the page opens. Without it the next visit starts in Kinyarwanda.
+  await expect.poll(() => value(`SELECT locale FROM users WHERE "loginEmail" = 'email@pointme.test'`)).toBe('en');
+  await page.goto('about:blank'); await page.context().clearCookies(); await page.goto('/app/account/settings'); // They come back to the page they wanted.
   await enter('quiet hens 7');
   await expect(page).toHaveURL(/\/app\/account\/settings/);
   // A change ends the other sessions, not this one.
