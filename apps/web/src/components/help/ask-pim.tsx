@@ -41,7 +41,7 @@ export function AskPim() {
   // Fetched on the first tap. Without a connection the Help page is the way on.
   const show = () => import('./chat').then((m) => { setChat(() => m.default); setOpen(true); }).catch(() => location.assign('/help'));
   return <>
-    <button ref={own} type="button" onClick={() => void show()} aria-haspopup="dialog" className={`fixed right-4 bottom-4 z-40 flex min-h-14 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface py-1 pr-5 pl-1.5 font-semibold shadow-lg transition-[opacity,translate,visibility] duration-150 hover:bg-tint sm:right-6 sm:bottom-6 ${away ? 'invisible translate-y-3 opacity-0' : ''}`}>
+    <button ref={own} type="button" onClick={() => void show()} aria-haspopup="dialog" className={`fixed right-4 bottom-4 z-40 flex min-h-14 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface py-1 pr-5 pl-1.5 font-semibold shadow-lg transition-[translate] duration-150 hover:bg-tint sm:right-6 sm:bottom-6 ${away ? 'invisible translate-y-3' : ''}`}>
       <svg viewBox="12 2 72 72" className="size-11" aria-hidden="true"><circle cx="48" cy="40" r="36" fill="#0B3B2E" /><circle cx="48" cy="44" r="25" fill="#fff" /><path d="M34 42q4-6 8 0M54 42q4-6 8 0" stroke="#0E1B17" strokeWidth="3.500" fill="none" strokeLinecap="round" /><path d="M37 50q11 14 22 0Z" stroke="#0E1B17" strokeWidth="3" fill="#FF6A3D" strokeLinejoin="round" /><path d="M20 26a30 30 0 0 1 56 0Z" fill="#D8F24A" /><rect x="15" y="24" width="66" height="7" rx="3.500" fill="#D8F24A" /></svg>
       {t('askPim')}
     </button>
