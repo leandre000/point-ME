@@ -2,6 +2,7 @@
 import { directionLinks, etaText, formatRwf, getCategory, momentText, priceParts, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
 import Link from 'next/link';
 import { use, useEffect, useRef, useState } from 'react';
+import { Back } from '@/components/back';
 import { JobGone } from '@/components/job-gone';
 import { Icon } from '@/components/icon';
 import { OfferForm } from '@/components/offer-form';
@@ -112,7 +113,7 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
   const agreed = party ? priceParts(job.offers.find((o) => o.status === 'accepted')) : null;
   const addPhoto = (file: File | undefined) => { if (file) void run(async () => { const blob = await shrinkPhoto(file); if (!blob) { setError('PHOTO_INVALID'); return; } setData(await api<JobView>('POST', `/jobs/${id}/photos`, blob)); }); };
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5"><Back />
       {loadError && <ErrorNote code={loadError} />}{failed.photo === 'failed' && client && <Notice>{t('photoFailed')}</Notice>}{failed.voice === 'failed' && client && !job.voice && <Notice>{t('voiceFailed')}</Notice>}
       <section className="card grid gap-4"><div><p className="text-sm text-quiet">{client ? '' : `${getCategory(job.category).label[locale]}. `}{job.area}{!client && job.distanceKm !== null && `, ${t('kmAway', { km: job.distanceKm })}`}. {t(client || job.status !== 'open' ? STATUS[job.status] : job.urgency === 'now' ? 'neededNow' : job.urgency === 'today' ? 'neededToday' : 'flexible')}</p><h1 className="mt-1 text-4xl break-words">{job.title}</h1></div>
         {job.description && job.description !== job.title && <p className="break-words text-quiet">{job.description}</p>}

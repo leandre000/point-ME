@@ -2,6 +2,7 @@
 import type { ProfileView } from '@pointme/shared';
 import Link from 'next/link';
 import { use } from 'react';
+import { Back } from '@/components/back';
 import { Icon } from '@/components/icon';
 import { ProfileHead, ProfileParts } from '@/components/profile';
 import { ErrorNote, Face, Notice, useAction, useApi, Waiting } from '@/components/ui';
@@ -19,7 +20,7 @@ export default function Profile({ params }: { params: Promise<{ id: string }> })
   const own = p.id === me.id;
   const shown = { ...p, headline: p.headline ?? '', area: p.area ?? '', about: p.about ?? '', talents: p.talents ?? [], experience: p.experience ?? [], certificates: p.certificates ?? [], endorsements: p.endorsements ?? [], done: p.done ?? [], languages: p.languages ?? [] };
   return (
-    <div className="mx-auto grid max-w-xl gap-5">
+    <div className="mx-auto grid max-w-xl gap-5"><Back />
       <ErrorNote code={error ?? actError} />
       <ProfileHead p={shown} face={<Face id={p.id} name={p.name} photo={p.photo} big />}>
         {p.blocked && <Notice tone="info">{t('blockedNote')}</Notice>}

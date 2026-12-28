@@ -46,7 +46,25 @@ appId: rw.pointme.app
 - waitForAnimationToEnd
 - takeScreenshot: iphone-earned
 - assertNotVisible: "Choose a plan.*"
+# The bar stays under an inner screen, and one tap leads to the tab itself.
+- scrollUntilVisible: { element: "Settings", direction: UP, centerElement: true }
+- tapOn: "Settings"
+- extendedWaitUntil: { visible: "Alerts: .*", timeout: 20000 }
+- waitForAnimationToEnd
+- takeScreenshot: iphone-bar-inside
+- tapOn: "Alerts: .*"
+- waitForAnimationToEnd
+- tapOn: "Account.*"
+- waitForAnimationToEnd
 - scrollUntilVisible: { element: "Sign out" }
 - waitForAnimationToEnd
 - tapOn: "Sign out"
+- extendedWaitUntil: { visible: "Sign out of PointMe.", timeout: 10000 }
+- waitForAnimationToEnd
+- tapOn: { text: "(?i)cancel", index: 0 }
+- waitForAnimationToEnd
+- tapOn: "Sign out"
+- extendedWaitUntil: { visible: "Sign out of PointMe.", timeout: 10000 }
+- waitForAnimationToEnd
+- tapOn: { text: "(?i)sign out", index: 1 }
 - extendedWaitUntil: { visible: "Email address", timeout: 30000 }

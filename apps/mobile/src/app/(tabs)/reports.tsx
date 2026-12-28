@@ -30,7 +30,7 @@ function Report({ r, onDone }: { r: AdminReportView; onDone: () => Promise<void>
 export default function Reports() {
   const { data, error, reload } = useApi<AdminReportView[]>('/admin/reports');
   return (
-    <StaffPage title="Reports" ready={Boolean(data)} error={error} reload={reload}>
+    <StaffPage ready={Boolean(data)} error={error} reload={reload}>
       <T v="small">Call both people before you decide.</T>{data?.length === 0 ? <T>None open.</T> : null}
       {data?.map((r) => <Report key={r.id} r={r} onDone={reload} />)}
     </StaffPage>

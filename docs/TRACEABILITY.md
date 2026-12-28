@@ -174,3 +174,8 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-131 | Must | Partly | `mobile/src/app/_layout.tsx`, `alert-open.ts` | Phone: `alerts.yaml`, `iphone-end.yaml`. Not on a real phone (B4) |
 | FR-132 | Must | Built | `mobile/src/lib/device.ts`, `settings.tsx` | Needs a real phone (B4) |
 | FR-133 | Must | Done | `web/src/app/security`, `web/src/app/.well-known` | Browser: public pages |
+| FR-134 | Must | Done | `api/src/billing/billing.ts`, `PaymentGateway` in `integrations.ts` | API: payments |
+| FR-135 | Must | Done | `web/src/components/offer-form.tsx`, `mobile/src/components/offer-box.tsx` | Browser: get verified |
+| FR-136 | Must | Done | Every `<form>` in `apps/web` | Browser: public pages |
+| FR-137 | Must | Done | `web/src/lib/theme.tsx`, `web/src/components/theme-list.tsx`, `mobile/src/app/display.tsx`, `shared/src/themes.ts` | Unit: contrast of every pair. Browser: "theme". Phone: `signin.yaml` |
+| FR-138 | Must | Done | `web/src/components/top-bar.tsx`, `web/src/lib/tabs.ts`, `web/src/components/leave.tsx`, `mobile/src/components/tab-bar.tsx` | Browser: "navigation". Phone: `worker.yaml`, `iphone-worker.yaml` |

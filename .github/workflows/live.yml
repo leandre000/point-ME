@@ -65,5 +65,5 @@ jobs:
           API_URL: ${{ vars.MOBILE_API_URL || 'https://pointme-api-staging.onrender.com' }}
       # Only the pictures: the page details of a failure could hold the shared test code.
       - if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with: { name: journey, path: apps/web/screens-live, retention-days: 7 }

@@ -204,6 +204,11 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-131 | A tap on an alert opens the right page with the app open, behind, closed and on a locked phone | Must | Tested on an Android emulator with alerts the phone shows itself. The way through Firebase needs the owner (B4) |
 | FR-132 | The app asks for permission only after posting a job, becoming a worker or pressing "Turn on alerts" | Must | Built. Seen in the code, needs a real phone (B4) |
 | FR-133 | A public page and `/.well-known/security.txt` say how to report a security problem | Must | Tested |
+| FR-134 | Every payment case (refused, cancelled, slow, silent, twice, app closed, early, plan ended, free days) ends in the right state, and a plan starts only when the provider says paid | Must | Tested against a stand-in for MTN. The approved case also in MTN's sandbox |
+| FR-135 | A worker who lacks a needed check sees which one and where to go, before writing an offer | Must | Tested |
+| FR-136 | What is typed in a form never goes into the web address | Must | Tested without scripts |
+| FR-137 | A theme (White, Dark, Green) is chosen under Settings, Display, and changes the colours at once, without the server, in every open page | Must | Tested offline and on a slow line |
+| FR-138 | Every page after signing in belongs to one marked tab, has a title and a way back, and signing out asks first | Must | Every page and link tested at five widths and with double text |
 
 ## 4. Quality requirements
 

@@ -8,15 +8,15 @@ import { useKeyboard } from '@/lib/hooks';
 import { useColors } from '@/lib/look';
 import { covered, useBusy } from '@/lib/pim';
 import { useSession } from '@/lib/session';
+import { BAR, useBar } from './tab-bar';
 import { T, tick } from './ui';
 
-const TABS = ['/', '/jobs', '/alerts', '/profile'];
 /** Forms, chats and the help panel itself. */
-const QUIET = ['/new', '/worker', '/edit', '/contact', '/help', '/login', '/google', '/verify', '/details'];
+const QUIET = ['/new', '/worker', '/edit', '/contact', '/help', '/login', '/google', '/details'];
 function pageOf(path: string, worker: boolean): HelpPage {
   if (path.startsWith('/job/')) return worker ? 'offer' : 'job';
   if (path.startsWith('/person/')) return 'person';
-  const rest: Record<string, HelpPage> = { '/': worker ? 'work' : 'client', '/alerts': 'alerts', '/profile': 'account', '/settings': 'settings', '/privacy': 'privacy', '/requests': 'requests' };
+  const rest: Record<string, HelpPage> = { '/': worker ? 'work' : 'client', '/alerts': 'alerts', '/profile': 'account', '/settings': 'settings', '/privacy': 'privacy', '/requests': 'requests', '/worker': 'workerProfile' };
   return rest[path] ?? 'client';
 }
 
@@ -29,22 +29,30 @@ export function AskPim() {
   const bottom = useSafeAreaInsets().bottom;
   const keyboard = useKeyboard();
   const busy = useBusy();
+  const bar = useBar();
   const own = useRef<ViewInstance>(null);
-  const [clear, setClear] = useState(false);
+  /** In a crowded place only the face stays. */
+  const [size, setSize] = useState<'full' | 'face' | 'away'>('away');
+  const full = useRef(0);
+  const clear = size !== 'away';
   const possible = Boolean(me?.name) && !isStaff(me) && !keyboard && !busy && !QUIET.includes(path);
   useEffect(() => {
-    setClear(false);
+    setSize('away');
     if (!possible) return;
-    const look = () => { if (AppState.currentState === 'active') own.current?.measureInWindow((x, y, width, height) => { void covered(path, { x, y, width, height }).then((yes) => setClear(!yes)); }); };
+    const look = () => { if (AppState.currentState === 'active') own.current?.measureInWindow((x, y, width, height) => {
+      if (width > 80) full.current = width; // Measured with its words. The right edge never moves.
+      const box = (wide: number) => covered(path, { x: x + width - wide, y, width: wide, height });
+      void box(full.current || width).then(async (yes) => setSize(!yes ? 'full' : await box(58) ? 'away' : 'face'));
+    }); };
     const first = setTimeout(look, 60); const again = setInterval(look, 350);
     return () => { clearTimeout(first); clearInterval(again); };
   }, [possible, path]);
   if (!possible) return null;
   return (
-    <View ref={own} collapsable={false} pointerEvents={clear ? 'auto' : 'none'} accessibilityElementsHidden={!clear} importantForAccessibility={clear ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', right: 16, bottom: bottom + (TABS.includes(path) ? 64 : 16), opacity: clear ? 1 : 0 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('askPim')} onPress={() => { tick(); router.push({ pathname: '/help', params: { page: pageOf(path, Boolean(me?.worker)) } }); }} style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: 18, borderRadius: 28, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.tint : c.surface, elevation: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } })}>
+    <View ref={own} collapsable={false} pointerEvents={clear ? 'auto' : 'none'} accessibilityElementsHidden={!clear} importantForAccessibility={clear ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', right: 16, bottom: bottom + (bar ? BAR : 0) + 12, opacity: clear ? 1 : 0 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('askPim')} onPress={() => { tick(); router.push({ pathname: '/help', params: { page: pageOf(path, Boolean(me?.worker)) } }); }} style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: size === 'face' ? 6 : 18, borderRadius: 28, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.tint : c.surface, elevation: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } })}>
         <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden' }}><Image source={require('../../assets/pim-happy.png') as number} accessible={false} style={{ position: 'absolute', left: -4, top: -3, width: 52, height: 61 }} /></View>
-        <T v="strong">{t('askPim')}</T>
+        {size === 'face' ? null : <T v="strong">{t('askPim')}</T>}
       </Pressable>
     </View>
   );
