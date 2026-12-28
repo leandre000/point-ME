@@ -36,6 +36,8 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 |---|---|---|
 | Pretending to have paid | The server asks the provider. Staff cannot mark a payment as paid | API: billing, roles |
 | Confirming twice for two plans | A locked transaction | API: billing in parallel |
+| Fake accounts to collect free days | An invite counts only after a finished job with somebody else. Matching phone numbers, circles, the same helper twice and very quick jobs wait for staff. At most 10 a month | API: invites |
+| Using points twice from two phones | A lock on the person, and rows that can only be added, each with its own name | API: invites in parallel |
 
 ## Support and staff
 

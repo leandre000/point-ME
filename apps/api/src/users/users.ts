@@ -12,7 +12,7 @@ import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { ADMINS, asRole, keepOneSuperAdmin, roleOf } from '../common/roles.js';
 import { config } from '../config.js';
-import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, IdCheck, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PushToken, RefreshToken, Review, SavedWorker, ServiceWait, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
+import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PointEntry, PushToken, RefreshToken, Review, SavedWorker, ServiceWait, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
 import { partsOf } from '../profiles/parts.js';
 import { apart } from './blocks.js';
@@ -44,6 +44,7 @@ export class UsersService {
     const week = w ? await earningsOf(this.db, id, 'week') : null;
     return {
       id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: atLeast(roleOf(u), 'admin'), role: roleOf(u),
+      invites: roleOf(u) === 'member' && await this.db.getRepository(InviteRule).existsBy({ on: true }),
       worker: w ? { ...personView(u), skills: w.skills, licences: w.licences, hours: w.hours, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
       freeJobsLeft: config().PLANS_FREE ? FREE_WORKER_JOBS : Math.max(0, FREE_WORKER_JOBS - done), needsPlan: !config().PLANS_FREE && Boolean(w) && needsPlan(done, sub?.endsAt ?? null), plansFree: config().PLANS_FREE,
@@ -114,10 +115,12 @@ export class UsersService {
 
   /** Data access right: everything we hold that the person gave us. */
   async exportData(id: string) {
-    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers, blocked, requests, idChecks, parts, written] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
+    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers, blocked, requests, idChecks, parts, written, invites, points] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
       // The client's exact place belongs to the client, so a worker's copy leaves it out.
-      this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id }), this.saved(id), this.db.getRepository(Block).find({ where: { blockerId: id }, relations: { blocked: true } }), this.db.getRepository(SupportTicket).find({ where: { userId: id }, relations: { messages: true }, order: { createdAt: 'ASC', messages: { createdAt: 'ASC' } } }), this.db.getRepository(IdCheck).find({ where: { userId: id }, select: { status: true, wantedAt: true, wish: true, place: true, meetAt: true, createdAt: true }, order: { createdAt: 'ASC' } }), partsOf(this.db, id, true), this.db.getRepository(Endorsement).find({ where: { authorId: id }, select: { relation: true, skills: true, note: true, createdAt: true } })]);
-    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, savedWorkers: savedWorkers.map((p) => p.name), blocked: blocked.map((b) => b.blocked.name), idChecks, profile: parts, endorsementsWritten: written, requests: requests.map((x) => ({ number: x.number, topic: x.topic, email: x.email, status: x.status, createdAt: x.createdAt, messages: x.messages.filter((m) => !m.private).map((m) => ({ from: m.staffId ? 'PointMe' : 'me', body: m.body, createdAt: m.createdAt })) })) };
+      this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id }), this.saved(id), this.db.getRepository(Block).find({ where: { blockerId: id }, relations: { blocked: true } }), this.db.getRepository(SupportTicket).find({ where: { userId: id }, relations: { messages: true }, order: { createdAt: 'ASC', messages: { createdAt: 'ASC' } } }), this.db.getRepository(IdCheck).find({ where: { userId: id }, select: { status: true, wantedAt: true, wish: true, place: true, meetAt: true, createdAt: true }, order: { createdAt: 'ASC' } }), partsOf(this.db, id, true), this.db.getRepository(Endorsement).find({ where: { authorId: id }, select: { relation: true, skills: true, note: true, createdAt: true } }),
+      // How many and how far, not who: a name belongs to that person.
+      this.db.getRepository(Invite).find({ where: { inviterId: id }, select: { state: true, createdAt: true, decidedAt: true } }), this.db.getRepository(PointEntry).find({ where: { userId: id }, select: { points: true, kind: true, days: true, createdAt: true } })]);
+    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, savedWorkers: savedWorkers.map((p) => p.name), blocked: blocked.map((b) => b.blocked.name), idChecks, profile: parts, endorsementsWritten: written, invites, points, requests: requests.map((x) => ({ number: x.number, topic: x.topic, email: x.email, status: x.status, createdAt: x.createdAt, messages: x.messages.filter((m) => !m.private).map((m) => ({ from: m.staffId ? 'PointMe' : 'me', body: m.body, createdAt: m.createdAt })) })) };
   }
 
   /** Erasure right: identity is removed; job and payment records stay without a name for accounting and safety. */
@@ -152,6 +155,8 @@ export class UsersService {
       await tx.delete(Certificate, { userId: user.id });
       await tx.delete(Endorsement, [{ workerId: user.id }, { authorId: user.id }]);
       await tx.delete(EndorsementReport, { reporterId: user.id });
+      // The points record stays, without a name. An invite that counted stays for the person who sent it.
+      await tx.delete(Invite, [{ inviterId: user.id }, { invitedId: user.id, state: In(['joined', 'checking']) }]);
       await tx.update(IdCheck, { staffId: user.id }, { staffId: null });
       await tx.delete(SupportTicket, { userId: user.id });
       // Staff who leave: their open requests go back to everyone.
@@ -164,7 +169,7 @@ export class UsersService {
       await tx.delete(PushToken, { userId: user.id });
       await tx.delete(WorkerProfile, { userId: user.id });
       await tx.delete(OtpCode, { phone: In([user.phone, user.loginEmail].filter((v) => v !== null)) });
-      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, area: null, languages: [], photoId: null, email: null, loginEmail: null, googleId: null, ...asRole('member'), deletedAt: new Date() });
+      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, area: null, languages: [], photoId: null, email: null, loginEmail: null, googleId: null, inviteCode: null, ...asRole('member'), deletedAt: new Date() });
       await tx.insert(AuditLog, { actorId: user.id, action: 'account.erased', targetId: user.id, data: {} });
     });
     this.storage.sweepSoon();

@@ -550,6 +550,7 @@ describe('roles', () => {
     'GET /admin/staff': 'super', 'POST /admin/people/:id/role': 'super',
     'GET /admin/checks': 'admin', 'POST /admin/checks/:id/book': 'admin', 'POST /admin/checks/:id/cancel': 'admin', 'GET /admin/places': 'admin', 'POST /admin/places': 'super', 'POST /admin/places/:id': 'super',
     'GET /admin/endorsements': 'admin', 'POST /admin/endorsements/:id/remove': 'admin', 'POST /admin/endorsements/:id/keep': 'admin', 'GET /admin/certificates': 'admin', 'POST /admin/certificates/:id/check': 'admin',
+    'GET /admin/invites': 'admin', 'POST /admin/invites/:id/approve': 'admin', 'POST /admin/invites/:id/refuse': 'admin', 'GET /admin/invite-rules': 'admin', 'PUT /admin/invite-rules': 'super',
   };
   const DANGEROUS = ['POST /admin/reports/:id/resolve', 'POST /admin/people/:id/suspend', 'POST /admin/people/:id/restore', 'POST /admin/people/:id/role'];
   const ORDER = ['member', 'support', 'admin', 'super'] as const;
@@ -566,7 +567,7 @@ describe('roles', () => {
     const people = new Map<string, Actor>(); for (const role of ORDER) people.set(role, await withRole(role));
     for (const [route, needed] of Object.entries(RULES)) {
       const [method, path] = route.split(' ') as [string, string]; const url = path.replace(':id', NOBODY).replace(':service', 'electrical');
-      const call = (p?: Actor) => { const q = p ? (method === 'GET' ? p.get(url) : p.post(url)) : (method === 'GET' ? api().get(`/v1${url}`) : api().post(`/v1${url}`)); return q; };
+      const call = (p?: Actor) => { const how = method.toLowerCase() as 'get' | 'post' | 'put'; return p ? p[how](url, {}) : api()[how](`/v1${url}`); };
       expect((await call()).status, `${route} signed out`).toBe(401);
       for (const role of ORDER) { const { status, body } = await call(people.get(role)); const may = ORDER.indexOf(role) >= ORDER.indexOf(needed); if (may) expect([401, 403, 500], `${route} as ${role}: ${status}`).not.toContain(status); else expect([status, body.code], `${route} as ${role}`).toEqual([403, 'FORBIDDEN']); }
     }
@@ -1214,11 +1215,11 @@ describe('one person cannot reach another by changing an id', () => {
     'PUT /me/blocked/:id': { alone: true }, 'DELETE /me/blocked/:id': { alone: true }, 'PUT /me/saved/:id': { alone: true }, 'DELETE /me/saved/:id': { alone: true }, 'DELETE /me/waits/:category': { alone: true },
     'PUT /me/experiences/:id': { body: { title: 'Changed', employer: '', from: '2020-01', to: null, description: '' } }, 'DELETE /me/experiences/:id': {}, 'DELETE /me/certificates/:id': {}, 'POST /me/endorsements/:id/show': {}, 'POST /me/endorsements/:id/hide': {}, 'POST /endorsements/:id/report': { body: { details: 'Let me see it' } },
     // The end of these addresses is a secret the worker shares. profiles.e2e-spec.ts tests who may use them.
-    'GET /endorse/:token': { open: true }, 'POST /endorse/:token': { open: true }, 'GET /public/workers/:slug': { open: true }, 'GET /public/workers/:slug/photo': { open: true },
+    'GET /endorse/:token': { open: true }, 'POST /endorse/:token': { open: true }, 'GET /public/workers/:slug': { open: true }, 'GET /public/workers/:slug/photo': { open: true }, 'GET /public/invites/:code': { open: true }, // A code gives a first name: invites.e2e-spec.ts.
   };
   const routes = () => (app.getHttpAdapter().getInstance() as { router: { stack: Layer[] } }).router.stack.flatMap((l) => (l.route?.path.startsWith('/v1/') && l.route.path.includes(':') && !l.route.path.startsWith('/v1/admin') ? Object.keys(l.route.methods).map((m) => `${m.toUpperCase()} ${l.route!.path.slice(3)}`) : []));
   /** Everything a stranger could damage. The server itself notes when it sent an email. */
-  const everything = async () => Object.fromEntries(await Promise.all(['jobs', 'offers', 'messages', 'reviews', 'reports', 'job_photos', 'job_voices', 'payments', 'subscriptions', 'support_tickets', 'support_messages', 'refresh_tokens', 'alerts', 'experiences', 'certificates', 'endorsements', 'endorsement_reports'].map(async (t) => [t, (await db.query(`SELECT md5(string_agg(r, ',' ORDER BY r)) AS sum FROM (SELECT (to_jsonb(x) - '{mailedAt,mailTries,mailAfter,updatedAt}'::text[])::text AS r FROM ${t} x) y`))[0].sum as string])));
+  const everything = async () => Object.fromEntries(await Promise.all(['jobs', 'offers', 'messages', 'reviews', 'reports', 'job_photos', 'job_voices', 'payments', 'subscriptions', 'support_tickets', 'support_messages', 'refresh_tokens', 'alerts', 'experiences', 'certificates', 'endorsements', 'endorsement_reports', 'invites', 'point_entries'].map(async (t) => [t, (await db.query(`SELECT md5(string_agg(r, ',' ORDER BY r)) AS sum FROM (SELECT (to_jsonb(x) - '{mailedAt,mailTries,mailAfter,updatedAt}'::text[])::text AS r FROM ${t} x) y`))[0].sum as string])));
 
   it('has a rule for every route with an id, and each refuses a stranger without a trace', async () => {
     expect(routes().toSorted()).toEqual(Object.keys(RULES).toSorted());

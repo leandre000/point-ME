@@ -153,3 +153,6 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-110 | Must | Done | `api/src/profiles/profiles.ts`, `web/src/app/app/endorse` | API: profiles, strangers. Browser: work profile |
 | FR-111 | Must | Done | `api/src/profiles/profiles.ts`, `web/src/app/p` | API: profiles. Browser: work profile |
 | FR-112 | Must | Done | `api/src/profiles/profiles.ts`, `web/src/app/admin/endorsements` | API: profiles, staff rules |
+| FR-113 | Must | Done, switched off | `api/src/invites`, `web/src/app/app/invite`, `web/src/app/i`, `mobile/src/app/invite.tsx` | API: invites. Browser: invites. Phone: `worker.yaml` |
+| FR-114 | Must | Done, switched off | `api/src/invites/invites.ts`, `addDays` in `api/src/billing/billing.ts` | API: invites. Browser: invites |
+| FR-115 | Must | Done | `api/src/invites/invites.ts`, `web/src/app/admin/invites` | API: invites, staff rules. Browser: invites |

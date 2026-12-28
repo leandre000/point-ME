@@ -11,3 +11,5 @@ INSERT INTO jobs ("clientId", "workerId", category, title, "suggestedPrice", "ag
   SELECT c.id, w.id, 'plumbing', 'Test job', 7000 + n * 200, 7000 + n * 200, 'today', 'completed', 'Kimironko', -1.9366, 30.1301, at, at, at, at, at, at
   FROM users c, users w, generate_series(1, 12) n, LATERAL (SELECT now() - interval '40 days' AS at) x
   WHERE c."loginEmail" = 'staff@pointme.test' AND w."loginEmail" = 'worker2@pointme.test';
+-- Invites are off everywhere until the owner agrees. Here they are on, so the screen is tried.
+INSERT INTO invite_rules ("on", "pointsPerInvite", "pointsForDays", "freeDays", "monthlyLimit") VALUES (true, 100, 300, 7, 10);

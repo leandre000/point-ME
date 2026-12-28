@@ -4,13 +4,22 @@ import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
 import { checkoutSchema, formatRwf, needsPlan, PLANS, type PlanId } from '@pointme/shared';
 import { randomUUID } from 'node:crypto';
-import { Between, DataSource, MoreThan, Repository } from 'typeorm';
+import { Between, DataSource, EntityManager, MoreThan, Repository } from 'typeorm';
 import { callable, CurrentUser, needsContact } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
 import { config } from '../config.js';
 import { Payment, Subscription, User } from '../db/entities.js';
 import { EmailBudget } from '../integrations/email-budget.js';
 import { EmailService, PaymentGateway } from '../integrations/integrations.js';
+
+/** Adds days behind the ones that are left: paying early adds time, it never wastes it. The caller holds the lock on the person. */
+export async function addDays(tx: EntityManager, userId: string, plan: PlanId, days: number, sourceId: string): Promise<Date> {
+  const current = await tx.findOne(Subscription, { where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } });
+  const startsAt = current?.endsAt ?? new Date();
+  const endsAt = new Date(startsAt.getTime() + days * 86_400_000);
+  await tx.insert(Subscription, { userId, plan, paymentId: sourceId, startsAt, endsAt });
+  return endsAt;
+}
 
 @Injectable()
 export class BillingService {
@@ -58,10 +67,7 @@ export class BillingService {
       if (payment.status !== 'pending' || state === 'pending') return { status: payment.status, endsAt: current?.endsAt ?? null };
       await tx.update(Payment, id, { status: state });
       if (state === 'failed') return { status: 'failed', endsAt: current?.endsAt ?? null };
-      const startsAt = current?.endsAt ?? new Date(); // Paying early adds time, it never wastes it.
-      const endsAt = new Date(startsAt.getTime() + PLANS[payment.plan].days * 86_400_000);
-      await tx.insert(Subscription, { userId, plan: payment.plan, paymentId: id, startsAt, endsAt });
-      return { status: 'paid', endsAt, granted: true };
+      return { status: 'paid', endsAt: await addDays(tx, userId, payment.plan, PLANS[payment.plan].days, id), granted: true };
     });
     if ('granted' in result && email) void this.budget.count().then(() => this.email.send(email, 'Your PointMe receipt', `We received ${formatRwf(known.amount)} for your ${PLANS[known.plan].name} plan. It is active until ${result.endsAt?.toDateString()}. Reference: ${id}`)).catch(() => undefined);
     return { status: result.status, endsAt: result.endsAt };

@@ -6,6 +6,7 @@ import { approximate, askHelpSchema, canTransition, checkNeeded, createJobSchema
 import { DataSource, EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
+import { InvitesService } from '../invites/invites.js';
 import { callable, CurrentUser, needsContact } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { Block, Job, Message, Offer, Report, Review, SavedWorker, User, WorkerProfile } from '../db/entities.js';
@@ -19,7 +20,7 @@ const notFound = () => new AppError(404, 'NOT_FOUND', 'Job not found.');
 
 @Injectable()
 export class JobsService {
-  constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly alerts: AlertsService, private readonly live: RealtimeGateway, @InjectRepository(Job) private readonly jobs: Repository<Job>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>, @InjectRepository(Message) private readonly messages: Repository<Message>, @InjectRepository(Review) private readonly reviews: Repository<Review>) {}
+  constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly invites: InvitesService, private readonly alerts: AlertsService, private readonly live: RealtimeGateway, @InjectRepository(Job) private readonly jobs: Repository<Job>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>, @InjectRepository(Message) private readonly messages: Repository<Message>, @InjectRepository(Review) private readonly reviews: Repository<Review>) {}
 
   private view(job: Job, viewer: User, from: { lat: number; lng: number } | null = null, reviewed = false): JobView {
     const role = job.clientId === viewer.id ? 'client' : job.workerId === viewer.id ? 'worker' : 'viewer';
@@ -166,7 +167,11 @@ export class JobsService {
       await tx.update(Job, jobId, { status: job.status, clientDoneAt: job.clientDoneAt, workerDoneAt: job.workerDoneAt, completedAt: job.completedAt });
       return true;
     });
-    return news ? this.changed(jobId, user) : this.get(jobId, user);
+    if (!news) return this.get(jobId, user);
+    const job = await this.changed(jobId, user);
+    // The job is finished whatever happens here. The timed work looks again.
+    if (job.status === 'completed' && job.worker) await this.invites.settle([job.client.id, job.worker.id]).catch(() => undefined);
+    return job;
   }
 
   async cancel(user: User, jobId: string): Promise<JobView> {
