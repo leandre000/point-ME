@@ -2,8 +2,11 @@
 # Each text is written in the three languages, so one file serves all.
 appId: rw.pointme.app
 ---
-- launchApp: { clearState: true, permissions: { all: allow } }
-- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- retry: # The home screen of the emulator sometimes pushes in front of a new app. run.sh still fails when our app crashed.
+    maxRetries: 2
+    commands:
+      - launchApp: { clearState: true, permissions: { all: allow } }
+      - extendedWaitUntil: { visible: "English", timeout: 90000 }
 - tapOn: "${LANGUAGE}"
 - extendedWaitUntil: { visible: "Test site.*|Urubuga rw.igerageza.*|Site de test.*", timeout: 90000 }
 - tapOn: { below: "Email address|Aderesi ya imeyili|Adresse e-mail" }

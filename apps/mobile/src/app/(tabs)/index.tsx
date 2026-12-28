@@ -1,5 +1,5 @@
 import { CATEGORIES, formatRwf, getCategory, isStaff, KIGALI, nearestArea, space, toCheck, type JobView, type PersonView, type WorkerNearView } from '@pointme/shared';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { JobFilters, type Filters } from '@/components/job-filters';
 import { NearMap, type Around } from '@/components/near-map';
 import { OfferBox } from '@/components/offer-box';
 import { SaveJob } from '@/components/save-job';
+import { Today } from '@/components/today';
 import { Button, Card, Empty, ErrorNote, Heading, JobCard, Notice, Person, PhotoStrip, ServiceTile, Switcher, T, URGENCY, Waiting } from '@/components/ui';
 import { JobVoice } from '@/components/voice';
 import { locate } from '@/lib/device';
@@ -22,7 +23,7 @@ import { useSandbox } from '@/lib/site';
 const TILES = CATEGORIES.filter((x) => x.common).slice(0, 6);
 
 /** Staff start at their own first page. */
-export default function Index() { return isStaff(useSession().me) ? <Redirect href="/today" /> : <Home />; }
+export default function Index() { return isStaff(useSession().me) ? <Today /> : <Home />; }
 
 function Home() {
   const router = useRouter();

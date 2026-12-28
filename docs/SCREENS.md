@@ -38,6 +38,6 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Contact support | `/contact` | `contact` | The form is there at once | Cannot happen | Under the form, with our email address. What was typed stays | "We have your request: PM-0042" and what happens next |
 | My requests | `/app/account/requests` | `requests` | Yes | "You have not written to us yet." | Yes | The new message in the list |
 | Support inbox (staff) | `/admin/support` | `support` tab, staff only | Yes | "Nothing here." | Yes | The answer in the list |
-| Staff: Today | `/admin` | `today` tab, staff only | Yes | "Nothing is waiting. Well done." | Yes, with "Try again" | The numbers, the oldest first |
+| Staff: Today | `/admin` | First tab, `today.tsx`, staff only | Yes | "Nothing is waiting. Well done." | Yes, with "Try again" | The numbers, the oldest first |
 | Staff: reports | `/admin/reports` | `reports` tab, admins only | Yes | "None open." | Yes, with "Sign in again" when the sign-in is too old | The report leaves the list |
 | Staff pages: endorsements, invites, people, ID checks, jobs, plans, services, staff, activity log, system | `/admin/...` | No | Yes | One sentence | Yes, with "Sign in again" when the sign-in is too old | The list or the person shows the new state |
