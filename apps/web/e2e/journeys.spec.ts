@@ -74,11 +74,12 @@ async function postJob(page: Page, words: string): Promise<string> {
   return page.url();
 }
 
-test('public pages at phone and desktop widths, in three languages', async ({ page }) => {
-  for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) {
-    await page.setViewportSize(viewport);
-    for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
-  }
+for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) test(`public pages at ${size} width`, async ({ page }) => {
+  await page.setViewportSize(viewport);
+  for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
+});
+
+test('public pages in three languages', async ({ page }) => {
   await page.goto('/');
   for (const [lang, words] of [['rw', 'Injira'], ['fr', 'Se connecter'], ['en', 'Sign in']] as const) { await page.getByRole('combobox').selectOption(lang); await expect(page.getByRole('link', { name: words })).toBeVisible(); }
 });
