@@ -29,6 +29,7 @@ export function AskPim() {
   const bottom = useSafeAreaInsets().bottom;
   const keyboard = useKeyboard();
   const busy = useBusy();
+  const bar = useBar();
   const own = useRef<ViewInstance>(null);
   /** In a crowded place only the face stays. */
   const [size, setSize] = useState<'full' | 'face' | 'away'>('away');
@@ -55,7 +56,7 @@ export function AskPim() {
   }, [possible, path]);
   if (!possible) return null;
   return (
-    <View ref={own} collapsable={false} pointerEvents={clear ? 'auto' : 'none'} accessibilityElementsHidden={!clear} importantForAccessibility={clear ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', right: 16, bottom: bottom + (useBar() ? BAR : 0) + 12 + lift, opacity: clear ? 1 : 0 }}>
+    <View ref={own} collapsable={false} pointerEvents={clear ? 'auto' : 'none'} accessibilityElementsHidden={!clear} importantForAccessibility={clear ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', right: 16, bottom: bottom + (bar ? BAR : 0) + 12 + lift, opacity: clear ? 1 : 0 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('askPim')} onPress={() => { tick(); router.push({ pathname: '/help', params: { page: pageOf(path, Boolean(me?.worker)) } }); }} style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: size === 'face' ? 6 : 18, borderRadius: 28, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.tint : c.surface, elevation: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } })}>
         <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden' }}><Image source={require('../../assets/pim-happy.png') as number} accessible={false} style={{ position: 'absolute', left: -4, top: -3, width: 52, height: 61 }} /></View>
         {size === 'face' ? null : <T v="strong">{t('askPim')}</T>}
