@@ -20,11 +20,10 @@ export default function TabBar() {
       headerShown: false, sceneStyle: { backgroundColor: c.background }, tabBarHideOnKeyboard: true, tabBarActiveTintColor: c.accent, tabBarInactiveTintColor: c.quiet,
       tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.line }, tabBarLabelStyle: { fontFamily: font.bold, fontSize: 12 }, tabBarBadgeStyle: { backgroundColor: c.urgent, color: c.surface, fontFamily: font.bold },
     }}>
-      <Tabs.Screen name="index" options={{ title: t('home'), tabBarIcon: ICONS.home, ...(staff ? hidden : {}) }} />
+      <Tabs.Screen name="index" options={{ title: staff ? 'Today' : t('home'), tabBarIcon: ICONS.home }} />
       <Tabs.Screen name="jobs" options={{ title: t('tabJobs'), tabBarIcon: ICONS.jobs, ...(staff ? hidden : {}) }} />
       <Tabs.Screen name="alerts" options={{ title: t('alerts'), tabBarIcon: ICONS.alerts, tabBarBadge: n ? (n > 9 ? '9+' : n) : undefined, tabBarAccessibilityLabel: `${t('alerts')}: ${n}`, ...(staff ? hidden : {}) }} />
       {/* The small staff version, in English like every staff page. */}
-      <Tabs.Screen name="today" options={{ title: 'Today', tabBarIcon: ICONS.home, ...(staff ? {} : hidden) }} />
       <Tabs.Screen name="support" options={{ title: 'Support', tabBarIcon: ICONS.support, ...(staff ? {} : hidden) }} />
       <Tabs.Screen name="reports" options={{ title: 'Reports', tabBarIcon: ICONS.reports, ...(me?.role && atLeast(me.role, 'admin') ? {} : hidden) }} />
       <Tabs.Screen name="profile" options={{ title: t('tabAccount'), tabBarIcon: ICONS.account }} />
