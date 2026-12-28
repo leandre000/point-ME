@@ -118,3 +118,8 @@ Choices made while building without the owner present. Newest last.
 | D112 | Search shows only people who may do that work today, the nearest first. A name search shows the same facts as the list of people nearby | A name that cannot come is a false promise. Nothing new becomes visible |
 | D113 | "Post it again" sends only the job's number in the address. Words, place and price come from the server | Private words do not belong in an address |
 | D114 | A saved job leaves the list by itself when it is taken or over | Nobody plans for work that is gone |
+| D115 | Neighbourhood names are a list of 44 places inside PointMe, from OpenStreetMap | Free, works with a slow connection, and nobody's search for a place leaves PointMe. A name we do not know is set by tapping the map |
+| D116 | The coloured style "liberty" by day, "fiord" for Dark | Clear roads and green areas by day. The words on "fiord" can be read, those on "dark" are too grey |
+| D117 | The list is first and the map is a choice. After 12 seconds without a map, the list comes back | A list works on every phone and with a screen reader |
+| D118 | In a page the map does not take one finger or the mouse wheel. On the full screen it does | People could not scroll past the map |
+| D119 | Pins are grouped by our own small function, the same on the website and in the app | A pin library is large, and rounded places often lie on top of each other |

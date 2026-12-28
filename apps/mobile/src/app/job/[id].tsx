@@ -1,4 +1,4 @@
-import { formatRwf, MAX_PHOTOS, priceParts, radius, REPORT_REASONS, space, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
+import { directionLinks, formatRwf, MAX_PHOTOS, priceParts, radius, REPORT_REASONS, space, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -99,7 +99,8 @@ export default function Job() {
   const other = client ? job.worker : job.client;
   const agreed = party ? priceParts(job.offers.find((o) => o.status === 'accepted')) : null;
   const profile = (personId: string) => router.push({ pathname: '/person/[id]', params: { id: personId } });
-  const maps = Platform.OS === 'ios' ? `maps:?daddr=${job.lat},${job.lng}` : `geo:${job.lat},${job.lng}?q=${job.lat},${job.lng}`;
+  const maps = directionLinks(job, Platform.OS === 'ios' ? 'ios' : 'android');
+  const showWay = () => Linking.openURL(maps.app).catch(() => Linking.openURL(maps.web)).catch(() => undefined);
   // Who is coming and what for, never the address or a phone number: the message leaves PointMe.
   const tell = () => { if (job.worker) void Share.share({ message: `${t('tellText', { name: job.worker.name, title: job.title, area: job.area, id: job.worker.idVerified ? `${t('idChecked')}.` : '' })}${job.startsAt ? ` ${t('startsOn', { when: moment(job.startsAt) })}` : ''}`.trim() }).catch(() => undefined); };
   // Offers or the matched person come first. The photos and the voice note stay below them.
@@ -126,7 +127,7 @@ export default function Job() {
       {job.role === 'viewer' && job.status === 'open' && me?.worker ? <SaveJob key={String(job.saved)} job={job} onChange={() => void reload()} /> : null}
       {job.role === 'viewer' && job.status !== 'open' ? <Notice tone="info">{t(job.status === 'cancelled' ? 'cancelledNote' : job.status === 'expired' ? 'expiredNote' : 'notChosen')}</Notice> : null}
       {party && other && (live || job.status === 'completed') ? <Card style={{ gap: 12 }}><Person p={other} onPress={() => profile(other.id)} />
-        <View style={{ flexDirection: 'row', gap: space.sm }}>{job.contactPhone ? <Button style={{ flex: 1 }} title={t('call')} icon="phone" onPress={() => void Linking.openURL(`tel:${job.contactPhone}`)} /> : null}{live ? <Button style={{ flex: 1 }} title={t('chat')} icon="chat" tone="line" onPress={() => goTo('chat')} /> : null}</View>{job.role === 'worker' && job.exactLocation ? <Button title={t('directions')} icon="route" tone="line" onPress={() => void Linking.openURL(maps)} /> : null}
+        <View style={{ flexDirection: 'row', gap: space.sm }}>{job.contactPhone ? <Button style={{ flex: 1 }} title={t('call')} icon="phone" onPress={() => void Linking.openURL(`tel:${job.contactPhone}`)} /> : null}{live ? <Button style={{ flex: 1 }} title={t('chat')} icon="chat" tone="line" onPress={() => goTo('chat')} /> : null}</View>{job.role === 'worker' && job.exactLocation ? <Button title={t('directions')} icon="route" tone="line" onPress={() => void showWay()} /> : null}
         {job.contactPhone && !job.contactConfirmed ? <T v="small">{job.contactPhone}, {t('notConfirmed')}. {t('notConfirmedHint')}</T> : null}
         {client && live ? <><Button title={t('tellSomeone')} icon="share" tone="line" onPress={tell} /><T v="small">{t('tellSomeoneHint')}</T></> : null}</Card> : null}
       {party && job.status === 'matched' ? spot('done', <Card style={{ gap: 12 }}><T v="h2">{t('confirmDone')}</T><T v="small">{t(done ? 'waitingOther' : 'bothConfirm')}</T>{done ? null : <Button title={t('done')} tone="main" busy={busy} onPress={() => ask(t('confirmDone'), t('yes'), () => void finish())} />}</Card>) : null}

@@ -1,4 +1,4 @@
-import { formatRwf, fromKigali, getCategory, isCategory, MAX_PHOTOS, radius, space, toKigali, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
+import { formatRwf, fromKigali, getCategory, isCategory, MAX_PHOTOS, nearestArea, radius, space, toKigali, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -93,7 +93,7 @@ function NewJob() {
         {day ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{days().map((d, i) => <Chip key={d} label={i ? date(fromKigali(`${d}T12:00`)) : t('tomorrow')} on={day === d} onPress={() => setDay(d)} />)}</View><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{HOURS.map((h) => <Chip key={h} label={`${h}:00`} on={hour === h} onPress={() => setHour(h)} />)}</View></> : null}</View>
       <View style={{ gap: space.sm }}><T v="strong">{t('wouldPay')}</T><PriceStepper label={t('wouldPay')} value={price} onChange={setPrice} /><T v="small">{draft.priceSource === 'finished_jobs' ? `${t('guideReal', { min: formatRwf(draft.priceMin), max: formatRwf(draft.priceMax) })}.` : t('noGuide')} {t('guideHint')}</T></View>
       <Field label={t('area')} value={area} onChangeText={setArea} placeholder={t('areaHint')} maxLength={80} />
-      <PlacePicker label={t('exactPlace')} hint={t('placeHint')} value={spot} onChange={setSpot} />
+      <PlacePicker label={t('exactPlace')} hint={t('placeHint')} value={spot} onChange={(s) => { setSpot(s); setArea((a) => a.trim() ? a : nearestArea(s) ?? a); }} />
       {near ? near.length ? <T v="strong">{t('peopleNear', { n: near.length })}</T> : <Card style={{ gap: space.sm }}><T live>{t(waiting ? 'willTell' : 'noPeopleNear')}</T>{waiting ? null : <Button title={t('tellMe')} icon="bell" tone="line" busy={busy} onPress={() => void run(async () => { await api('POST', '/me/waits', { category: draft.category, ...spot, radiusKm: 5 }); setWaiting(true); })} />}</Card> : null}
       <View style={{ gap: 12 }}><T v="strong">{t('photos')} ({t('optional')})</T>
         {photos.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{photos.map((p, i) => <View key={p.uri} style={{ gap: space.xs }}><Image source={{ uri: p.uri }} accessibilityLabel={`${t('photos')} ${i + 1}`} style={{ width: 140, height: 105, borderRadius: radius.md }} /><Button title={t('remove')} tone="line" onPress={() => setPhotos(photos.filter((x) => x !== p))} /></View>)}</View> : null}

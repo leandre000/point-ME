@@ -1,5 +1,5 @@
 'use client';
-import { etaText, formatRwf, getCategory, momentText, priceParts, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
+import { directionLinks, etaText, formatRwf, getCategory, momentText, priceParts, REPORT_REASONS, type JobView, type MessageKey, type MessageView, type ReportReason } from '@pointme/shared';
 import Link from 'next/link';
 import { use, useEffect, useRef, useState } from 'react';
 import { JobGone } from '@/components/job-gone';
@@ -122,7 +122,7 @@ export default function JobPage({ params, searchParams }: { params: Promise<{ id
         <PhotoStrip jobId={id} photos={job.photos} />
         {client && (job.status === 'open' || job.status === 'matched') && <VoiceEdit job={job} onChange={setData} />}
         {client && (job.status === 'open' || job.status === 'matched') && job.photos.length < 3 && <label className="btn btn-line justify-self-start focus-within:outline-3 focus-within:outline-accent"><Icon name="camera" />{t('addPhoto')}<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { addPhoto(e.target.files?.[0]); e.target.value = ''; }} /></label>}
-        {party && other && (live || job.status === 'completed') && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4"><Person p={other} link /><div className="flex flex-wrap gap-3">{job.contactPhone && <a className="btn btn-dark" href={`tel:${job.contactPhone}`}><Icon name="phone" /><span>{t('call')} <span className="whitespace-nowrap">{job.contactPhone}</span>{!job.contactConfirmed && <span className="block text-sm font-normal"> ({t('notConfirmed')})</span>}</span></a>}{job.role === 'worker' && job.exactLocation && <a className="btn btn-line" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${job.lat},${job.lng}`}><Icon name="route" />{t('directions')}</a>}</div></div>}
+        {party && other && (live || job.status === 'completed') && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4"><Person p={other} link /><div className="flex flex-wrap gap-3">{job.contactPhone && <a className="btn btn-dark" href={`tel:${job.contactPhone}`}><Icon name="phone" /><span>{t('call')} <span className="whitespace-nowrap">{job.contactPhone}</span>{!job.contactConfirmed && <span className="block text-sm font-normal"> ({t('notConfirmed')})</span>}</span></a>}{job.role === 'worker' && job.exactLocation && <a className="btn btn-line" target="_blank" rel="noreferrer" href={directionLinks(job, 'other').web}><Icon name="route" />{t('directions')}</a>}</div></div>}
         {client && live && <TellSomeone job={job} />}
       </section>
       <ErrorNote code={error} />

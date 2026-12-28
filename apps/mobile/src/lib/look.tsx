@@ -1,4 +1,4 @@
-import { readLook, shadeOf, themes, type Roles, type Shade, type ThemeName } from '@pointme/shared';
+import { mapStyle, readLook, shadeOf, themes, type Roles, type Shade, type ThemeName } from '@pointme/shared';
 import * as SecureStore from 'expo-secure-store';
 import { setBackgroundColorAsync } from 'expo-system-ui';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -22,4 +22,5 @@ export function LookProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export function useLook(): Look { const l = useContext(Ctx); if (!l) throw new Error('useLook needs LookProvider'); return l; }
+export const useMapStyle = (): string => mapStyle(useLook().shade === 'dark');
 export const useColors = (): Roles => useLook().c;

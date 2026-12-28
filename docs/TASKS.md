@@ -62,8 +62,8 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 6 | Abuse checks, staff review, the switch (off) | Built. **Owner**: approve the cost, then switch it on in Staff, Invites |
 | 7 | Three columns on the website, one purpose for each tab in the app | Built |
 | 7 | Job filters and saved jobs, post again, search in three languages | Built |
-| 8 | Map with groups, list and map views, "Search this area" | Open |
-| 8 | Place picker, directions, list when the map fails | Open |
+| 8 | Map with groups, list and map views, "Search this area" | Built |
+| 8 | Place picker, directions, list when the map fails | Built. Directions on a real phone: Phase 10 |
 | 9 | Staff dashboard as its own product, on the website and small in the app | Open |
 | 9 | Staff accounts cannot act as members, tables with filters and export | Open |
 | 10 | Real phones, alerts on a locked phone, security tests | Open |

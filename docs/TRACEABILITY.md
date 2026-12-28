@@ -160,3 +160,8 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-117 | Must | Done | `search` in `api/src/users/users.ts`, `web/src/app/app/find`, `mobile/src/app/find.tsx` | API: layout. Browser: finding work. Phone: `client.yaml` |
 | FR-118 | Should | Done | `web/src/app/app/page.tsx`, `mobile/src/app/(tabs)/jobs.tsx` | Browser: finding work |
 | FR-119 | Should | Done | `web/src/components/sides.tsx` | Browser: finding work |
+| FR-120 | Should | Done | `shared/src/pins.ts`, `near-map.tsx` in web and mobile | Unit: pins. Browser: maps. Phone: `worker.yaml` |
+| FR-121 | Should | Done | `near-map.tsx` in web and mobile | Browser: maps |
+| FR-122 | Must | Done | `shared/src/areas.ts`, `web/src/components/map.tsx`, `mobile/src/components/place.tsx` | Unit: neighbourhoods. Browser: maps |
+| FR-123 | Should | Done | `directionLinks` in `shared/src/pins.ts` | Unit: directions. Not yet opened on a real phone |
+| FR-124 | Must | Done | `near-map.tsx` in web and mobile | Browser: maps |
