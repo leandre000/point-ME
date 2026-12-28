@@ -83,7 +83,7 @@ One branch and one pull request for each phase. **Open** means not started.
 |---|---|---|
 | 1 | Themes that change at once, in every page, tab and bar. Settings, Display, Theme | Built |
 | 2 | One clean navbar, every page belongs to one tab, "Sign out of PointMe?" | Built |
-| 3 | Pim on every page, better answers, 60 test questions for each language | Open |
+| 3 | Pim on every page, better answers, 60 test questions for each language | Built |
 | 4 | My requests: a page for each number, search, filters, cancel | Open |
 | 5 | Email and password, forgot password, a password for the staff area | Open |
 | 6 | PointMe Gold | Open |

@@ -33,6 +33,8 @@ export function AskPim() {
   /** In a crowded place only the face stays. */
   const [size, setSize] = useState<'full' | 'face' | 'away'>('away');
   const full = useRef(0);
+  const [lift, setLift] = useState(0);
+  const now = useRef(0);
   const clear = size !== 'away';
   const possible = Boolean(me?.name) && !isStaff(me) && !keyboard && !busy && !QUIET.includes(path);
   useEffect(() => {
@@ -40,15 +42,20 @@ export function AskPim() {
     if (!possible) return;
     const look = () => { if (AppState.currentState === 'active') own.current?.measureInWindow((x, y, width, height) => {
       if (width > 80) full.current = width; // Measured with its words. The right edge never moves.
-      const box = (wide: number) => covered(path, { x: x + width - wide, y, width: wide, height });
-      void box(full.current || width).then(async (yes) => setSize(!yes ? 'full' : await box(58) ? 'away' : 'face'));
+      const box = (wide: number, up: number) => covered(path, { x: x + width - wide, y: y + now.current - up, width: wide, height });
+      const put = (next: 'full' | 'face' | 'away', up: number) => { now.current = up; setSize(next); setLift(up); };
+      void (async () => {
+        if (!await box(full.current || width, 0)) { put('full', 0); return; }
+        for (const up of [0, 64, 128, 192]) if (!await box(58, up)) { put('face', up); return; }
+        put('away', 0);
+      })();
     }); };
     const first = setTimeout(look, 60); const again = setInterval(look, 350);
     return () => { clearTimeout(first); clearInterval(again); };
   }, [possible, path]);
   if (!possible) return null;
   return (
-    <View ref={own} collapsable={false} pointerEvents={clear ? 'auto' : 'none'} accessibilityElementsHidden={!clear} importantForAccessibility={clear ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', right: 16, bottom: bottom + (useBar() ? BAR : 0) + 12, opacity: clear ? 1 : 0 }}>
+    <View ref={own} collapsable={false} pointerEvents={clear ? 'auto' : 'none'} accessibilityElementsHidden={!clear} importantForAccessibility={clear ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', right: 16, bottom: bottom + (useBar() ? BAR : 0) + 12 + lift, opacity: clear ? 1 : 0 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('askPim')} onPress={() => { tick(); router.push({ pathname: '/help', params: { page: pageOf(path, Boolean(me?.worker)) } }); }} style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: size === 'face' ? 6 : 18, borderRadius: 28, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.tint : c.surface, elevation: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } })}>
         <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden' }}><Image source={require('../../assets/pim-happy.png') as number} accessible={false} style={{ position: 'absolute', left: -4, top: -3, width: 52, height: 61 }} /></View>
         {size === 'face' ? null : <T v="strong">{t('askPim')}</T>}

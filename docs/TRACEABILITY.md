@@ -179,3 +179,4 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-136 | Must | Done | Every `<form>` in `apps/web` | Browser: public pages |
 | FR-137 | Must | Done | `web/src/lib/theme.tsx`, `web/src/components/theme-list.tsx`, `mobile/src/app/display.tsx`, `shared/src/themes.ts` | Unit: contrast of every pair. Browser: "theme". Phone: `signin.yaml` |
 | FR-138 | Must | Done | `web/src/components/top-bar.tsx`, `web/src/lib/tabs.ts`, `web/src/components/leave.tsx`, `mobile/src/components/tab-bar.tsx` | Browser: "navigation". Phone: `worker.yaml`, `iphone-worker.yaml` |
+| FR-139 | Must | Done | `shared/src/complaint.ts`, `shared/src/help-rules.ts`, `web/src/components/help/complaint.tsx`, `mobile/src/components/complaint.tsx` | Shared: help assistant, `test/pim-questions.ts`. Browser: ask Pim |

@@ -164,7 +164,7 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
   await ask('There is smoke from the socket');
   await expect(chat.getByRole('link', { name: 'Call 112' })).toHaveAttribute('href', 'tel:112');
   await ask('What is the capital of France');
-  await expect(chat.getByText('I am not sure about that')).toBeVisible();
+  await expect(chat.getByText('I am not sure')).toBeVisible();
   await expect(chat.getByRole('link', { name: 'Contact support' }).last()).toHaveAttribute('href', '/contact');
   await ask('How much is a plumber?');
   await expect(chat.getByText('We cannot promise a price')).toBeVisible();
@@ -192,6 +192,12 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   await expect(open).toBeVisible();
   await expect(p.getByRole('button', { name: 'Ask a question' })).toHaveCount(0);
   await look(p, 'ask-pim-button');
+  // On every page without a long form, also the ones with a search box or one short field, on a phone and on a wide screen.
+  for (const size of [PHONE, { width: 1280, height: 800 }]) {
+    await p.setViewportSize(size);
+    for (const path of ['/app', '/app/find?q=tap', '/app/work', '/app/alerts', '/app/account', '/app/account/settings', '/app/account/settings/display', '/app/account/privacy', '/app/account/requests', '/app/verify', '/app/invite']) { await p.goto(path); await expect(open, `${path} at ${size.width}`).toBeVisible(); }
+  }
+  await p.setViewportSize(PHONE);
   await p.goto('/app/new'); // A form: the button steps aside.
   await expect(p.locator('main form')).toBeVisible();
   await expect(open).toHaveCount(0);
@@ -210,6 +216,10 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   await ask('I lost my phone');
   await expect(chat.getByText('The lost phone is signed out at once', { exact: false })).toBeVisible();
   await look(p, 'ask-pim-answer');
+  // A few words after an answer are understood from it, and an unclear question gets close ones.
+  await ask('how can I make money here'); await ask('how much?');
+  await expect(chat.getByText('Your first two finished jobs are free.', { exact: false })).toBeVisible();
+  await ask('xyzzy'); await expect(chat.getByText('I am not sure about that', { exact: false })).toBeVisible();
 
   // The conversation goes along only after the person ticks the box.
   let sent = '';
@@ -224,6 +234,19 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   expect(JSON.parse(sent)).toMatchObject({ topic: 'safety', message: expect.stringContaining('- I lost my phone') as unknown });
   await chat.getByRole('link', { name: 'My requests' }).click();
   await expect(p.getByText('Please help me sign out everywhere.')).toBeVisible();
+
+  // A complaint: a kind word, three questions, and a number. No promise of money.
+  await p.goto('/app/account'); await open.click(); await ask('the plumber never showed up');
+  await expect(chat.getByText('I am sorry this happened', { exact: false })).toBeVisible();
+  const other = chat.getByRole('button', { name: 'Something else' }); if (await other.isVisible()) await other.click();
+  await chat.getByLabel('What happened?').fill('He said nine, and nobody came all day.'); await chat.getByRole('button', { name: 'Continue' }).click();
+  await chat.getByRole('button', { name: 'PointMe hears both of us' }).click();
+  await expect(chat.getByText('They hear both sides before they decide anything', { exact: false })).toBeVisible();
+  await look(p, 'ask-pim-complaint');
+  await chat.getByRole('button', { name: 'Send to our team' }).click();
+  await expect(chat.getByText(/We have your request: PM-\d{4}/)).toBeVisible();
+  expect(JSON.parse(sent)).toMatchObject({ message: expect.stringContaining('nobody came all day') as unknown });
+  await chat.getByRole('link', { name: 'View my request' }).click(); await expect(p).toHaveURL(/requests/);
 });
 
 test('earnings and level: one next step at first, then the money by day, the jobs behind it and a checklist', async ({ browser }) => {
