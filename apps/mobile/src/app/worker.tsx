@@ -7,7 +7,7 @@ import { IdNotice } from '@/components/id-notice';
 import { PlacePicker, type Spot } from '@/components/place';
 import { NeedsContact } from '@/components/sign-in';
 import { ServicePicker } from '@/components/service-picker';
-import { Button, Chip, ErrorNote, Form, Field, Notice, T } from '@/components/ui';
+import { Button, Chip, ErrorNote, Form, Field, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { enablePush } from '@/lib/device';
 import { useAction } from '@/lib/hooks';

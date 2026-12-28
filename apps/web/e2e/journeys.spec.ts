@@ -757,7 +757,7 @@ test('any service: search, an honest answer when nobody is near, and an alert wh
   await look(worker, 'worker-services');
   await worker.getByRole('button', { name: 'Use my location' }).click();
   await worker.getByRole('button', { name: 'Save' }).click();
-  await expect(worker.getByText(/Some kinds of work need an ID check.*Nails and make-up/)).toBeVisible();
+  await expect(worker.getByText(/Before you can send offers for .*Nails and make-up.*we need to see your ID/)).toBeVisible();
   sql(`UPDATE worker_profiles SET "idVerifiedAt" = now() WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('0780000005')}')`);
   await worker.goto('/app/work/profile');
   await worker.getByRole('button', { name: 'Save' }).click();
