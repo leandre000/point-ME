@@ -25,7 +25,7 @@ export default function Endorse({ params }: { params: Promise<{ token: string }>
   const pick = (s: string) => setSkills(skills.includes(s) ? skills.filter((x) => x !== s) : skills.length < 5 ? [...skills, s] : skills);
   const pill = (on: boolean) => `min-h-11 cursor-pointer rounded-full border px-4 font-semibold break-words ${on ? 'border-action bg-action text-on-action' : 'border-edge bg-surface'}`;
   return (
-    <form className="mx-auto grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/endorse/${encodeURIComponent(token)}`, { relation, skills, note }); setSent(true); }); }}>
+    <form method="post" className="mx-auto grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/endorse/${encodeURIComponent(token)}`, { relation, skills, note }); setSent(true); }); }}>
       <div><h1 className="text-4xl break-words">{t('enTitle', { name: w.name })}</h1><p className="mt-2 text-quiet">{w.headline}</p><p className="mt-3">{t('enIntro', { name: w.name })}</p></div>
       <fieldset><legend className="mb-3 font-medium">{t('enHow', { name: w.name })}</legend><div className="flex flex-wrap gap-2">{(['boss', 'client'] as const).map((r) => <button key={r} type="button" aria-pressed={relation === r} className={pill(relation === r)} onClick={() => setRelation(r)}>{t(r === 'boss' ? 'enBoss' : 'enClient')}</button>)}</div></fieldset>
       <fieldset><legend className="mb-3 font-medium">{t('enSkills')}</legend><div className="flex flex-wrap gap-2">{[...w.skills, ...w.talents].map((s) => <button key={s} type="button" aria-pressed={skills.includes(s)} className={pill(skills.includes(s))} onClick={() => pick(s)}>{skillName(s, locale)}</button>)}</div></fieldset>

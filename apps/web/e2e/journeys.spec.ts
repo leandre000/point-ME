@@ -79,6 +79,19 @@ for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) t
   for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/security', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
 });
 
+test('public pages: what is typed never goes into the address, also before the script has loaded', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const path of ['/contact?lang=en', '/login?lang=en']) {
+    await page.goto(path);
+    await page.locator('main input[type=email]').first().fill('someone@example.com');
+    for (const box of await page.locator('main textarea').all()) await box.fill('My private words');
+    await page.locator('main form').first().evaluate((f: HTMLFormElement) => f.submit());
+    await page.waitForLoadState();
+    expect(page.url()).not.toMatch(/someone|private/);
+  }
+  await context.close();
+});
 test('public pages in three languages', async ({ page }) => {
   await page.goto('/');
   for (const [lang, words] of [['rw', 'Injira'], ['fr', 'Se connecter'], ['en', 'Sign in']] as const) { await page.getByRole('combobox').selectOption(lang); await expect(page.getByRole('link', { name: words })).toBeVisible(); }
@@ -523,7 +536,14 @@ test('get verified: a worker asks for a time, staff agree a place, and the check
   await becomeWorker(w);
   const boss = await person(browser, '+250788300009', 'Bea Boss', DESK);
   role('9', 'super');
+  const asker = await person(browser, '0780000002', 'Aline Client');
+  const wanted = await postJob(asker, 'My sink is leaking');
   try {
+    // An offer that would be refused is never asked for: the way to get checked stands in its place.
+    await w.goto(wanted);
+    await expect(w.getByRole('main').getByRole('link', { name: 'Get verified' }).first()).toBeVisible();
+    await expect(w.getByRole('button', { name: 'Send offer' })).toHaveCount(0);
+    await look(w, 'job-needs-id');
     await w.goto('/app/work');
     await expect(w.getByText('Before you can send offers for Plumbing', { exact: false })).toBeVisible();
     await w.getByRole('link', { name: 'Get verified' }).click();

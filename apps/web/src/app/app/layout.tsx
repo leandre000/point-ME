@@ -52,7 +52,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </header>
         <main className={`mx-auto ${width} px-5 py-8`}>
           {!me || elsewhere ? <Waiting error={loadError} retry={reload} /> : !me.name
-            ? <form className="card mx-auto grid max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { setData(await api<MeView>('PATCH', '/me', { name, locale })); setJoined(path === '/app'); }); }}>
+            ? <form method="post" className="card mx-auto grid max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { setData(await api<MeView>('PATCH', '/me', { name, locale })); setJoined(path === '/app'); }); }}>
               <h1 className="text-3xl">{t('askName')}</h1>
               <label className="grid gap-2 font-medium">{t('yourName')}<input className="field" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={60} autoComplete="name" required /></label>
               <ErrorNote code={error} /><button className="btn btn-main" disabled={busy}>{t('continue')}</button>

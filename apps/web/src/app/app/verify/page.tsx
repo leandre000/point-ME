@@ -61,7 +61,7 @@ function Ask({ data, onSent, onClose }: { data: VerificationView; onSent: (v: Ve
   const [wish, setWish] = useState(data.request?.wish ?? '');
   const send = () => run(async () => onSent(await api<VerificationView>('POST', '/me/verification', { wantedAt: fromKigali(when), wish, ...(place ? { placeId: place } : {}) })));
   return (
-    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+    <form method="post" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void send(); }}>
       <label className="grid gap-2 font-medium">{t('whenSuits')}<input className="field" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} min={toKigali(new Date(Date.now() + 3_600_000))} max={toKigali(new Date(Date.now() + (MAX_CHECK_DAYS * 24 - 1) * 3_600_000))} required /></label>
       {data.places.length > 0 && <fieldset className="grid gap-1"><legend className="mb-2 font-medium">{t('whichPlace')}</legend>{data.places.map((p) => <label key={p.id} className="flex min-h-11 items-start gap-3 py-2"><input type="radio" name="place" className="mt-1 size-5 accent-accent" checked={place === p.id} onChange={() => setPlace(p.id)} /><span><Where p={p} /></span></label>)}<label className="flex min-h-11 items-center gap-3"><input type="radio" name="place" className="size-5 accent-accent" checked={!place} onChange={() => setPlace('')} />{t('otherPlace')}</label></fieldset>}
       {!place && <label className="grid gap-2 font-medium">{t('placeWish')}<input className="field" value={wish} onChange={(e) => setWish(e.target.value)} maxLength={200} required /></label>}

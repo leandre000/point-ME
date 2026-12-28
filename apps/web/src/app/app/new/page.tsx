@@ -76,7 +76,7 @@ function NewJob({ searchParams }: Props) {
   };
 
   if (!draft) return (
-    <form className="mx-auto grid max-w-xl gap-5" onSubmit={(e) => { e.preventDefault(); void read(); }}>
+    <form method="post" className="mx-auto grid max-w-xl gap-5" onSubmit={(e) => { e.preventDefault(); void read(); }}>
       <h1 className="text-4xl">{t('describe')}</h1>
       {asked && <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice>}
       <label className="grid gap-2 font-medium">{t('ownWords')}<textarea className="field min-h-36" value={text} onChange={(e) => setText(e.target.value)} minLength={5} maxLength={500} placeholder={t('describeHint')} required={!voice} /></label>
@@ -86,7 +86,7 @@ function NewJob({ searchParams }: Props) {
     </form>
   );
   return (
-    <form className="mx-auto grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); post(); }}>
+    <form method="post" className="mx-auto grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); post(); }}>
       <div><h1 className="text-4xl">{t(onlyVoice ? 'checkRequest' : 'understood')}</h1><p className="mt-2 text-quiet">{t('canChange')}</p></div>
       {asked && <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice>}
       {draft.safetyNote && <Notice>{t('safetyWarning')} <a href="tel:112" className="inline-block py-2 font-bold underline">{t('call112')}</a></Notice>}

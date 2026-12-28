@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 /** Known, with the reason. The number is ZAP's own for the rule. */
 export const ACCEPTED = {
   10055: ['script-src unsafe-inline', 'style-src unsafe-inline'], // Next.js writes small scripts and styles into the page (docs/THREATS.md).
+  10098: ['cross-domain misconfiguration'], // Vercel lets every website load our public style and script files. The API does not: see attack.mjs.
 };
 const RISK = ['info', 'low', 'medium', 'high'];
 export function findings(report) {

@@ -135,3 +135,7 @@ Choices made while building without the owner present. Newest last.
 | D129 | The iPhone test runs with its own server on the same Mac | The test site sleeps, and two tests shared the same accounts |
 | D130 | ZAP only looks at the test site. It attacks a copy that is thrown away | An attack fills the test site with rubbish, and the hosting is shared |
 | D131 | On real phones the lab only signs in and writes a draft. It does not press buttons by itself | A robot could write to support or delete the test account |
+| D132 | The ten payment cases run against a stand-in for MTN on every pull request. MTN's sandbox is used for the live journey only | The sandbox cannot be told to be slow, silent or down, and it is not always up |
+| D133 | A worker without the needed check sees "Get verified" where the offer form would be | The form was refused only after everything was typed |
+| D134 | Every form says `method="post"` | A form sent before the script has loaded would put the words in the address. The ZAP scan found it on the contact page |
+| D135 | `gradle/actions` stays at version 5 | Version 6 brings a part that is not open source, with terms the owner would accept by using it. Version 5 works |

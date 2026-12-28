@@ -1,10 +1,11 @@
-import { formatRwf, minutesUntil, priceParts, space, type JobView } from '@pointme/shared';
+import { checkNeeded, formatRwf, minutesUntil, priceParts, space, type JobView } from '@pointme/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useColors } from '@/lib/look';
 import { useSession } from '@/lib/session';
+import { IdNotice } from './id-notice';
 import { Button, Chip, ErrorNote, Field, PriceStepper, T } from './ui';
 
 const ETAS = [15, 30, 60, 120, 480, 1440];
@@ -12,7 +13,7 @@ const ETAS = [15, 30, 60, 120, 480, 1440];
 export function OfferBox({ job, onSent, onSkip }: { job: JobView; onSent: (j: JobView) => void; onSkip?: () => void }) {
   const c = useColors();
   const mine = job.offers[0];
-  const { t, eta: etaLabel } = useSession();
+  const { t, me, eta: etaLabel } = useSession();
   const { busy, error, run } = useAction();
   const [own, setOwn] = useState(Boolean(mine));
   const [price, setPrice] = useState(mine?.price ?? job.suggestedPrice);
@@ -22,6 +23,8 @@ export function OfferBox({ job, onSent, onSkip }: { job: JobView; onSent: (j: Jo
   const [eta, setEta] = useState(mine?.etaMinutes ?? 30);
   const [message, setMessage] = useState(mine?.message ?? '');
   const send = (amount: number) => run(async () => onSent(await api<JobView>('POST', `/jobs/${job.id}/offers`, { price: amount, materials: own ? materials : 0, etaMinutes: job.startsAt ? minutesUntil(job.startsAt) : eta, message })));
+  // The server would refuse this offer, so say it before anything is typed.
+  if (me?.worker && checkNeeded(job.category, me.worker)) return <View style={{ gap: space.sm }}><IdNotice services={[job.category]} idSeen={me.worker.idVerified} />{onSkip ? <Button title={t('skip')} tone="line" onPress={onSkip} /> : null}</View>;
   return (
     <View style={{ gap: space.md }}>
       {job.startsAt ? null : <View style={{ gap: space.sm }}><T v="strong">{t('whenArrive')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{[...new Set([...ETAS, eta])].map((m) => <Chip key={m} label={etaLabel(m)} on={eta === m} onPress={() => setEta(m)} />)}</View></View>}
