@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AccountTitle } from '@/components/back';
 import { Icon } from '@/components/icon';
 import { Endorsement, Report, Share, Span } from '@/components/profile';
-import { ErrorNote, Notice, useAction, useApi, Waiting } from '@/components/ui';
+import { ErrorNote, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/me';
