@@ -7,11 +7,7 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Site de test.*", timeout: 90000 }
 - tapOn: { below: "Adresse e-mail" }
 - inputText: "client@pointme.test"
-- retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
-    maxRetries: 2
-    commands:
-      - tapOn: "Adresse e-mail"
-      - tapOn: "Envoyer le code"
+- pressKey: Enter # Sends the code, like the key on a real keyboard. The other flows press the button.
 - extendedWaitUntil: { visible: "Entrez votre code", timeout: 90000 }
 - inputText: ${CODE}
 - tapOn: "Entrez votre code"
