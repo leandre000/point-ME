@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 export const ACCEPTED = {
   10055: ['script-src unsafe-inline', 'style-src unsafe-inline'], // Next.js writes small scripts and styles into the page (docs/THREATS.md).
   10098: ['cross-domain misconfiguration'], // Vercel lets every website load our public style and script files. The API does not: see attack.mjs.
+  10202: ['absence of anti-csrf tokens'], // Our forms are sent as JSON, and the server refuses every other website with 403: attack.mjs tries three.
 };
 const RISK = ['info', 'low', 'medium', 'high'];
 export function findings(report) {
