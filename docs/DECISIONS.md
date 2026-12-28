@@ -153,3 +153,4 @@ Choices made while building without the owner present. Newest last.
 | D147 | Everyone else hears about a job five minutes after Gold members, and only when a Gold member is near. Jobs for right now, work that needs a licence and dangerous words go to all at once. The list of jobs is the same for all | Nobody waits for nothing, and money never delays help that is urgent |
 | D148 | Support sees safety problems first, then Gold members, then the rest | Paying must never push back somebody in danger |
 | D149 | The badge has its own colour and a gem, always with the words "Gold member" | It cannot be taken for the shield of the ID check or a skill level |
+| D150 | A browser gets one language, as a file of its own for each release. The server and the app keep all of them | Every page carried every language, and the help page passed the limit of 290 KB. It is now 271 KB, with room for a fourth language |

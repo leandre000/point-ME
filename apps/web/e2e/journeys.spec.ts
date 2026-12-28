@@ -1277,6 +1277,7 @@ test('passwords: join with one, sign in, forget it, choose another, and change i
   await look(page, 'login-forgot-code');
   await code('Save password');
   await expect(page).toHaveURL(/\/app$/);
+  await page.goto('about:blank'); // The page would notice that the cookies are gone, and go to the sign-in by itself at the same moment.
   await page.context().clearCookies(); await page.goto('/login?lang=en');
   await enter('three brown cows'); await expect(page).toHaveURL(/\/app$/);
 });

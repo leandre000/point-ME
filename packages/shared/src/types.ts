@@ -1,6 +1,7 @@
 import type { CategoryId, PlanId } from './catalog.js';
 import type { JobStatus, TrustLevel } from './domain.js';
-import type { Locale, MessageKey } from './i18n.js';
+import type { MessageKey } from './i18n.js';
+import type { Locale } from './say.js';
 import type { AlertType, EarningPeriod, EndorseRelation, SpokenLanguage, SupportStatus, SupportTopic } from './schemas.js';
 import type { StrengthStep } from './profile.js';
 import type { Role } from './roles.js';

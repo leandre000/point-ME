@@ -26,7 +26,8 @@ const nameOf = (p) => (p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(
 export function readTexts(file, source) {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const rows = []; const problems = [];
-  const short = file.replace(/^.*?src\//, '').replace(/\.tsx?$/, '').replace(/^components\//, '');
+  // Days and months moved to their own file. Their names on the sheet stay, so corrections already written still fit.
+  const short = file.replace(/^.*?src\//, '').replace(/\.tsx?$/, '').replace(/^components\//, '').replace(/^say$/, 'i18n');
   const add = (path, nodes) => {
     const key = `${short}:${path.join('.')}`;
     const [en, rw, fr] = nodes.map((n) => n?.text ?? '');
