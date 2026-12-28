@@ -26,7 +26,7 @@ export function TalkToPerson({ me, turns, onBack, onClose }: { me: MeView; turns
     setSent(await api<SupportView>('POST', '/support', { topic: supportTopicOf(turns), message: message.trim() + talk, email, locale, requestKey: key.current }));
   });
   return (
-    <form className="grid content-start gap-4 overflow-y-auto p-5" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+    <form method="post" className="grid content-start gap-4 overflow-y-auto p-5" onSubmit={(e) => { e.preventDefault(); void send(); }}>
       <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm font-medium text-accent"><Icon name="back" size={18} />{t('goBack')}</button>
       <h3 className="text-2xl">{t('talkToPerson')}</h3><p className="text-quiet">{t('talkLead', { email: known || '…' })}</p>
       {!known && <label className="grid gap-2 font-medium">{t('contactEmail')}<input className="field" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required /></label>}

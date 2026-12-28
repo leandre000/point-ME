@@ -29,7 +29,7 @@ function Rules({ now, onDone }: { now: InviteRules; onDone: () => Promise<unknow
   const [reason, setReason] = useState('');
   const number = (key: Exclude<keyof InviteRules, 'on'>, label: string, max: number) => <label className="grid gap-2 font-medium">{label}<input className="field" type="number" min={1} max={max} value={v[key]} onChange={(e) => setV({ ...v, [key]: Number(e.target.value) })} disabled={!may} required /></label>;
   return (
-    <form className="card grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('PUT', '/admin/invite-rules', { ...v, reason }); await onDone(); }); }}>
+    <form method="post" className="card grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('PUT', '/admin/invite-rules', { ...v, reason }); await onDone(); }); }}>
       <div><h2 className="text-2xl">Rules</h2><p className="text-quiet">Invites are {now.on ? 'on' : 'off'}. {may ? 'Every free day is money PointMe does not earn, so agree the cost first.' : 'Only the super admin can change this.'}</p></div>
       <label className="flex min-h-11 items-center gap-3 font-medium"><input type="checkbox" className="size-6" checked={v.on} onChange={(e) => setV({ ...v, on: e.target.checked })} disabled={!may} />Invites are on</label>
       <div className="grid gap-4 sm:grid-cols-2">{number('pointsPerInvite', 'Points for each invite', 10_000)}{number('monthlyLimit', 'Rewarded invites in a month, at most', 100)}{number('pointsForDays', 'Points for free days', 100_000)}{number('freeDays', 'Free days for those points', 31)}</div>

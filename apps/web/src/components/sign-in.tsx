@@ -34,7 +34,7 @@ export function CodeForm({ add = false, onSent, onDone }: { add?: boolean; onSen
     await onDone();
   });
   return (
-    <form ref={form} className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+    <form method="post" ref={form} className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       {/* A pasted code may hold a space or a dash, so the length is cut after cleaning, not by the browser. */}
       {sent ? <div key="code" className="grid gap-2"><label className="grid gap-2 font-medium"><span className="break-words">{t('codeSent', { to })}</span><input className="field text-2xl tracking-[.3em]" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus required /></label><p className="text-sm text-quiet">{t('codeSpam')}</p></div>
         : <label key="email" className="grid gap-2 font-medium">{t('emailAddress')}<input className="field" type="email" name="email" autoComplete="email" maxLength={254} value={to} onChange={(e) => setTo(e.target.value)} required /></label>}
@@ -66,7 +66,7 @@ export function NeedsContact({ children }: { children: ReactNode }) {
   const [contactPhone, setNumber] = useState('');
   if (me.contactPhone) return children;
   return (
-    <form className="card mx-auto grid max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => setMe(await api<MeView>('PATCH', '/me', { contactPhone }))); }}>
+    <form method="post" className="card mx-auto grid max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => setMe(await api<MeView>('PATCH', '/me', { contactPhone }))); }}>
       <h1 className="text-3xl">{t('askContact')}</h1><p className="text-quiet">{t('askContactHint')}</p>
       <label className="grid gap-2 font-medium">{t('contactNumber')}<input className="field" type="tel" autoComplete="tel" placeholder="078 000 0000" value={contactPhone} onChange={(e) => setNumber(e.target.value)} required /></label>
       <ErrorNote code={error} /><button className="btn btn-main" disabled={busy}>{t('continue')}</button>

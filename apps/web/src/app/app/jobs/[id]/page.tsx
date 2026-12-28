@@ -29,7 +29,7 @@ function Chat({ job }: { job: JobView }) {
     <section id="chat" className="card grid scroll-mt-4 gap-4"><h2 className="text-2xl">{t('chat')}: {other?.name}</h2>
       {!data && <Waiting error={loadError} retry={reload} />}
       <ol ref={list} tabIndex={0} aria-label={t('chat')} className="grid max-h-80 gap-2 overflow-y-auto" aria-live="polite">{data?.map((m) => <li key={m.id} className={`max-w-[80%] rounded-2xl px-4 py-2 break-words ${m.senderId === other?.id ? 'justify-self-start bg-background' : 'justify-self-end bg-action text-on-action'}`}>{m.body}</li>)}{count === 0 && data && <li className="text-quiet">{t('chatEmpty')}</li>}</ol>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/messages`, { body }); setBody(''); await reload(); }); }}><input className="field" aria-label={t('writeMessage')} placeholder={t('writeMessage')} value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} required /><button className="btn btn-dark" disabled={busy}><Icon name="send" />{t('send')}</button></form><ErrorNote code={error} />
+      <form method="post" className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/messages`, { body }); setBody(''); await reload(); }); }}><input className="field" aria-label={t('writeMessage')} placeholder={t('writeMessage')} value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} required /><button className="btn btn-dark" disabled={busy}><Icon name="send" />{t('send')}</button></form><ErrorNote code={error} />
     </section>
   );
 }
@@ -44,7 +44,7 @@ function Safety({ jobId, onSent }: { jobId: string; onSent: () => Promise<void> 
   return (
     <section className="card grid gap-5" aria-labelledby="safety"><h2 id="safety" className="text-3xl">{t('youFirst')}</h2>
       <p>{t('inDanger')}</p><a href="tel:112" className="btn bg-urgent text-surface">{t('call112')}</a>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', '/reports', { jobId, reason, details }); setOpen(false); await onSent(); }); }}>
+      <form method="post" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', '/reports', { jobId, reason, details }); setOpen(false); await onSent(); }); }}>
         <fieldset className="grid gap-2"><legend className="mb-2 font-medium">{t('whatHappened')}</legend>{REPORT_REASONS.map((r) => <label key={r} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-4 has-checked:border-action has-checked:bg-background"><input type="radio" name="reason" className="size-5 accent-accent" checked={reason === r} onChange={() => setReason(r)} />{t(REASON[r])}</label>)}</fieldset>
         <label className="grid gap-2 font-medium"><span>{t('comment')} <span className="font-normal text-quiet">({t('optional')})</span></span><textarea className="field" value={details} onChange={(e) => setDetails(e.target.value)} maxLength={1000} /></label>
         <p className="text-sm text-quiet">{t('reportEffect')}</p><ErrorNote code={error} />
@@ -82,7 +82,7 @@ function Review({ job, onSent }: { job: JobView; onSent: (j: JobView) => void })
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   return (
-    <form id="review" className="card grid scroll-mt-4 gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/reviews`, { stars, comment }); onSent(await api<JobView>('GET', `/jobs/${job.id}`)); }); }}>
+    <form method="post" id="review" className="card grid scroll-mt-4 gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/reviews`, { stars, comment }); onSent(await api<JobView>('GET', `/jobs/${job.id}`)); }); }}>
       <Pim mood="happy" /><h2 className="text-center text-3xl">{t('fixed')}</h2><p className="text-center text-quiet">{t('keepsAll', { price: formatRwf(job.agreedPrice ?? job.suggestedPrice) })}</p>
       <fieldset><legend className="mb-3 font-medium">{t('howWasIt')}</legend><div className="flex gap-2">{[1, 2, 3, 4, 5].map((n) => <label key={n} className={`grid size-12 cursor-pointer place-items-center rounded-full font-display text-xl font-bold focus-within:outline-3 focus-within:outline-accent ${n <= stars ? 'bg-action text-on-action' : 'bg-background'}`}><input type="radio" name="stars" className="sr-only" aria-label={t('starsOf', { n })} checked={stars === n} onChange={() => setStars(n)} />{n}</label>)}</div></fieldset>
       <label className="grid gap-2 font-medium"><span>{t('comment')} <span className="font-normal text-quiet">({t('optional')})</span></span><textarea className="field" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} /></label>
