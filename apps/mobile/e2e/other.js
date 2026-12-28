@@ -87,6 +87,9 @@ var steps = {
     wait(6); // The app hears about it and sets the alert.
   },
   alertShown: function () { wait(32); },
+  // See scripts/phone-keys.mjs. The lock screen must really be there, or the test proves nothing.
+  phoneSleeps: function () { if (!http.get('http://127.0.0.1:4555/sleep').ok) throw new Error('The phone did not go to sleep'); },
+  phoneWakes: function () { if (!http.get('http://127.0.0.1:4555/wake').ok) throw new Error('The lock screen is not showing'); },
   clientDone: function () { call(output.client, 'POST', '/jobs/' + output.job + '/done', {}); }
 };
 steps[STEP]();

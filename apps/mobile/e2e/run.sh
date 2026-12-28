@@ -6,7 +6,8 @@ adb shell settings put global hide_error_dialogs 1
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 # A real phone reports its position again and again. The emulator only does so when told.
 (while sleep 2; do adb emu geo fix 30.1301 -1.9366; done) > /dev/null 2>&1 &
-trap 'kill $!' EXIT
+geo=$!; node scripts/phone-keys.mjs & keys=$!
+trap 'kill $geo $keys' EXIT
 # A phone that has just started puts its own home screen over the first app. Wait until ours stays in front.
 for _ in 1 2 3 4 5 6; do
   adb shell monkey -p rw.pointme.app -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 10
@@ -21,6 +22,7 @@ while read -r flow file language night network <&3; do
   [ "$flow" = alerts ] && [ -z "$API_URL" ] && continue
   adb shell cmd uimode night "$night" > /dev/null
   adb emu network speed "$network" > /dev/null; adb emu network delay "$([ "$network" = full ] && echo none || echo "$network")" > /dev/null
+  adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard # The flow before may have left the phone locked.
   maestro test -e CODE="$CODE" -e API_URL="$api" -e LANGUAGE="$language" -e MARK="$flow" --debug-output "$RUNNER_TEMP/$flow" "apps/mobile/e2e/$file.yaml" < /dev/null && continue
   bad=1; echo "== $flow failed"
   adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -40
