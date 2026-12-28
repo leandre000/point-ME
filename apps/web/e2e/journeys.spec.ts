@@ -838,15 +838,9 @@ test('client, worker and staff: from request to review, then a report', async ({
   await expect(worker.getByRole('heading', { name: /pipe/i })).toBeVisible();
   await look(worker, 'worker-feed');
   await worker.getByRole('button', { name: 'Send offer' }).click();
-  // Materials are part of the price, so they can never be the whole of it.
-  await worker.getByLabel(/^Materials in this price/).fill('900000');
-  await expect(worker.getByText('Materials must cost less than the whole price.')).toBeVisible();
-  await expect(worker.getByRole('button', { name: 'Send offer' })).toBeDisabled();
-  await worker.getByLabel(/^Materials in this price/).fill('500');
-  await look(worker, 'worker-offer');
-  await worker.getByRole('button', { name: 'Send offer' }).click();
-  // Plumbing needs a checked ID (FR-23), so the first try is refused until staff confirm it.
-  await expect(worker.locator('form p[role=alert]')).toBeVisible();
+  // Plumbing needs a checked ID (FR-23), so the way to get checked stands where the form will be.
+  await expect(worker.getByRole('listitem').getByRole('link', { name: 'Get verified' })).toBeVisible();
+  await expect(worker.getByLabel(/^Materials in this price/)).toHaveCount(0);
   const staff = await person(browser, '0780000001', 'Staff Member', DESK);
   sql(`UPDATE users SET "isAdmin" = true WHERE "loginEmail" = '${mail('1')}'`);
   await staff.goto('/admin/workers');
@@ -854,6 +848,14 @@ test('client, worker and staff: from request to review, then a report', async ({
   await staff.getByRole('dialog').getByLabel('Reason, for the permanent record').fill('Met at the market');
   await staff.getByRole('dialog').getByRole('button', { name: 'ID checked' }).click();
   await expect(staff.getByText('Nobody waiting.')).toBeVisible();
+  await worker.reload();
+  await worker.getByRole('button', { name: 'Send offer' }).click();
+  // Materials are part of the price, so they can never be the whole of it.
+  await worker.getByLabel(/^Materials in this price/).fill('900000');
+  await expect(worker.getByText('Materials must cost less than the whole price.')).toBeVisible();
+  await expect(worker.getByRole('button', { name: 'Send offer' })).toBeDisabled();
+  await worker.getByLabel(/^Materials in this price/).fill('500');
+  await look(worker, 'worker-offer');
   await worker.getByRole('button', { name: 'Send offer' }).click();
   await expect(worker.getByText('Your offer is with the client.')).toBeVisible();
 
