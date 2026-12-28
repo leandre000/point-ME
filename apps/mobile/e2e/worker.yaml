@@ -127,7 +127,25 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Who sees what", timeout: 20000 }
 - takeScreenshot: 17-privacy
 - back
+# The bar stays under an inner screen, and one tap leads to the tab itself.
+- scrollUntilVisible: { element: "Settings", direction: UP, centerElement: true }
+- tapOn: "Settings"
+- extendedWaitUntil: { visible: "Alerts: .*", timeout: 20000 }
+- waitForAnimationToEnd
+- takeScreenshot: 23-bar-inside
+- tapOn: "Alerts: .*"
+- waitForAnimationToEnd
+- tapOn: "Account.*"
+- waitForAnimationToEnd
 - scrollUntilVisible: { element: "Sign out" }
 - waitForAnimationToEnd
 - tapOn: "Sign out"
+- extendedWaitUntil: { visible: "Sign out of PointMe.", timeout: 10000 }
+- waitForAnimationToEnd
+- tapOn: { text: "(?i)cancel", index: 0 }
+- waitForAnimationToEnd
+- tapOn: "Sign out"
+- extendedWaitUntil: { visible: "Sign out of PointMe.", timeout: 10000 }
+- waitForAnimationToEnd
+- tapOn: { text: "(?i)sign out", index: 0 }
 - extendedWaitUntil: { visible: "Email address", timeout: 30000 }

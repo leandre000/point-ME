@@ -2,6 +2,7 @@
 import { checkNeeded, fromKigali, getCategory, hoursText, MAX_CHECK_DAYS, momentText, toCheck, toKigali, type PlaceView, type VerificationView } from '@pointme/shared';
 import Link from 'next/link';
 import { useState } from 'react';
+import { AccountTitle } from '@/components/back';
 import { Icon } from '@/components/icon';
 import { ErrorNote, Notice, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -17,14 +18,14 @@ export default function Verify() {
   const { busy, error: failed, run } = useAction();
   const [asking, setAsking] = useState(false);
   const w = me.worker;
-  if (!w) return <div className="mx-auto grid max-w-xl gap-4"><h1 className="text-4xl">{t('getVerified')}</h1><p>{t('workerFirst')}</p><Link className="btn btn-main justify-self-start" href="/app/work/profile">{t('offerSkills')}</Link></div>;
+  if (!w) return <div className="mx-auto grid max-w-xl gap-4"><AccountTitle title="getVerified" /><p>{t('workerFirst')}</p><Link className="btn btn-main justify-self-start" href="/app/work/profile">{t('offerSkills')}</Link></div>;
   const need = toCheck(w);
   const licences = need.filter((s) => getCategory(s).needs === 'licence' && !w.licences.includes(s));
   const names = (list: typeof need) => list.map((s) => getCategory(s).label[locale]).join(', ');
   const cancel = () => { if (confirm(t('confirmCancelCheck'))) void run(async () => setData(await api<VerificationView>('DELETE', '/me/verification'))); };
   const r = data?.request;
   return (
-    <div className="mx-auto grid max-w-xl gap-5"><h1 className="text-4xl">{t('getVerified')}</h1>
+    <div className="mx-auto grid max-w-xl gap-5"><AccountTitle title="getVerified" />
       <section className="card grid gap-3" aria-live="polite"><h2 className="text-2xl">{t('verifyStatus')}</h2>
         {!data ? <Waiting error={error} retry={reload} /> : <>
           <p className="tag justify-self-start bg-tint text-ink">{data.status === 'checked' && <Icon name="check" size={18} />}{t(STATUS[data.status])}</p>
@@ -39,7 +40,7 @@ export default function Verify() {
       {data?.status !== 'checked' && <>
         <section className="card grid gap-2"><h2 className="text-2xl">{t('verifyWhy')}</h2><p>{t('verifyWhyText')}</p></section>
         <section className="card grid gap-2"><h2 className="text-2xl">{t('verifyServices')}</h2>
-          {need.length ? <ul className="divide-y divide-line">{need.map((s) => <li key={s} className="flex items-center gap-3 py-3"><Icon name={s} className="text-accent" /><span className="grow font-semibold">{getCategory(s).label[locale]}</span><span className="text-sm text-quiet">{t(getCategory(s).needs === 'licence' && checkNeeded(s, w) ? 'needsLicence' : 'needsId')}</span></li>)}</ul> : <p>{t('verifyNoService')}</p>}</section>
+          {need.length ? <ul className="divide-y divide-line">{need.map((s) => <li key={s} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3"><Icon name={s} className="text-accent" /><span className="grow font-semibold">{getCategory(s).label[locale]}</span><span className="min-w-0 text-sm text-quiet">{t(getCategory(s).needs === 'licence' && checkNeeded(s, w) ? 'needsLicence' : 'needsId')}</span></li>)}</ul> : <p>{t('verifyNoService')}</p>}</section>
         <section className="card grid gap-2"><h2 className="text-2xl">{t('verifyBring')}</h2>
           <ul className="grid gap-2">{!w.idVerified && <li className="flex items-center gap-3"><Icon name="idCard" className="text-accent" />{t('bringId')}</li>}{licences.length > 0 && <li className="flex items-center gap-3"><Icon name="idCard" className="text-accent" />{t('bringLicence', { services: names(licences) })}</li>}</ul><p className="text-sm text-quiet">{t('verifyNoCopy')}</p></section>
         {data && <section className="card grid gap-2"><h2 className="text-2xl">{t('verifyWhere')}</h2>{data.places.length ? <ul className="divide-y divide-line">{data.places.map((p) => <li key={p.id} className="py-3"><Where p={p} /></li>)}</ul> : <p>{t('verifyNoPlace')}</p>}</section>}

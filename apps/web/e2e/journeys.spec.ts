@@ -16,7 +16,11 @@ async function look(page: Page, name: string) {
   // An offer that has just arrived fades in. Colours are measured once it is there.
   await page.waitForFunction(() => ![...document.querySelectorAll('[style*=opacity]')].some((e) => getComputedStyle(e).opacity !== '1'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+  // As tall as the page itself, so the bars that stay in place cover nothing and every button is measured whole.
+  const size = page.viewportSize()!; const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+  if (tall > size.height && !await page.locator('dialog[open]').count()) await page.setViewportSize({ width: size.width, height: tall });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('.maplibregl-map').analyze();
+  await page.setViewportSize(size);
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), name).toEqual([]);
   await page.screenshot({ path: `screens/${name}.png`, fullPage: true });
 }
@@ -160,7 +164,7 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
   await ask('There is smoke from the socket');
   await expect(chat.getByRole('link', { name: 'Call 112' })).toHaveAttribute('href', 'tel:112');
   await ask('What is the capital of France');
-  await expect(chat.getByText('I am not sure about that')).toBeVisible();
+  await expect(chat.getByText('I am not sure')).toBeVisible();
   await expect(chat.getByRole('link', { name: 'Contact support' }).last()).toHaveAttribute('href', '/contact');
   await ask('How much is a plumber?');
   await expect(chat.getByText('We cannot promise a price')).toBeVisible();
@@ -183,11 +187,18 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
 test('ask Pim: one button after sign-in, away from forms, fitting questions, and a person when asked', async ({ browser }) => {
   test.setTimeout(120_000);
   const p = await person(browser, '+250788300008', 'Tom Target');
+  await becomeWorker(p); // Without a work profile /app/work leads to its long form, where the button steps aside.
   const open = p.getByRole('button', { name: 'Ask Pim' });
   await p.goto('/app/account');
   await expect(open).toBeVisible();
   await expect(p.getByRole('button', { name: 'Ask a question' })).toHaveCount(0);
   await look(p, 'ask-pim-button');
+  // On every page without a long form, also the ones with a search box or one short field, on a phone and on a wide screen.
+  for (const size of [PHONE, { width: 1280, height: 800 }]) {
+    await p.setViewportSize(size);
+    for (const path of ['/app', '/app/find?q=tap', '/app/work', '/app/alerts', '/app/account', '/app/account/settings', '/app/account/settings/display', '/app/account/privacy', '/app/account/requests', '/app/verify', '/app/invite']) { await p.goto(path); await expect(open, `${path} at ${size.width}`).toBeVisible(); }
+  }
+  await p.setViewportSize(PHONE);
   await p.goto('/app/new'); // A form: the button steps aside.
   await expect(p.locator('main form')).toBeVisible();
   await expect(open).toHaveCount(0);
@@ -206,6 +217,10 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   await ask('I lost my phone');
   await expect(chat.getByText('The lost phone is signed out at once', { exact: false })).toBeVisible();
   await look(p, 'ask-pim-answer');
+  // A few words after an answer are understood from it, and an unclear question gets close ones.
+  await ask('how can I make money here'); await ask('how much?');
+  await expect(chat.getByText('Your first two finished jobs are free.', { exact: false })).toBeVisible();
+  await ask('xyzzy'); await expect(chat.getByText('I am not sure about that', { exact: false })).toBeVisible();
 
   // The conversation goes along only after the person ticks the box.
   let sent = '';
@@ -220,6 +235,19 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   expect(JSON.parse(sent)).toMatchObject({ topic: 'safety', message: expect.stringContaining('- I lost my phone') as unknown });
   await chat.getByRole('link', { name: 'My requests' }).click();
   await expect(p.getByText('Please help me sign out everywhere.')).toBeVisible();
+
+  // A complaint: a kind word, three questions, and a number. No promise of money.
+  await p.goto('/app/account'); await open.click(); await ask('the plumber never showed up');
+  await expect(chat.getByText('I am sorry this happened', { exact: false })).toBeVisible();
+  const other = chat.getByRole('button', { name: 'Something else' }); if (await other.isVisible()) await other.click();
+  await chat.getByLabel('What happened?').fill('He said nine, and nobody came all day.'); await chat.getByRole('button', { name: 'Continue' }).click();
+  await chat.getByRole('button', { name: 'PointMe hears both of us' }).click();
+  await expect(chat.getByText('They hear both sides before they decide anything', { exact: false })).toBeVisible();
+  await look(p, 'ask-pim-complaint');
+  await chat.getByRole('button', { name: 'Send to our team' }).click();
+  await expect(chat.getByText(/We have your request: PM-\d{4}/)).toBeVisible();
+  expect(JSON.parse(sent)).toMatchObject({ message: expect.stringContaining('nobody came all day') as unknown });
+  await chat.getByRole('link', { name: 'View my request' }).click(); await expect(p).toHaveURL(/requests/);
 });
 
 test('earnings and level: one next step at first, then the money by day, the jobs behind it and a checklist', async ({ browser }) => {
@@ -536,7 +564,15 @@ test('get verified: a worker asks for a time, staff agree a place, and the check
   await becomeWorker(w);
   const boss = await person(browser, '+250788300009', 'Bea Boss', DESK);
   role('9', 'super');
+  const asker = await person(browser, '0780000002', 'Aline Client');
+  const wanted = await postJob(asker, 'My sink is leaking');
   try {
+    // An offer that would be refused is never asked for: the way to get checked stands in its place.
+    await w.goto(wanted);
+    await expect(w.getByRole('main').getByRole('link', { name: 'Get verified' }).first()).toBeVisible();
+    await expect(w.getByRole('button', { name: 'Send offer' })).toHaveCount(0);
+    await look(w, 'job-needs-id');
+    sql(`UPDATE jobs SET status = 'cancelled' WHERE title = 'My sink is leaking'`); // Out of the way of the next journeys.
     await w.goto('/app/work');
     await expect(w.getByText('Before you can send offers for Plumbing', { exact: false })).toBeVisible();
     await w.getByRole('link', { name: 'Get verified' }).click();
@@ -683,7 +719,7 @@ test('staff pages: each role sees its own, on a phone and a wide screen', async 
   // Staff never land on the pages for clients and workers.
   for (const path of ['/app', '/app/work', '/app/new', '/app/find']) { await boss.goto(path); await expect(boss, path).toHaveURL(/\/admin$/); }
   await boss.goto('/app/account');
-  await expect(boss.getByRole('navigation', { name: 'PointMe' }).getByRole('link')).toHaveText(['Dashboard', /^Alerts/, 'Your account']);
+  await expect(boss.getByRole('navigation', { name: 'PointMe' }).getByRole('link')).toHaveText(['Dashboard', /^Alerts/, /Account$/]);
   await expect(boss.getByRole('link', { name: 'Offer your skills' })).toHaveCount(0);
   await expect(boss.getByRole('button', { name: 'Ask Pim' })).toHaveCount(0);
   await look(boss, 'staff-account');
@@ -831,15 +867,9 @@ test('client, worker and staff: from request to review, then a report', async ({
   await expect(worker.getByRole('heading', { name: /pipe/i })).toBeVisible();
   await look(worker, 'worker-feed');
   await worker.getByRole('button', { name: 'Send offer' }).click();
-  // Materials are part of the price, so they can never be the whole of it.
-  await worker.getByLabel(/^Materials in this price/).fill('900000');
-  await expect(worker.getByText('Materials must cost less than the whole price.')).toBeVisible();
-  await expect(worker.getByRole('button', { name: 'Send offer' })).toBeDisabled();
-  await worker.getByLabel(/^Materials in this price/).fill('500');
-  await look(worker, 'worker-offer');
-  await worker.getByRole('button', { name: 'Send offer' }).click();
-  // Plumbing needs a checked ID (FR-23), so the first try is refused until staff confirm it.
-  await expect(worker.locator('form p[role=alert]')).toBeVisible();
+  // Plumbing needs a checked ID (FR-23), so the way to get checked stands where the form will be.
+  await expect(worker.getByRole('listitem').getByRole('link', { name: 'Get verified' })).toBeVisible();
+  await expect(worker.getByLabel(/^Materials in this price/)).toHaveCount(0);
   const staff = await person(browser, '0780000001', 'Staff Member', DESK);
   sql(`UPDATE users SET "isAdmin" = true WHERE "loginEmail" = '${mail('1')}'`);
   await staff.goto('/admin/workers');
@@ -847,6 +877,14 @@ test('client, worker and staff: from request to review, then a report', async ({
   await staff.getByRole('dialog').getByLabel('Reason, for the permanent record').fill('Met at the market');
   await staff.getByRole('dialog').getByRole('button', { name: 'ID checked' }).click();
   await expect(staff.getByText('Nobody waiting.')).toBeVisible();
+  await worker.reload();
+  await worker.getByRole('button', { name: 'Send offer' }).click();
+  // Materials are part of the price, so they can never be the whole of it.
+  await worker.getByLabel(/^Materials in this price/).fill('900000');
+  await expect(worker.getByText('Materials must cost less than the whole price.')).toBeVisible();
+  await expect(worker.getByRole('button', { name: 'Send offer' })).toBeDisabled();
+  await worker.getByLabel(/^Materials in this price/).fill('500');
+  await look(worker, 'worker-offer');
   await worker.getByRole('button', { name: 'Send offer' }).click();
   await expect(worker.getByText('Your offer is with the client.')).toBeVisible();
 
@@ -1121,7 +1159,7 @@ test('any service: search, an honest answer when nobody is near, and an alert wh
 test('account: profile, photo, alerts, devices, blocking, privacy and my data', async ({ browser }) => {
   test.setTimeout(120_000);
   const me = await person(browser, '0780000000', 'Keza Account');
-  await me.getByRole('link', { name: 'Your account' }).click();
+  await me.getByRole('navigation', { name: 'PointMe', exact: true }).getByRole('link', { name: 'Account' }).click();
   await look(me, 'account');
   await me.getByRole('link', { name: 'Your profile' }).click();
   await me.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(await picture(me), 'base64') });
@@ -1186,24 +1224,86 @@ test('account: profile, photo, alerts, devices, blocking, privacy and my data', 
   await expect(me).toHaveURL(`${SITE}/`);
 });
 
-test('appearance: White first, also on a dark phone, then Green and Dark, readable everywhere and right from the first byte', async ({ browser }) => {
+test('navigation: one bar on every page, one tab for each, every link leads somewhere, and leaving asks first', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const me = await person(browser, '0780000006', 'Nadia Nav');
+  await becomeWorker(me);
+  const own = await me.evaluate(async () => (await (await fetch('/api/me')).json() as { id: string }).id);
+  const job = await me.evaluate(async () => (await (await fetch('/api/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ category: 'plumbing', title: 'Navigation job', description: 'A tap', urgency: 'today', suggestedPrice: 5000, lat: -1.9366, lng: 30.1301, area: 'Remera' }) })).json() as { id?: string }).id);
+  expect(job, 'a job to look at').toBeTruthy();
+  const pages: Array<[string, string]> = [['/app', 'Home'], ['/app/new', 'Home'], ['/app/find?q=tap', 'Home'], [`/app/people/${own}`, 'Home'], ['/app/work', 'Jobs'], [`/app/jobs/${job}`, 'Jobs'], ['/app/alerts', 'Alerts'], ['/app/account', 'Account'], ['/app/account/profile', 'Account'], ['/app/account/settings', 'Account'], ['/app/account/settings/display', 'Account'], ['/app/account/privacy', 'Account'], ['/app/account/requests', 'Account'], ['/app/work/profile', 'Account'], ['/app/work/details', 'Account'], ['/app/verify', 'Account'], ['/app/invite', 'Account'], ['/plan', 'Account']];
+  const found = new Map<string, string>();
+  /** What sticks out on the right, by name, so a failure says what to repair. */
+  const wide = () => me.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => `${e.tagName} ${e.className} ${(e.textContent ?? '').slice(0, 30)}`).slice(0, 5));
+  for (const [path, tab] of pages) {
+    await me.setViewportSize(PHONE); await me.goto(path);
+    const nav = me.getByRole('navigation', { name: 'PointMe', exact: true });
+    await expect(nav.locator('[aria-current]'), path).toHaveCount(1); await expect(nav.locator('[aria-current]'), path).toContainText(tab);
+    await expect(me.getByRole('heading', { level: 1 }).or(me.locator('main h2')).first(), path).toBeVisible();
+    for (const [width, height] of [[320, 640], [360, 740], [768, 1024], [1024, 768], [1280, 800]] as const) {
+      await me.setViewportSize({ width, height }); await expect.poll(wide, `${path} at ${width}`).toEqual([]);
+      const bar = (await me.locator('header').boundingBox())!; expect(bar.height, `${path} at ${width}`).toBeLessThanOrEqual(60); expect(bar.width).toBe(width);
+      const box = (await nav.boundingBox())!; if (width < 768) expect(Math.round(box.y + box.height), `the tabs are at the bottom at ${width}`).toBe(height); else expect(box.y).toBeGreaterThanOrEqual(bar.y - 1);
+    }
+    // Twice the text size, as a person with weak eyes sets it.
+    await me.setViewportSize(PHONE); await me.addStyleTag({ content: 'html{font-size:200%}' }); await expect.poll(wide, `${path} with large text`).toEqual([]); // The page needs a moment to notice its new width.
+    for (const href of await me.locator('a[href^="/"]').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))) if (!found.has(href)) found.set(href, path);
+  }
+  const dead: string[] = [];
+  for (const [href, from] of found) {
+    let r = await me.request.get(href, { maxRedirects: 0 }); const next = r.headers()['location'];
+    if (next && new URL(next, SITE).origin === SITE) r = await me.request.get(next, { maxRedirects: 3 }); // Google is where the redirect to another site leads.
+    if (r.status() >= 400) dead.push(`${href} on ${from}: ${r.status()}`);
+  }
+  expect(dead).toEqual([]); expect(found.size).toBeGreaterThan(20);
+  // Back goes where the person came from, and leads somewhere too when a link opened the page.
+  await me.goto(`/app/jobs/${job}`); await me.getByRole('link', { name: 'Back', exact: true }).click(); await expect(me).toHaveURL(/\/app$/);
+  await me.getByRole('navigation', { name: 'PointMe', exact: true }).getByRole('link', { name: 'Alerts' }).click(); await expect(me).toHaveURL(/alerts$/);
+  await me.goto('/help'); await me.getByRole('banner').getByRole('link', { name: 'Home', exact: true }).click(); await expect(me).toHaveURL(/\/app$/); // Not "Sign in" for somebody who is.
+  await me.evaluate((x) => fetch(`/api/jobs/${x}/cancel`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }), job);
+  // Leaving asks first. Afterwards the wanted page is where the next sign-in ends.
+  await me.goto('/app/account'); await me.getByRole('button', { name: 'Sign out' }).click();
+  const ask = me.getByRole('dialog', { name: 'Sign out of PointMe?' }); await look(me, 'sign-out');
+  await ask.getByRole('button', { name: 'Cancel' }).click(); await expect(ask).toBeHidden(); await expect(me).toHaveURL(/account$/);
+  await me.getByRole('button', { name: 'Sign out' }).click(); await ask.getByRole('button', { name: 'Sign out' }).click(); await expect(me).toHaveURL(`${SITE}/`);
+  await me.goto('/app/account/settings/display'); await expect(me).toHaveURL(/\/login\?next=/);
+  await me.getByLabel('Email address').fill(mail('0780000006')); await me.getByRole('button', { name: 'Send code' }).click();
+  await me.getByLabel('6-digit code').fill(CODE); await me.getByRole('button', { name: 'Sign in' }).click(); await expect(me).toHaveURL(/settings\/display$/);
+});
+
+test('theme: White first, also on a dark phone, then Green and Dark, readable everywhere and right from the first byte', async ({ browser }) => {
   test.setTimeout(180_000);
   const me = await person(browser, '0780000000', 'Keza Account');
   const paint = () => me.evaluate(() => getComputedStyle(document.body).backgroundColor);
   // Someone new starts with White, whatever their phone is set to.
   await me.emulateMedia({ colorScheme: 'dark' }); await me.reload();
   await expect.poll(paint).toBe('rgb(255, 255, 255)');
+  const problems: string[] = [];
+  me.on('pageerror', (e) => problems.push(e.message)); me.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) problems.push(m.text()); });
+  const bar = (p = me) => p.evaluate(() => getComputedStyle(document.querySelector('header')!).backgroundColor);
   await me.goto('/app/account/settings');
-  await me.getByRole('button', { name: 'Dark', exact: true }).click();
-  await expect.poll(paint).toBe('rgb(22, 34, 29)');
-  // The colours come inside the page, so nothing has to run before they are right.
-  expect(await (await me.request.get('/app')).text()).toContain('--c-surface:#16221D');
-  // The same choice is in the account menu.
-  await me.goto('/app/account');
-  const menu = me.getByRole('group', { name: 'Appearance' });
-  await expect(menu.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
-  await menu.getByRole('button', { name: 'Green' }).click();
-  await expect.poll(paint).toBe('rgb(248, 253, 250)');
+  await me.getByRole('link', { name: 'Display' }).click();
+  const list = me.getByRole('group', { name: 'Theme' });
+  await expect(list.getByRole('radio', { name: 'White' })).toBeChecked();
+  const tab = await me.context().newPage(); await tab.goto('/app/account'); await expect(tab.getByRole('link', { name: 'Display White' })).toBeVisible();
+  // Without any connection the colours still change at once, here and in the other open page, and nothing is asked of the server.
+  await me.context().setOffline(true);
+  await list.getByRole('radio', { name: 'Dark' }).check();
+  expect(await paint()).toBe('rgb(22, 34, 29)');
+  await expect.poll(() => bar(tab)).toBe('rgb(22, 34, 29)');
+  await expect(tab.getByRole('link', { name: 'Display Dark' })).toBeVisible();
+  await me.context().setOffline(false);
+  // The next page comes in the right colours from its first byte. Only the name of the theme changes.
+  expect(await (await me.request.get('/app')).text()).toMatch(/<html[^>]*data-theme="dark"/);
+  // A slow connection holds back every answer of the server. The colours do not wait for it.
+  await me.route('**/*', async (r) => { await new Promise((done) => { setTimeout(done, 4000); }); await r.continue().catch(() => undefined); });
+  const before = Date.now(); await list.getByRole('radio', { name: 'Green' }).check();
+  expect(await bar()).toBe('rgb(11, 59, 46)'); expect(Date.now() - before).toBeLessThan(2000);
+  await me.unroute('**/*', undefined);
+  await me.reload(); await expect(list.getByRole('radio', { name: 'Green' })).toBeChecked(); expect(await bar()).toBe('rgb(11, 59, 46)');
+  // The back button brings an older page. It wears the new colours too.
+  await list.getByRole('radio', { name: 'White' }).check(); await me.goBack(); await expect.poll(bar).toBe('rgb(255, 255, 255)');
+  expect(problems).toEqual([]); await tab.close();
   // People who chose Lake or Clay earlier now have White.
   for (const old of ['lake.dark', 'clay.light']) { await me.context().addCookies([{ name: 'pm_look', value: old, url: SITE }]); await me.goto('/app'); await expect.poll(paint).toBe('rgb(255, 255, 255)'); }
   // A cookie somebody edited changes nothing else on the page.
@@ -1211,6 +1311,6 @@ test('appearance: White first, also on a dark phone, then Green and Dark, readab
   expect(await (await me.request.get('/')).text()).not.toContain('display:none}');
   for (const theme of ['white', 'green', 'dark']) {
     await me.context().addCookies([{ name: 'pm_look', value: theme, url: SITE }]);
-    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings']) { await me.goto(path); await look(me, `look-${theme}${path.replaceAll('/', '-')}`); }
+    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings', '/app/account/settings/display', '/plan']) { await me.goto(path); await look(me, `look-${theme}${path.replaceAll('/', '-')}`); }
   }
 });

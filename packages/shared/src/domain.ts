@@ -146,7 +146,7 @@ export function draftJob(text: string, chosen?: CategoryId): JobDraft {
 }
 
 /** Someone hurt, threatened or afraid. The other words are about fire, gas, water and electricity. */
-const HARM = ['danger', 'attack', 'threat', 'bleeding', 'unsafe', 'violen', 'raped', 'beating me', 'knife', 'agress', 'menac', 'saigne', 'blesse', 'blessé', 'couteau', 'mu kaga', 'akaga', 'arankubita', 'yankubise', 'ihohoter', 'amaraso', 'icyuma cyo kwica', 'aranteye ubwoba'];
+const HARM = ['danger', 'attack', 'threat', 'bleeding', 'unsafe', 'violen', 'raped', 'beating me', 'beat me', 'hitting me', 'hit me', 'hurt me', 'knife', 'agress', 'menac', 'saigne', 'blesse', 'blessé', 'couteau', 'mu kaga', 'akaga', 'me frappe', 'm’a frappé', 'm\'a frappe', 'arankubita', 'yankubise', 'hari umuriro', 'harimo umuriro', 'ihohoter', 'amaraso', 'icyuma cyo kwica', 'yankangishije', 'arankangisha', 'aranshyiraho iterabwoba', 'yankomerekeje', 'aranteye ubwoba'];
 export const hasDanger = (text: string): boolean => [...DANGER, ...HARM].some((w) => hasWord(text, w));
 
 /** The two parts of a price, or null when the worker did not split it. */

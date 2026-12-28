@@ -1,10 +1,11 @@
 import { getCategory, space, ticketName, type SupportView } from '@pointme/shared';
-import { answerHelp, conversationText, FIRST_TOPICS, PLACE_LABEL, relatedTo, say, suggestFor, supportTopicOf, topic, type Answer, type HelpPage, type Place, type Topic } from '@pointme/shared/help';
+import { answerHelp, conversationText, FIRST_TOPICS, isComplaint, PLACE_LABEL, relatedTo, say, suggestFor, supportTopicOf, topic, type Answer, type HelpPage, type Place, type Topic } from '@pointme/shared/help';
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Complaint } from '@/components/complaint';
 import { Icon } from '@/components/icon';
 import { Button, Card, ErrorNote, Field, font, Form, Notice, Pim, T } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -14,7 +15,7 @@ import { useSession } from '@/lib/session';
 import { useSite } from '@/lib/site';
 
 /** Plans have no screen here, because the app never sells or links to one (FR-46). */
-const SCREEN: Partial<Record<Place, Href>> = { verify: '/verify', details: '/details', new: '/new', jobs: '/', work: '/', worker: '/worker', profile: '/edit', settings: '/settings', privacy: '/privacy' };
+const SCREEN: Partial<Record<Place, Href>> = { requests: '/requests', verify: '/verify', details: '/details', new: '/new', jobs: '/', work: '/', worker: '/worker', profile: '/edit', settings: '/settings', privacy: '/privacy' };
 interface Turn { id: number; asked: string; answer: Answer }
 /** Kept while the app is open, for this person only, so an answer that opens a screen does not end the conversation. */
 let kept: { who: string; turns: Turn[] } = { who: '', turns: [] };
@@ -59,6 +60,8 @@ export default function Help() {
   const [turns, setTurns] = useState<Turn[]>(() => kept.who === who ? kept.turns : []);
   useEffect(() => { kept = { who, turns }; }, [who, turns]);
   const [person, setPerson] = useState(false);
+  /** The answers after which someone chose to tell our team. */
+  const [telling, setTelling] = useState<number[]>([]);
   const [text, setText] = useState('');
   const signedIn = Boolean(me?.name);
   const ai = Boolean(useSite().helpAi) && signedIn;
@@ -68,7 +71,7 @@ export default function Help() {
   const add = (asked: string, answer: Answer) => { if (answer.danger) Keyboard.dismiss(); setTurns((all) => [...all, { id: all.length, asked, answer }]); };
   const ask = () => {
     const asked = text.trim(); if (!asked) return;
-    const answer = answerHelp(asked); setText('');
+    const answer = answerHelp(asked, turns.at(-1)?.answer.topic); setText('');
     if (answer.topic || answer.service || answer.danger || answer.talk || !ai) { add(asked, answer); return; }
     void api<{ topic: string | null }>('POST', '/ai/help', { text: asked }).then((r) => topic(r.topic ?? '') ?? null, () => null).then((found) => add(asked, { ...answer, topic: found }));
   };
@@ -76,15 +79,16 @@ export default function Help() {
   const choices = buttons(signedIn ? suggestFor(page) : FIRST_TOPICS.map((id) => topic(id)!));
   const asked = turns.flatMap((x) => x.answer.topic?.id ?? []);
   const write = <Button title={t(signedIn ? 'talkToPerson' : 'contactSupport')} icon="chat" tone="line" onPress={() => { if (signedIn) setPerson(true); else router.push('/contact'); }} />;
-  const reply = ({ danger, topic: x, service, talk }: Answer, newest: boolean) => {
+  const reply = ({ danger, topic: x, service, talk, near }: Answer, newest: boolean, id: number) => {
     const to = signedIn && x?.to ? SCREEN[x.to] : undefined;
+    if (x && signedIn && isComplaint(x.id)) return <>{danger ? <><Notice>{t('helpDanger')}</Notice><Button title={t('call112')} icon="phone" tone="danger" onPress={() => void Linking.openURL('tel:112')} /></> : null}<T live>{x.id === 'wrong' ? t('cpSorry') : say(locale, x.a)}</T>{x.id === 'wrong' || telling.includes(id) ? <Complaint about={x.id} /> : <Button title={t('cpTell')} tone="main" onPress={() => setTelling((all) => [...all, id])} />}</>;
     return <>
       {danger ? <><Notice>{t('helpDanger')}</Notice><Button title={t('call112')} icon="phone" tone="danger" onPress={() => void Linking.openURL('tel:112')} /></> : null}
       {x ? <T live>{say(locale, x.a)}</T> : null}{x?.to && to ? <Button title={t(PLACE_LABEL[x.to])} tone="main" onPress={() => router.replace(to)} /> : null}
       {service ? <><T live>{t('helpService', { service: getCategory(service).label[locale] })}</T>{signedIn ? <Button title={t('postJob')} tone="main" onPress={() => router.replace({ pathname: '/new', params: { kind: service } })} /> : null}</> : null}
       {x && newest && relatedTo(x, asked).length ? <><T v="small">{t('alsoAsk')}</T>{buttons(relatedTo(x, asked))}</> : null}
       {talk && !danger ? talk === 'person' ? <><T live>{t('talkLead', { email: me?.loginEmail ?? me?.email ?? '…' })}</T></> : talk === 'who' ? <T live>{t('pimWho')}</T> : <><T live>{t(talk === 'thanks' ? 'pimThanks' : 'helpHello')}</T>{newest ? choices : null}</> : null}
-      {!x && !service && !talk && !danger ? <><T live>{t('helpUnsure')}</T>{newest ? choices : null}</> : null}
+      {!x && !service && !talk && !danger ? <><T live>{t(near ? 'helpNear' : 'helpUnsure')}</T>{newest ? near ? buttons(near) : choices : null}</> : null}
     </>;
   };
   if (person) return <TalkToPerson turns={turns} onBack={() => setPerson(false)} />;
@@ -94,7 +98,7 @@ export default function Help() {
         <Pim mood="happy" />{signedIn ? <View style={{ alignItems: 'center' }}><T v="title">{t('askPim')}</T><T v="small">{t('chatWithUs')}</T></View> : null}<T v="h2">{t('helpHello')}</T><T v="small">{t(ai ? 'helpLimitsAi' : 'helpLimits')}</T>{turns.length ? null : choices}
         {turns.map((x) => <View key={x.id} onLayout={x.id === turns.length - 1 ? (e) => { top.current = e.nativeEvent.layout.y; show(); } : undefined} style={{ gap: space.sm }}>
           <View style={{ alignSelf: 'flex-end', maxWidth: '85%', borderRadius: 18, borderBottomRightRadius: 6, backgroundColor: c.action, padding: 12 }}><T style={{ color: c.onAction }}>{x.asked}</T></View>
-          <View style={{ gap: space.md, borderRadius: 18, borderBottomLeftRadius: 6, backgroundColor: c.surface, padding: space.md }}>{reply(x.answer, x.id === turns.length - 1)}</View>
+          <View style={{ gap: space.md, borderRadius: 18, borderBottomLeftRadius: 6, backgroundColor: c.surface, padding: space.md }}>{reply(x.answer, x.id === turns.length - 1, x.id)}</View>
         </View>)}
         {write}
       </ScrollView>

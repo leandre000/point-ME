@@ -2,6 +2,7 @@
 import { formatRwf, isCategory, fromKigali, KIGALI, MAX_DAYS_AHEAD, MAX_PHOTOS, nearestArea, toKigali, getCategory, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
 import { useRouter } from 'next/navigation';
 import { use, useEffect, useRef, useState } from 'react';
+import { AccountTitle } from '@/components/back';
 import { Icon } from '@/components/icon';
 import { MapPicker, type Spot } from '@/components/map';
 import { ServiceField, ServicePicker } from '@/components/service-picker';
@@ -77,7 +78,7 @@ function NewJob({ searchParams }: Props) {
 
   if (!draft) return (
     <form method="post" className="mx-auto grid max-w-xl gap-5" onSubmit={(e) => { e.preventDefault(); void read(); }}>
-      <h1 className="text-4xl">{t('describe')}</h1>
+      <AccountTitle title="describe" up={['/app', 'home']} />
       {asked && <Notice tone="info">{t('askingFor', { name: asked.name })}</Notice>}
       <label className="grid gap-2 font-medium">{t('ownWords')}<textarea className="field min-h-36" value={text} onChange={(e) => setText(e.target.value)} minLength={5} maxLength={500} placeholder={t('describeHint')} required={!voice} /></label>
       <section className="grid gap-3" aria-labelledby="say"><p id="say" className="font-medium">{t('orSayIt')}</p><VoiceRecorder value={voice} onChange={setVoice} /></section>
