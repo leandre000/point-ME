@@ -34,8 +34,8 @@ export function StaffFrame({ children }: { children: ReactNode }) {
   ));
   return (
     <div lang="en" className="min-h-dvh bg-background"><OfflineBar /><SandboxBar />
-      <header className="border-b border-line bg-surface"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-3">
-        <Link href={role === 'member' ? '/app' : '/admin'} aria-label="Home" className="flex items-center gap-3"><Logo />{role !== 'member' && <span className="rounded-full bg-tint px-3 py-1 text-sm font-semibold text-accent">Staff</span>}</Link>
+      <header className="border-b border-on-bar/12 bg-bar text-on-bar"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-3">
+        <Link href={role === 'member' ? '/app' : '/admin'} aria-label="Home" className="flex items-center gap-3"><Logo />{role !== 'member' && <span className="rounded-full border border-bar-quiet px-3 py-1 text-sm font-semibold">Staff</span>}</Link>
         {role !== 'member' && <Link href="/app/alerts" className="flex min-h-11 items-center gap-2 px-2 text-sm font-semibold"><Icon name="bell" />Alerts{(me?.unreadAlerts ?? 0) > 0 && <span className="rounded-full bg-urgent px-2 text-xs text-surface">{me!.unreadAlerts}</span>}</Link>}
       </div></header>
       <div className={`mx-auto max-w-7xl px-5 py-6 ${role !== 'member' ? 'lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10' : ''}`}>

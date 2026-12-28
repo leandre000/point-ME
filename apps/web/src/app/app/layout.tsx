@@ -44,10 +44,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <MeContext value={me ? { me, setMe: setData, reload } : null}>
       <div className="min-h-dvh bg-background">
         <OfflineBar /><SandboxBar /><WakingNote />
-        <header className="border-b border-line bg-surface">
-          <div className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-2 px-5 py-3`}><Link href={staff ? '/admin' : '/app'} aria-label={t('home')}><Logo /></Link><div className="flex min-w-0 max-w-full items-center gap-2"><LanguagePicker /></div></div>
+        <header className="border-b border-on-bar/12 bg-bar text-on-bar">
+          <div className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-2 px-5 py-3`}><Link href={staff ? '/admin' : '/app'} aria-label={t('home')}><Logo /></Link><div className="flex min-w-0 max-w-full items-center gap-2"><LanguagePicker light /></div></div>
           {me?.name && <nav className={`mx-auto flex ${width} gap-1 overflow-x-auto px-3`} aria-label="PointMe">
-            {links.map(([href, label, icon, active]) => { const here = href === '/app/account' ? path.startsWith(href) : path === href; return <Link key={href} href={href} aria-current={here ? 'page' : undefined} className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-b-4 px-1 py-1 text-center text-xs font-semibold sm:min-h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${here ? 'border-action text-accent' : 'border-transparent text-quiet hover:text-ink'}`}><Icon name={here ? active : icon} />{label}{href === '/app/alerts' && me.unreadAlerts > 0 && <span className="rounded-full bg-urgent px-1.5 text-xs text-surface max-sm:absolute max-sm:top-0.5 max-sm:left-[calc(50%+4px)]">{me.unreadAlerts}</span>}</Link>; })}
+            {links.map(([href, label, icon, active]) => { const here = href === '/app/account' ? path.startsWith(href) : path === href; return <Link key={href} href={href} aria-current={here ? 'page' : undefined} className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-b-4 px-1 py-1 text-center text-xs font-semibold sm:min-h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${here ? 'border-bar-mark text-on-bar' : 'border-transparent text-bar-quiet hover:text-on-bar'}`}><Icon name={here ? active : icon} />{label}{href === '/app/alerts' && me.unreadAlerts > 0 && <span className="rounded-full bg-urgent px-1.5 text-xs text-surface max-sm:absolute max-sm:top-0.5 max-sm:left-[calc(50%+4px)]">{me.unreadAlerts}</span>}</Link>; })}
           </nav>}
         </header>
         <main className={`mx-auto ${width} px-5 py-8`}>

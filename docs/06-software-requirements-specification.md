@@ -207,6 +207,7 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-134 | Every payment case (refused, cancelled, slow, silent, twice, app closed, early, plan ended, free days) ends in the right state, and a plan starts only when the provider says paid | Must | Tested against a stand-in for MTN. The approved case also in MTN's sandbox |
 | FR-135 | A worker who lacks a needed check sees which one and where to go, before writing an offer | Must | Tested |
 | FR-136 | What is typed in a form never goes into the web address | Must | Tested without scripts |
+| FR-137 | A theme (White, Dark, Green) is chosen under Settings, Display, and changes the colours at once, without the server, in every open page | Must | Tested offline and on a slow line |
 
 ## 4. Quality requirements
 

@@ -177,3 +177,4 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-134 | Must | Done | `api/src/billing/billing.ts`, `PaymentGateway` in `integrations.ts` | API: payments |
 | FR-135 | Must | Done | `web/src/components/offer-form.tsx`, `mobile/src/components/offer-box.tsx` | Browser: get verified |
 | FR-136 | Must | Done | Every `<form>` in `apps/web` | Browser: public pages |
+| FR-137 | Must | Done | `web/src/lib/theme.tsx`, `web/src/components/theme-list.tsx`, `mobile/src/app/display.tsx`, `shared/src/themes.ts` | Unit: contrast of every pair. Browser: "theme". Phone: `signin.yaml` |

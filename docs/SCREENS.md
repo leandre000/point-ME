@@ -22,6 +22,7 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Account | `/app/account` | `profile` | With the account | Cannot happen | Yes | - |
 | Your profile | `/app/account/profile` | `edit` | With the account | First letter instead of a photo | Yes, form stays | "Saved." |
 | Settings | `/app/account/settings` | `settings` | Devices and blocked people | "You are signed in only here.", "Nobody." | In each card | Switch or list changes |
+| Display | `/app/account/settings/display` | `display` | None needed | One theme is always chosen | None: it needs no server | Colours change at once |
 | Privacy and data | `/app/account/privacy` | `privacy` | Button waits | Cannot happen | Yes | File downloads |
 | Plan | `/plan` | Status only (FR-46) | Yes | Cannot happen | Yes | "Plan active until" |
 | Google return | `/login/google/done` | `google` | Spinner | Cannot happen | Says it did not finish | Opens the app |

@@ -50,11 +50,11 @@ function Screens() {
   if (!show) return fonts && slow ? <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }} live>{t('waking')}</T></View> : null;
   if (start === 'offline') return <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }}>{t('error.NETWORK')}</T><Button title={t('retry')} tone="main" onPress={() => void begin()} /></View>;
   return <>
-    <Stack screenOptions={{ headerShadowVisible: false, headerTitle: '', headerTintColor: c.text, headerStyle: { backgroundColor: c.background }, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.background }, headerRight: () => <SupportMark /> }}>
+    <Stack screenOptions={{ headerShadowVisible: false, headerTitle: '', headerTintColor: c.onBar, headerStyle: { backgroundColor: c.bar }, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.background }, headerRight: () => <SupportMark /> }}>
       {/* Without redirectTo the router picks the first open screen by its own order, and that was Help. */}
       <Stack.Protected guard={!signedIn} redirectTo="(tabs)"><Stack.Screen name="login" options={{ headerShown: false }} /></Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="login">
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="display" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" />
       </Stack.Protected>
       {/* What people do for themselves. The server refuses staff accounts here too. */}
       <Stack.Protected guard={signedIn && !isStaff(me)} redirectTo="(tabs)"><Stack.Screen name="new" /><Stack.Screen name="worker" /><Stack.Screen name="verify" /><Stack.Screen name="details" /><Stack.Screen name="invite" /><Stack.Screen name="find" /></Stack.Protected>
@@ -64,7 +64,7 @@ function Screens() {
     <AskPim />{ALERT_TEST && signedIn ? <AlertTest /> : null}
   </>;
 }
-function Bar() { return <StatusBar style={useLook().shade === 'dark' ? 'light' : 'dark'} />; }
+function Bar() { return <StatusBar style={useLook().bar === 'dark' ? 'light' : 'dark'} />; }
 export default function Root() { return <LookProvider><SessionProvider><Bar /><Screens /><WakingNote /></SessionProvider></LookProvider>; }
 
 /** Instead of an empty screen when a part of the app breaks. */

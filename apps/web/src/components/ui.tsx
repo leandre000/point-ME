@@ -6,11 +6,12 @@ import { api, RequestError } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { Icon } from './icon';
 
-export function Logo({ light = false }: { light?: boolean }) {
+/** Always on a bar, in the colours of the bar. */
+export function Logo() {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <svg viewBox="8 5 48 58" className="h-9 w-auto" aria-hidden="true"><path fillRule="evenodd" d="M12 27A20 20 0 1 1 26.5 46.24L15.6 60.1C14.4 61.6 12 60.8 12 58.9ZM32 17.5A9.5 9.5 0 1 0 32 36.5A9.5 9.5 0 1 0 32 17.5Z" style={{ fill: light ? '#D8F24A' : 'var(--c-logo)' }} /><circle cx="32" cy="27" r="4.500" fill={light ? '#FFFFFF' : '#FF6A3D'} /></svg>
-      <span className={`font-display text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-(--c-logo)'}`}>PointMe</span>
+      <svg viewBox="8 5 48 58" className="h-9 w-auto" aria-hidden="true"><path fillRule="evenodd" d="M12 27A20 20 0 1 1 26.5 46.24L15.6 60.1C14.4 61.6 12 60.8 12 58.9ZM32 17.5A9.5 9.5 0 1 0 32 36.5A9.5 9.5 0 1 0 32 17.5Z" className="fill-bar-logo" /><circle cx="32" cy="27" r="4.500" fill="#FF6A3D" /></svg>
+      <span className="font-display text-xl font-bold tracking-tight text-on-bar">PointMe</span>
     </span>
   );
 }

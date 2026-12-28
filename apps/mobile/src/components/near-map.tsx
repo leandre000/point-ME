@@ -15,13 +15,14 @@ interface Props { pins: readonly NearPin[]; chosen: string | null; onChoose: (id
 /** Jobs or people around a place. In the page it only takes taps, so a finger on it still scrolls. The whole screen moves and zooms. */
 export function NearMap(p: Props) {
   const { t } = useSession();
+  const c = useColors();
   const [full, setFull] = useState(false);
   return (
     <View style={{ gap: space.sm }}>
       <View style={{ height: 300, borderRadius: radius.md, overflow: 'hidden' }}><Inside {...p} still /></View>
       <Button title={t('fullMap')} icon="pin" tone="line" onPress={() => setFull(true)} />
       <Modal visible={full} animationType="slide" onRequestClose={() => setFull(false)}>
-        <SafeAreaView style={{ flex: 1 }}><Inside {...p} onChoose={(id) => { p.onChoose(id); setFull(false); }} onClose={() => setFull(false)} /></SafeAreaView>
+        <SafeAreaView style={{ flex: 1, backgroundColor: c.bar }}><Inside {...p} onChoose={(id) => { p.onChoose(id); setFull(false); }} onClose={() => setFull(false)} /></SafeAreaView>
       </Modal>
     </View>
   );

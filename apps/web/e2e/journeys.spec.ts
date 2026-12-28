@@ -1196,24 +1196,39 @@ test('account: profile, photo, alerts, devices, blocking, privacy and my data', 
   await expect(me).toHaveURL(`${SITE}/`);
 });
 
-test('appearance: White first, also on a dark phone, then Green and Dark, readable everywhere and right from the first byte', async ({ browser }) => {
+test('theme: White first, also on a dark phone, then Green and Dark, readable everywhere and right from the first byte', async ({ browser }) => {
   test.setTimeout(180_000);
   const me = await person(browser, '0780000000', 'Keza Account');
   const paint = () => me.evaluate(() => getComputedStyle(document.body).backgroundColor);
   // Someone new starts with White, whatever their phone is set to.
   await me.emulateMedia({ colorScheme: 'dark' }); await me.reload();
   await expect.poll(paint).toBe('rgb(255, 255, 255)');
+  const problems: string[] = [];
+  me.on('pageerror', (e) => problems.push(e.message)); me.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) problems.push(m.text()); });
+  const bar = (p = me) => p.evaluate(() => getComputedStyle(document.querySelector('header')!).backgroundColor);
   await me.goto('/app/account/settings');
-  await me.getByRole('button', { name: 'Dark', exact: true }).click();
-  await expect.poll(paint).toBe('rgb(22, 34, 29)');
-  // The colours come inside the page, so nothing has to run before they are right.
-  expect(await (await me.request.get('/app')).text()).toContain('--c-surface:#16221D');
-  // The same choice is in the account menu.
-  await me.goto('/app/account');
-  const menu = me.getByRole('group', { name: 'Appearance' });
-  await expect(menu.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
-  await menu.getByRole('button', { name: 'Green' }).click();
-  await expect.poll(paint).toBe('rgb(248, 253, 250)');
+  await me.getByRole('link', { name: 'Display' }).click();
+  const list = me.getByRole('group', { name: 'Theme' });
+  await expect(list.getByRole('radio', { name: 'White' })).toBeChecked();
+  const tab = await me.context().newPage(); await tab.goto('/app/account'); await expect(tab.getByRole('link', { name: 'Display White' })).toBeVisible();
+  // Without any connection the colours still change at once, here and in the other open page, and nothing is asked of the server.
+  await me.context().setOffline(true);
+  await list.getByRole('radio', { name: 'Dark' }).check();
+  expect(await paint()).toBe('rgb(22, 34, 29)');
+  await expect.poll(() => bar(tab)).toBe('rgb(22, 34, 29)');
+  await expect(tab.getByRole('link', { name: 'Display Dark' })).toBeVisible();
+  await me.context().setOffline(false);
+  // The next page comes in the right colours from its first byte. Only the name of the theme changes.
+  expect(await (await me.request.get('/app')).text()).toMatch(/<html[^>]*data-theme="dark"/);
+  // A slow connection holds back every answer of the server. The colours do not wait for it.
+  await me.route('**/*', async (r) => { await new Promise((done) => { setTimeout(done, 4000); }); await r.continue().catch(() => undefined); });
+  const before = Date.now(); await list.getByRole('radio', { name: 'Green' }).check();
+  expect(await bar()).toBe('rgb(11, 59, 46)'); expect(Date.now() - before).toBeLessThan(2000);
+  await me.unroute('**/*', undefined);
+  await me.reload(); await expect(list.getByRole('radio', { name: 'Green' })).toBeChecked(); expect(await bar()).toBe('rgb(11, 59, 46)');
+  // The back button brings an older page. It wears the new colours too.
+  await list.getByRole('radio', { name: 'White' }).check(); await me.goBack(); await expect.poll(bar).toBe('rgb(255, 255, 255)');
+  expect(problems).toEqual([]); await tab.close();
   // People who chose Lake or Clay earlier now have White.
   for (const old of ['lake.dark', 'clay.light']) { await me.context().addCookies([{ name: 'pm_look', value: old, url: SITE }]); await me.goto('/app'); await expect.poll(paint).toBe('rgb(255, 255, 255)'); }
   // A cookie somebody edited changes nothing else on the page.
@@ -1221,6 +1236,6 @@ test('appearance: White first, also on a dark phone, then Green and Dark, readab
   expect(await (await me.request.get('/')).text()).not.toContain('display:none}');
   for (const theme of ['white', 'green', 'dark']) {
     await me.context().addCookies([{ name: 'pm_look', value: theme, url: SITE }]);
-    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings']) { await me.goto(path); await look(me, `look-${theme}${path.replaceAll('/', '-')}`); }
+    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings', '/app/account/settings/display', '/plan']) { await me.goto(path); await look(me, `look-${theme}${path.replaceAll('/', '-')}`); }
   }
 });

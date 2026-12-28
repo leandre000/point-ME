@@ -26,8 +26,8 @@ export default async function Home() {
     <>
       <JsonLd data={facts} />
       <SandboxBar />
-      <div className="overflow-hidden bg-pine text-white">
-        <SiteHeader l={l} dark />
+      <div className="overflow-hidden border-b border-on-bar/12 bg-bar text-on-bar">
+        <SiteHeader l={l} />
         <Hero title={t(l, 'tagline')} lead={s.lead} label={s.search} button={s.go} common={s.common} services={FIRST.map((id) => [id, getCategory(id).label[l]])} />
       </div>
       <main>
