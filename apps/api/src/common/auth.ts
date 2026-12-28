@@ -14,6 +14,8 @@ export const Public = () => SetMetadata('public', true);
 export const Open = () => SetMetadata('open', true);
 /** Staff routes: this role or a higher one. On a method it replaces the one on its controller. */
 export const Needs = (role: Role) => SetMetadata('role', role);
+/** What people do for themselves: jobs, offers, a work profile. Staff accounts only do staff work, so they are refused. */
+export const MembersOnly = () => SetMetadata('member', true);
 /** For something dangerous: the person must have signed in a moment ago, not only have an open session. */
 export const Fresh = () => SetMetadata('fresh', true);
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): User => ctx.switchToHttp().getRequest<Request & { user: User }>().user);
@@ -39,6 +41,7 @@ export class AuthGuard implements CanActivate {
     catch (e) { if (meta('open') && e instanceof AppError && e.code === 'SUSPENDED') return true; throw e; }
     const role = meta<Role>('role');
     if (role && !atLeast(roleOf(req.user), role)) throw new AppError(403, 'FORBIDDEN', 'You do not have access to this.');
+    if (meta('member') && roleOf(req.user) !== 'member') throw new AppError(403, 'STAFF_ACCOUNT', 'Staff accounts cannot do this. Use another account for your own jobs.');
     if (meta('fresh') && !(req.sessionId && await this.sessions.existsBy({ familyId: req.sessionId, userId: req.user.id, signedInAt: MoreThan(new Date(Date.now() - RECENT_SIGN_IN_MINUTES * 60_000)) }))) throw new AppError(403, 'SIGN_IN_AGAIN', 'Sign in again to do this.');
     return true;
   }

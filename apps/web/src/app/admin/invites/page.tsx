@@ -3,6 +3,7 @@ import type { InviteDoubt, InviteRules, InviteState, StaffInviteView } from '@po
 import { useState } from 'react';
 import { Confirm } from '@/components/staff/confirm';
 import { useRole, when } from '@/components/staff/frame';
+import { StaffTable, type Column } from '@/components/staff/table';
 import { ErrorNote, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 
@@ -10,15 +11,16 @@ const DOUBT: Record<InviteDoubt, string> = { contact: 'Two of these people use t
 const STATE: Record<InviteState, string> = { joined: 'Joined, no job yet', checking: 'Needs a decision', done: 'Counted', over: 'Counted, over the monthly limit', refused: 'Did not count' };
 
 export default function Invites() {
-  const { data, error, reload } = useApi<StaffInviteView[]>('/admin/invites', 60_000);
   const rules = useApi<InviteRules>('/admin/invite-rules');
+  const [turn, setTurn] = useState(0);
+  const again = async () => setTurn((n) => n + 1);
   const decide = (i: StaffInviteView, what: 'approve' | 'refuse') => (reason: string) => api('POST', `/admin/invites/${i.id}/${what}`, { reason });
+  const columns: ReadonlyArray<Column<StaffInviteView>> = [{ name: 'Invite', cell: (i) => `${i.inviter.name} invited ${i.invited.name}` }, { name: 'State', cell: (i) => <>{STATE[i.state]}{i.doubt && <span className="block">{DOUBT[i.doubt]}</span>}</> }, { name: 'Points', number: true, cell: (i) => i.points }, { name: 'Joined', cell: (i) => when(i.joinedAt) },
+    { name: 'Decide', cell: (i) => i.state === 'refused' ? 'Closed' : <span className="flex flex-wrap gap-2">{i.state === 'checking' && <Confirm calm label="Approve" title={`Count this invite of ${i.inviter.name}?`} effect="They get the points, unless the monthly limit is reached." action={decide(i, 'approve')} onDone={again} />}<Confirm label={i.points > 0 ? 'Take the points back' : 'Do not count it'} title={`Refuse this invite of ${i.inviter.name}?`} effect="It no longer counts, and points already given are taken back. Free days already used stay. They get an alert." action={decide(i, 'refuse')} onDone={again} /></span> }];
   return (
     <><div><h1 className="text-4xl">Invites and rewards</h1><p className="mt-2 text-quiet">An invite counts after the invited person finishes a first job with somebody else. Look at the ones that need a decision before points are given.</p></div>
-      {rules.data ? <Rules key={JSON.stringify(rules.data)} now={rules.data} onDone={rules.reload} /> : <Waiting error={rules.error} retry={rules.reload} />}
-      <section><h2 className="text-2xl">Invites</h2>{data ? <ErrorNote code={error} /> : <Waiting error={error} retry={reload} />}{data?.length === 0 && <p className="text-quiet">None yet.</p>}
-        <ul className="mt-3 grid gap-3">{data?.map((i) => <li key={i.id} className="card grid gap-3"><div><p className="font-semibold break-words">{i.inviter.name} invited {i.invited.name}</p><p className="text-sm text-quiet">{STATE[i.state]}. Joined {when(i.joinedAt)}.{i.points > 0 && ` Points: ${i.points}.`}</p>{i.doubt && <p className="mt-1">{DOUBT[i.doubt]}</p>}</div>
-          {i.state !== 'refused' && <div className="flex flex-wrap gap-2">{i.state === 'checking' && <Confirm label="Approve" title={`Count this invite of ${i.inviter.name}?`} effect="They get the points, unless the monthly limit is reached." action={decide(i, 'approve')} onDone={reload} />}<Confirm label={i.points > 0 ? 'Take the points back' : 'Do not count it'} title={`Refuse this invite of ${i.inviter.name}?`} effect="It no longer counts, and points already given are taken back. Free days already used stay. They get an alert." action={decide(i, 'refuse')} onDone={reload} /></div>}</li>)}</ul></section></>
+      <StaffTable<StaffInviteView> key={turn} name="Invites" path="/admin/invites" search="Name of either person" columns={columns} sorts={[['new', 'Newest first'], ['old', 'Oldest first']]} filter={{ name: 'State', param: 'state', choices: [['', 'All'], ...Object.entries(STATE)] }} none="No invites found." />
+      {rules.data ? <Rules key={JSON.stringify(rules.data)} now={rules.data} onDone={rules.reload} /> : <Waiting error={rules.error} retry={rules.reload} />}</>
   );
 }
 

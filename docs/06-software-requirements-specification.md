@@ -195,6 +195,11 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-122 | A place is set by searching a neighbourhood, tapping, dragging the pin or using the phone's position, and is confirmed in words | Must | Tested |
 | FR-123 | Directions open the person's own map app, or a web map when there is none | Should | Tested |
 | FR-124 | When the map does not load, the list is shown and says so | Must | Tested |
+| FR-125 | Staff go to their own dashboard after signing in. The server refuses staff accounts for posting, offers, search, earnings, levels, invites and work profiles | Must | Tested |
+| FR-126 | "Today" shows what waits, with the waiting time of the oldest, then two weeks of new people, jobs posted, answered and finished, and services with no worker nearby | Must | Tested |
+| FR-127 | Staff lists have search, a filter, an order and pages. The super admin can export people, jobs, payments and the record, with a reason | Should | Tested |
+| FR-128 | Every staff action asks for a reason and is recorded | Must | Tested |
+| FR-129 | In the app, staff have Today, Support, Reports and Account | Should | Tested |
 
 ## 4. Quality requirements
 

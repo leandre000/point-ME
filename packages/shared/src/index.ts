@@ -17,3 +17,4 @@ export * from './profile.js';
 export * from './invites.js';
 export * from './areas.js';
 export * from './pins.js';
+export * from './staff.js';

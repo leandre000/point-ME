@@ -9,6 +9,9 @@ export const roleOf = (u: Pick<User, 'role' | 'isAdmin'>): Role => (u.role === '
 /** Both columns, always written together. The previous release knows only full admins, so support stays out of it. */
 export const asRole = (role: Role) => ({ role, isAdmin: role === 'admin' || role === 'super' });
 
+/** People in lists of workers. `u` is the users table. */
+export const MEMBER_SQL = `u.role = 'member' AND NOT u."isAdmin"`;
+
 const active = { deletedAt: IsNull(), suspendedAt: IsNull() };
 export const ADMINS = [{ isAdmin: true, ...active }];
 export const STAFF = [{ role: Not('member' as const), ...active }, ...ADMINS];

@@ -1,6 +1,6 @@
 import { BricolageGrotesque_700Bold, useFonts } from '@expo-google-fonts/bricolage-grotesque';
 import { Figtree_400Regular, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
-import { isSlow, space, watchSlow } from '@pointme/shared';
+import { isSlow, isStaff, space, watchSlow } from '@pointme/shared';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -51,8 +51,10 @@ function Screens() {
       {/* Without redirectTo the router picks the first open screen by its own order, and that was Help. */}
       <Stack.Protected guard={!signedIn} redirectTo="(tabs)"><Stack.Screen name="login" options={{ headerShown: false }} /></Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="login">
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="new" /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="worker" /><Stack.Screen name="verify" /><Stack.Screen name="details" /><Stack.Screen name="invite" /><Stack.Screen name="find" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" />
       </Stack.Protected>
+      {/* What people do for themselves. The server refuses staff accounts here too. */}
+      <Stack.Protected guard={signedIn && !isStaff(me)} redirectTo="(tabs)"><Stack.Screen name="new" /><Stack.Screen name="worker" /><Stack.Screen name="verify" /><Stack.Screen name="details" /><Stack.Screen name="invite" /><Stack.Screen name="find" /></Stack.Protected>
       <Stack.Screen name="help" options={{ headerRight: undefined }} /><Stack.Screen name="contact" options={{ headerRight: undefined }} />
       <Stack.Screen name="google" options={{ headerShown: false }} />
     </Stack>

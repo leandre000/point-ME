@@ -123,3 +123,9 @@ Choices made while building without the owner present. Newest last.
 | D117 | The list is first and the map is a choice. After 12 seconds without a map, the list comes back | A list works on every phone and with a screen reader |
 | D118 | In a page the map does not take one finger or the mouse wheel. On the full screen it does | People could not scroll past the map |
 | D119 | Pins are grouped by our own small function, the same on the website and in the app | A pin library is large, and rounded places often lie on top of each other |
+| D120 | A staff account cannot post, offer, search workers, earn, invite or be shown as a worker. Someone on the staff uses another account for private jobs | Staff see reports and people. The same person must not judge and take part |
+| D121 | A job agreed before someone joined the staff can still be finished by them | Rule 1: nothing may break an agreed job |
+| D122 | Every staff action asks for a reason, also "I saw the ID" and "Solved" | The record is only useful when it says why |
+| D123 | An export has no phone number, no email and no exact place, at most 10,000 rows, and only the super admin can make one | A file leaves PointMe and cannot be called back |
+| D124 | Staff lists have pages with a number. Search, order and filter happen on the server | A list of 50 newest people hid everyone else |
+| D125 | The app gives staff four tabs: Today, Support, Reports, Account. The rest opens the website | Urgent things fit a phone. Tables do not |

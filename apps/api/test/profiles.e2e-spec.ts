@@ -137,8 +137,8 @@ describe('Training, export and deletion', () => {
     const [cert] = ((await w.post('/me/certificates', { name: 'Tiling', school: 'A school', year: 2020 }).expect(200)).body as MyProfileView).certificates;
     await w.post('/me/experiences', past).expect(200);
     await c.post(`/endorse/${await link(w)}`, words).expect(204);
-    await staff.post(`/admin/certificates/${NOBODY}/check`).expect(404);
-    await staff.post(`/admin/certificates/${cert!.id}/check`).expect(204);
+    await staff.post(`/admin/certificates/${NOBODY}/check`, { reason: 'Seen in person' }).expect(404);
+    await staff.post(`/admin/certificates/${cert!.id}/check`, { reason: 'Seen in person' }).expect(204);
     expect((await seen(c, w)).certificates).toMatchObject([{ name: 'Tiling', checked: true }]);
     expect((await w.get('/me/export').expect(200)).body).toMatchObject({ profile: { experience: [{ title: 'Plumber' }], certificates: [{ name: 'Tiling' }], endorsements: [{ note: words.note }] } });
     expect((await c.get('/me/export').expect(200)).body).toMatchObject({ endorsementsWritten: [{ note: words.note }] });

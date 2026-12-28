@@ -1,5 +1,5 @@
-import { CATEGORIES, formatRwf, getCategory, KIGALI, nearestArea, space, toCheck, type JobView, type PersonView, type WorkerNearView } from '@pointme/shared';
-import { useRouter } from 'expo-router';
+import { CATEGORIES, formatRwf, getCategory, isStaff, KIGALI, nearestArea, space, toCheck, type JobView, type PersonView, type WorkerNearView } from '@pointme/shared';
+import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,7 +21,10 @@ import { useSandbox } from '@/lib/site';
 /** The six most asked for. Every other service is one tap further. */
 const TILES = CATEGORIES.filter((x) => x.common).slice(0, 6);
 
-export default function Home() {
+/** Staff start at their own first page. */
+export default function Index() { return isStaff(useSession().me) ? <Redirect href="/today" /> : <Home />; }
+
+function Home() {
   const router = useRouter();
   const { me, t, locale, moment, reload: reloadMe } = useSession();
   const sandbox = useSandbox();

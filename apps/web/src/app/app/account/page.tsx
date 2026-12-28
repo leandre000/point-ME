@@ -1,5 +1,5 @@
 'use client';
-import { LOCALE_NAMES, SPOKEN_NAMES, type IconName } from '@pointme/shared';
+import { isStaff, LOCALE_NAMES, SPOKEN_NAMES, type IconName } from '@pointme/shared';
 import Link from 'next/link';
 import { Appearance } from '@/components/appearance';
 import { Icon } from '@/components/icon';
@@ -14,12 +14,13 @@ export default function Account() {
   const { busy, error, run } = useAction();
   const leave = () => run(async () => { await api('POST', '/auth/logout'); location.assign('/'); });
   const about = [me.area, (me.languages ?? []).map((x) => SPOKEN_NAMES[x]).join(', ')].filter(Boolean).join('. ');
+  const staff = isStaff(me);
   const rows: Array<[string, IconName, string, string]> = [
     ['/app/account/profile', 'user', t('editProfile'), about],
-    ['/app/work/profile', 'work', t(me.worker ? 'editWorker' : 'offerSkills'), me.worker ? t(levelKey(me.worker.trustLevel)) : ''],
-    ...(me.worker ? [['/app/work/details', 'star', t('pfTitle'), ''] as [string, IconName, string, string]] : []),
-    ...(me.worker ? [['/plan', 'wallet', t('plan'), me.plan ? t('planActive', { date: date(me.plan.endsAt) }) : me.plansFree ? t('planFreeTitle') : t('freeLeft', { n: me.freeJobsLeft })] as [string, IconName, string, string]] : []),
-    ...(me.invites ? [['/app/invite', 'share', t('ivTitle'), ''] as [string, IconName, string, string]] : []),
+    ...(staff ? [] : [['/app/work/profile', 'work', t(me.worker ? 'editWorker' : 'offerSkills'), me.worker ? t(levelKey(me.worker.trustLevel)) : ''] as [string, IconName, string, string]]),
+    ...(me.worker && !staff ? [['/app/work/details', 'star', t('pfTitle'), ''] as [string, IconName, string, string]] : []),
+    ...(me.worker && !staff ? [['/plan', 'wallet', t('plan'), me.plan ? t('planActive', { date: date(me.plan.endsAt) }) : me.plansFree ? t('planFreeTitle') : t('freeLeft', { n: me.freeJobsLeft })] as [string, IconName, string, string]] : []),
+    ...(me.invites && !staff ? [['/app/invite', 'share', t('ivTitle'), ''] as [string, IconName, string, string]] : []),
     ['/app/account/settings', 'settings', t('settings'), LOCALE_NAMES[locale]],
     ['/app/account/privacy', 'shield', t('privacyData'), ''],
     ['/app/account/requests', 'chat', t('myRequests'), ''],

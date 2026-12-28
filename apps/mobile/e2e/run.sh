@@ -22,6 +22,8 @@ while read -r flow file language night network <&3; do
   maestro test -e CODE="$CODE" -e API_URL="$api" -e LANGUAGE="$language" -e MARK="$flow" --debug-output "$RUNNER_TEMP/$flow" "apps/mobile/e2e/$file.yaml" < /dev/null && continue
   bad=1; echo "== $flow failed"
   adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -40
+  # Why the app closed, when it did: a native crash, no answer, or closed by Android.
+  adb logcat -d -b crash | tail -30; adb logcat -d -s ActivityManager:I libc:F DEBUG:F | grep -E "rw.pointme.app|Fatal|signal" | tail -20
   adb exec-out uiautomator dump /dev/tty > "$RUNNER_TEMP/last.xml"
   # The repository is public, so a screen that shows the sign-in code is never kept.
   if ! grep -q "$CODE" "$RUNNER_TEMP/last.xml"; then adb exec-out screencap -p > "shots/$flow-last.png"; grep -oE 'text="[^"]+"' "$RUNNER_TEMP/last.xml" | head -40; fi
@@ -32,6 +34,7 @@ worker worker English no full
 voice voice English no full
 language language Français no full
 signin signin English no full
+staff staff English no full
 end-en end English yes full
 end-fr end Français no full
 end-rw end Ikinyarwanda no edge

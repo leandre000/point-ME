@@ -3,7 +3,8 @@ import { atLeast, GIVEN_ROLES, PEOPLE_FILTERS, ROLE_NAMES, type Role, type Staff
 import { useEffect, useState } from 'react';
 import { Confirm } from '@/components/staff/confirm';
 import { useRole, when } from '@/components/staff/frame';
-import { ErrorNote, useApi, Waiting } from '@/components/ui';
+import { StaffTable, type Column } from '@/components/staff/table';
+import { useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const SHOW: Record<(typeof PEOPLE_FILTERS)[number], string> = { all: 'Everyone', workers: 'Workers', staff: 'Staff', suspended: 'Suspended' };
@@ -35,22 +36,13 @@ function PersonCard({ id, onClose }: { id: string; onClose: () => void }) {
 
 export default function People() {
   const mine = useRole();
-  const [text, setText] = useState('');
-  const [q, setQ] = useState('');
-  const [show, setShow] = useState<(typeof PEOPLE_FILTERS)[number]>('all');
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { setOpen(new URLSearchParams(location.search).get('id')); }, []);
   const go = (id: string | null) => { setOpen(id); history.replaceState(null, '', id ? `?id=${id}` : location.pathname); };
-  const { data, error, reload } = useApi<StaffPersonRow[]>(open ? null : `/admin/people?${new URLSearchParams({ q, show })}`);
   if (open) return <PersonCard id={open} onClose={() => go(null)} />;
+  const columns: ReadonlyArray<Column<StaffPersonRow>> = [{ name: 'Name', cell: (p) => <button className="min-h-11 cursor-pointer text-left underline underline-offset-4 hover:text-accent" onClick={() => go(p.id)}>{p.name || 'No name yet'}</button> }, { name: 'Email', cell: (p) => <span className="break-all">{p.email}</span> }, { name: 'Kind', cell: (p) => p.role !== 'member' ? ROLE_NAMES[p.role] : p.worker ? 'Worker' : 'Client' }, { name: 'State', cell: (p) => p.suspended ? <span className="font-semibold text-urgent">Suspended</span> : 'Active' }, { name: 'Joined', cell: (p) => when(p.joined) }];
   return (
     <><h1 className="text-4xl">People</h1>
-      <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); setQ(text); }}>
-        <label className="grid min-w-0 grow gap-2 font-medium">{atLeast(mine, 'admin') ? 'Name, email or phone' : 'Name or email'}<input className="field" type="search" value={text} onChange={(e) => setText(e.target.value)} maxLength={100} /></label>
-        <label className="grid gap-2 font-medium">Show<select className="field" value={show} onChange={(e) => setShow(e.target.value as typeof show)}>{PEOPLE_FILTERS.map((x) => <option key={x} value={x}>{SHOW[x]}</option>)}</select></label><button className="btn btn-dark">Search</button>
-      </form>
-      {data ? <ErrorNote code={error} /> : <Waiting error={error} retry={reload} />}{data?.length === 0 && <p className="text-quiet">Nobody found.</p>}
-      <ul className="grid gap-3">{data?.map((p) => <li key={p.id}><button onClick={() => go(p.id)} className="card flex w-full flex-wrap items-center justify-between gap-2 text-left hover:border-accent"><span className="min-w-0"><span className="block font-semibold break-words">{p.name || 'No name yet'}</span><span className="block text-sm break-words text-quiet">{p.email}</span></span><span className={`text-sm font-semibold ${p.suspended ? 'text-urgent' : 'text-quiet'}`}>{p.suspended ? 'Suspended' : p.role !== 'member' ? ROLE_NAMES[p.role] : p.worker ? 'Worker' : 'Client'}</span></button></li>)}</ul>
-      {data?.length === 50 && <p className="text-quiet">The newest 50. Search to find others.</p>}</>
+      <StaffTable<StaffPersonRow> name="People" path="/admin/people" search={atLeast(mine, 'admin') ? 'Name, email or phone' : 'Name or email'} columns={columns} sorts={[['new', 'Newest first'], ['old', 'Oldest first'], ['name', 'By name']]} filter={{ name: 'Show', param: 'show', choices: PEOPLE_FILTERS.map((x) => [x, SHOW[x]] as const) }} none="Nobody found." file="people" /></>
   );
 }

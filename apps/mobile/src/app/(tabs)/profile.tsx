@@ -1,4 +1,4 @@
-import { LOCALE_NAMES, space, SPOKEN_NAMES } from '@pointme/shared';
+import { isStaff, LOCALE_NAMES, space, SPOKEN_NAMES } from '@pointme/shared';
 import { useRouter } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,19 +13,21 @@ export default function Account() {
   const router = useRouter();
   const { me, t, locale, date } = useSession();
   if (!me) return null;
-  const w = me.worker;
+  const staff = isStaff(me);
+  const w = staff ? null : me.worker;
   const about = [me.area, (me.languages ?? []).map((x) => SPOKEN_NAMES[x]).join(', ')].filter(Boolean).join('. ');
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}><ScrollView contentContainerStyle={{ padding: space.md, gap: space.md, paddingBottom: 60 }}><Heading>{t('account')}</Heading>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}><Face id={me.id} name={me.name} photo={me.photo} size={72} /><View style={{ flex: 1 }}><T v="h2">{me.name}</T><T v="small">{me.loginEmail ?? ''}</T></View></View>
-      <WorkProgress me={me} />
+      {staff ? null : <WorkProgress me={me} />}
       {/* Status only: plans are not sold or linked from the app. See docs/technical/payments.md */}
       {w ? <Card><T v="strong">{me.plan ? t('planActive', { date: date(me.plan.endsAt) }) : me.plansFree ? t('planFreeTitle') : t('freeLeft', { n: me.freeJobsLeft })}</T></Card> : null}
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
         <Row icon="user" label={t('editProfile')} hint={about} onPress={() => router.push('/edit')} />
-        <Row icon="work" label={t(w ? 'editWorker' : 'offerSkills')} onPress={() => router.push('/worker')} />
+        {staff ? <Row icon="bell" label={t('alerts')} hint={me.unreadAlerts ? String(me.unreadAlerts) : ''} onPress={() => router.push('/alerts')} /> : null}
+        {staff ? null : <Row icon="work" label={t(w ? 'editWorker' : 'offerSkills')} onPress={() => router.push('/worker')} />}
         {w ? <Row icon="star" label={t('pfTitle')} onPress={() => router.push('/details')} /> : null}
-        {me.invites ? <Row icon="share" label={t('ivTitle')} onPress={() => router.push('/invite')} /> : null}
+        {me.invites && !staff ? <Row icon="share" label={t('ivTitle')} onPress={() => router.push('/invite')} /> : null}
         <Row icon="settings" label={t('settings')} hint={LOCALE_NAMES[locale]} onPress={() => router.push('/settings')} />
         <Row icon="shield" label={t('privacyData')} onPress={() => router.push('/privacy')} />
         <Row icon="chat" label={t('myRequests')} onPress={() => router.push('/requests')} />

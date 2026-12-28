@@ -3,8 +3,9 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { approximate, getCategory, inServiceArea, KEEP_PLACE_DAYS, mayOffer, waitSchema, type CategoryId, type WaitInput } from '@pointme/shared';
 import { DataSource } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
-import { CurrentUser } from '../common/auth.js';
+import { CurrentUser, MembersOnly } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
+import { roleOf } from '../common/roles.js';
 import { ServiceWait, User, WorkerProfile } from '../db/entities.js';
 
 /** Tells a person when someone near them starts to offer a service that nobody offered when they looked. */
@@ -24,7 +25,7 @@ export class WaitsService {
   /** Called when a worker saves a profile or passes a check. Only counts services they may already answer, so the alert is never empty. */
   async tellAbout(workerId: string): Promise<void> {
     const w = await this.db.getRepository(WorkerProfile).findOne({ where: { userId: workerId }, relations: { user: true } });
-    if (!w?.isAvailable || w.user.suspendedAt) return;
+    if (!w?.isAvailable || w.user.suspendedAt || roleOf(w.user) !== 'member') return;
     const ready = w.skills.filter((s) => mayOffer(s, { idVerified: Boolean(w.idVerifiedAt), licences: w.licences }));
     // Deleting first means two saves at once cannot tell the same person twice.
     const [rows] = await this.db.query(
@@ -41,7 +42,7 @@ export class WaitsService {
   }
 }
 
-@ApiTags('people') @ApiBearerAuth() @Controller('me/waits')
+@MembersOnly() @ApiTags('people') @ApiBearerAuth() @Controller('me/waits')
 export class WaitsController {
   constructor(private readonly svc: WaitsService) {}
   @Get() list(@CurrentUser() u: User) { return this.svc.list(u.id); }

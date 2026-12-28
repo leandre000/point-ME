@@ -360,7 +360,7 @@ test('invites: closed at first, then a code is used, a first job gives points, a
     await boss.getByRole('button', { name: 'Approve' }).click();
     await boss.getByRole('dialog').getByLabel('Reason, for the permanent record').fill('A real job');
     await boss.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
-    await expect(boss.getByText('Counted. Joined', { exact: false })).toBeVisible();
+    await expect(boss.getByRole('cell', { name: /^Counted(?!,)/ })).toBeVisible();
     await ann.goto('/app/alerts');
     await ann.getByRole('link', { name: /Someone you invited finished a first job/ }).first().click();
     await expect(ann).toHaveURL(/\/app\/invite/);
@@ -535,6 +535,7 @@ test('get verified: a worker asks for a time, staff agree a place, and the check
     await boss.getByRole('button', { name: 'Add a place' }).click();
     await boss.getByLabel('Name of the place').fill('Test desk');
     await boss.getByLabel('Neighbourhood').fill('Kimironko');
+    await boss.getByRole('textbox', { name: 'Reason, for the permanent record' }).fill('Our first place');
     await look(boss, 'staff-place');
     await boss.getByRole('button', { name: 'Save' }).click();
     await expect(boss.getByText('Test desk')).toBeVisible();
@@ -552,6 +553,7 @@ test('get verified: a worker asks for a time, staff agree a place, and the check
     const meeting = boss.getByRole('listitem').filter({ hasText: 'Tom Target' }).first();
     await meeting.getByRole('button', { name: 'Confirm a time' }).click();
     await look(boss, 'staff-booking');
+    await meeting.getByRole('textbox', { name: 'Reason, for the permanent record' }).fill('Agreed by phone');
     await meeting.getByRole('button', { name: 'Confirm and tell the worker' }).click();
     await expect(meeting.getByText('Booked:', { exact: false })).toBeVisible();
 
@@ -562,6 +564,9 @@ test('get verified: a worker asks for a time, staff agree a place, and the check
     await look(w, 'verify-booked');
 
     await meeting.getByRole('button', { name: 'ID checked' }).click();
+    await look(boss, 'staff-seen');
+    await boss.getByRole('dialog').getByLabel('Reason, for the permanent record').fill('Met at the desk');
+    await boss.getByRole('dialog').getByRole('button', { name: 'ID checked' }).click();
     await expect(boss.getByText('Nobody has asked for a time.')).toBeVisible();
     await w.reload();
     await expect(w.getByText('Checked', { exact: true })).toBeVisible();
@@ -625,10 +630,17 @@ test('support: a visitor writes without an account, staff answer, and a member f
   await staff.getByLabel('Message', { exact: true }).fill('Open Account, then Edit profile.');
   await staff.getByRole('button', { name: 'Send answer' }).click();
   await expect(staff.getByText('Open Account, then Edit profile.')).toBeVisible();
-  await staff.getByLabel('Assigned to').selectOption({ label: 'Sam Staff' });
+  const box = staff.getByRole('dialog');
+  await staff.getByRole('button', { name: 'Hand over' }).click();
+  await box.getByLabel('Assigned to').selectOption({ label: 'Sam Staff' });
+  await box.getByLabel('Reason, for the permanent record').fill('Knows the answer');
+  await box.getByRole('button', { name: 'Hand over' }).click();
+  await expect(staff.getByText('Assigned to: Sam Staff')).toBeVisible();
   await look(staff, 'support-ticket');
   await staff.setViewportSize(PHONE); await look(staff, 'support-ticket-phone');
   await staff.getByRole('button', { name: 'Mark as solved' }).click();
+  await box.getByLabel('Reason, for the permanent record').fill('Answered');
+  await box.getByRole('button', { name: 'Mark as solved' }).click();
   await expect(staff.getByRole('button', { name: 'Open again' })).toBeVisible();
   sql(`UPDATE users SET "isAdmin" = false WHERE "loginEmail" = '${mail('7')}'`);
 
@@ -651,14 +663,40 @@ test('staff pages: each role sees its own, on a phone and a wide screen', async 
   role('7', 'support');
   await boss.goto('/admin');
   const nav = boss.getByRole('navigation', { name: 'Staff pages' });
-  await expect(nav.getByRole('link')).toHaveText(['Overview', 'People', 'Jobs', 'Support', 'Services']);
+  await expect(nav.getByRole('link')).toHaveText(['Today', 'Support', 'People', 'Jobs', 'Services', 'My account']);
   role('7', 'super');
   await boss.reload();
-  await expect(nav.getByRole('link')).toHaveCount(13);
+  await expect(nav.getByRole('link')).toHaveCount(14);
+  // Staff never land on the pages for clients and workers.
+  for (const path of ['/app', '/app/work', '/app/new', '/app/find']) { await boss.goto(path); await expect(boss, path).toHaveURL(/\/admin$/); }
+  await boss.goto('/app/account');
+  await expect(boss.getByRole('navigation', { name: 'PointMe' }).getByRole('link')).toHaveText(['Dashboard', /^Alerts/, 'Your account']);
+  await expect(boss.getByRole('link', { name: 'Offer your skills' })).toHaveCount(0);
+  await expect(boss.getByRole('button', { name: 'Ask Pim' })).toHaveCount(0);
+  await look(boss, 'staff-account');
   for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) {
     await boss.setViewportSize(viewport);
-    for (const page of ['', '/people', '/workers', '/jobs', '/reports', '/support', '/payments', '/services', '/staff', '/log', '/system']) { await boss.goto(`/admin${page}`); await expect(boss.getByRole('heading', { level: 1 })).toBeVisible(); await expect(boss.getByRole('main').getByRole('alert')).toHaveCount(0); await look(boss, `staff${page.replace('/', '-')}-${size}`); }
+    for (const page of ['', '/people', '/workers', '/endorsements', '/jobs', '/reports', '/support', '/payments', '/invites', '/services', '/staff', '/log', '/system']) { await boss.goto(`/admin${page}`); await expect(boss.getByRole('heading', { level: 1 })).toBeVisible(); await expect(boss.getByRole('main').getByRole('alert')).toHaveCount(0); await look(boss, `staff${page.replace('/', '-')}-${size}`); }
   }
+  await boss.setViewportSize(PHONE);
+  await boss.goto('/admin/people');
+  await boss.getByRole('button', { name: /People/ }).first().click();
+  await look(boss, 'staff-menu-phone');
+  await nav.getByRole('link', { name: 'Jobs' }).click();
+  await expect(boss.getByRole('heading', { level: 1 })).toHaveText('Jobs');
+  await expect(nav.getByRole('link', { name: 'Reports' })).toBeHidden(); // The menu closes after a choice.
+  // A file needs a reason too.
+  await boss.setViewportSize(DESK);
+  await boss.goto('/admin/people');
+  await boss.getByRole('button', { name: 'Export' }).click();
+  await boss.getByRole('dialog').getByLabel('Reason, for the permanent record').fill('Browser test');
+  const file = boss.waitForEvent('download');
+  await boss.getByRole('dialog').getByRole('button', { name: 'Export' }).click();
+  expect((await file).suggestedFilename()).toMatch(/^pointme-people-.*\.csv$/);
+  await boss.goto('/admin/log');
+  await boss.getByLabel('Action or words in the note').fill('table.exported');
+  await boss.getByRole('button', { name: 'Search' }).click();
+  await expect(boss.getByRole('row', { name: /people, \d+ rows: Browser test/ })).toBeVisible();
   role('7', 'member');
 });
 
@@ -793,6 +831,8 @@ test('client, worker and staff: from request to review, then a report', async ({
   sql(`UPDATE users SET "isAdmin" = true WHERE "loginEmail" = '${mail('1')}'`);
   await staff.goto('/admin/workers');
   await staff.getByRole('button', { name: 'ID checked' }).first().click();
+  await staff.getByRole('dialog').getByLabel('Reason, for the permanent record').fill('Met at the market');
+  await staff.getByRole('dialog').getByRole('button', { name: 'ID checked' }).click();
   await expect(staff.getByText('Nobody waiting.')).toBeVisible();
   await worker.getByRole('button', { name: 'Send offer' }).click();
   await expect(worker.getByText('Your offer is with the client.')).toBeVisible();

@@ -1,14 +1,14 @@
 'use client';
 import { formatRwf, type StaffPaymentRow } from '@pointme/shared';
 import { when } from '@/components/staff/frame';
-import { ErrorNote, useApi, Waiting } from '@/components/ui';
+import { StaffTable, type Column } from '@/components/staff/table';
 
 const STATUS: Record<StaffPaymentRow['status'], string> = { paid: 'Paid', pending: 'Waiting', failed: 'Failed' };
+const COLUMNS: ReadonlyArray<Column<StaffPaymentRow>> = [{ name: 'Person', cell: (p) => p.name }, { name: 'Plan', cell: (p) => p.plan }, { name: 'State', cell: (p) => STATUS[p.status] }, { name: 'Paid with', cell: (p) => p.provider === 'mock' ? 'Test' : p.provider }, { name: 'Amount', number: true, cell: (p) => formatRwf(p.amount) }, { name: 'Asked', cell: (p) => when(p.createdAt) }];
+
 export default function Payments() {
-  const { data, error, reload } = useApi<StaffPaymentRow[]>('/admin/payments');
   return (
     <><div><h1 className="text-4xl">Plans and payments</h1><p className="mt-2 max-w-2xl text-quiet">To look at only. A payment counts when the provider confirms it. Nobody can mark one as paid, not even the super admin.</p></div>
-      {data ? <ErrorNote code={error} /> : <Waiting error={error} retry={reload} />}{data?.length === 0 && <p className="text-quiet">No payments yet.</p>}
-      <ul className="divide-y divide-line">{data?.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-2 py-3"><span className="min-w-0 break-words"><strong>{p.name}</strong>, {p.plan}, {formatRwf(p.amount)}</span><span className="text-sm text-quiet">{STATUS[p.status]}, {p.provider === 'mock' ? 'test' : p.provider}, {when(p.createdAt)}</span></li>)}</ul></>
+      <StaffTable<StaffPaymentRow> name="Payments" path="/admin/payments" search="Name of the person" columns={COLUMNS} sorts={[['new', 'Newest first'], ['old', 'Oldest first'], ['amount', 'Highest amount first']]} filter={{ name: 'State', param: 'status', choices: [['', 'All'], ...Object.entries(STATUS)] }} none="No payments found." file="payments" /></>
   );
 }

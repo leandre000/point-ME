@@ -1,13 +1,14 @@
 import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { cleanCode, INVITE_CLAIM_DAYS, INVITE_LETTERS, INVITE_RULES, inviteCodeSchema, inviteRulesSchema, isInviteCode, reasonSchema, spendPointsSchema, type InviteDoubt, type InviteRules, type InviteRulesInput, type InviteState, type InvitesView, type SpendPoints, type StaffInviteView } from '@pointme/shared';
+import { cleanCode, findInvitesSchema, STAFF_PAGE, type FindInvites, INVITE_CLAIM_DAYS, INVITE_LETTERS, INVITE_RULES, inviteCodeSchema, inviteRulesSchema, isInviteCode, reasonSchema, spendPointsSchema, type InviteDoubt, type InviteRules, type InviteRulesInput, type InviteState, type InvitesView, type SpendPoints, type StaffInviteView } from '@pointme/shared';
 import { randomInt } from 'node:crypto';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { addDays } from '../billing/billing.js';
-import { CurrentUser, Needs, Public } from '../common/auth.js';
-import { AppError, ZBody } from '../common/http.js';
+import { CurrentUser, Needs, Public, MembersOnly } from '../common/auth.js';
+import { AppError, ZBody, ZQuery } from '../common/http.js';
+import { like } from '../common/sql.js';
 import { roleOf } from '../common/roles.js';
 import { config } from '../config.js';
 import { AuditLog, Invite, InviteRule, Job, PointEntry, User } from '../db/entities.js';
@@ -171,11 +172,13 @@ export class InvitesService {
 
   // Staff
 
-  async list(): Promise<StaffInviteView[]> {
-    const rows = await this.db.getRepository(Invite).find({ relations: { inviter: true, invited: true }, order: { createdAt: 'DESC' }, take: 200 });
-    // What needs a decision comes first.
-    const checking = await this.db.getRepository(Invite).find({ where: { state: 'checking' }, relations: { inviter: true, invited: true }, order: { createdAt: 'ASC' }, take: 200 });
-    const all = [...checking, ...rows.filter((r) => r.state !== 'checking')];
+  async list(f: FindInvites): Promise<StaffInviteView[]> {
+    const find = this.db.getRepository(Invite).createQueryBuilder('i').innerJoinAndSelect('i.inviter', 'a').innerJoinAndSelect('i.invited', 'b')
+      // What needs a decision comes first.
+      .orderBy(`(i.state = 'checking')`, 'DESC').addOrderBy('i.createdAt', f.sort === 'old' ? 'ASC' : 'DESC').addOrderBy('i.id').limit(STAFF_PAGE).offset((f.page - 1) * STAFF_PAGE);
+    if (f.state) find.andWhere('i.state = :state', { state: f.state });
+    if (f.q) find.andWhere('(a.name ILIKE :q OR b.name ILIKE :q)', { q: like(f.q) });
+    const all = await find.getMany();
     const points = await this.db.query(`SELECT split_part(once, ':', 2) AS id, sum(points)::int AS n FROM point_entries WHERE kind IN ('invite', 'reverse') AND split_part(once, ':', 2) = ANY($1) GROUP BY 1`, [all.map((r) => r.id)]) as Array<{ id: string; n: number }>;
     const of = new Map(points.map((p) => [p.id, p.n]));
     return all.map((r) => ({ id: r.id, inviter: { id: r.inviterId, name: r.inviter.name }, invited: { id: r.invitedId, name: r.invited.name }, state: r.state, doubt: r.doubt, points: of.get(r.id) ?? 0, joinedAt: r.createdAt.toISOString(), decidedAt: r.decidedAt?.toISOString() ?? null }));
@@ -218,7 +221,7 @@ export class InvitesService {
   }
 }
 
-@ApiTags('invites') @ApiBearerAuth() @Controller('me/invites')
+@MembersOnly() @ApiTags('invites') @ApiBearerAuth() @Controller('me/invites')
 export class InvitesController {
   constructor(private readonly svc: InvitesService) {}
   @Get() mine(@CurrentUser() u: User) { return this.svc.mine(u); }
@@ -235,7 +238,7 @@ export class PublicInvitesController {
 @ApiTags('admin') @ApiBearerAuth() @Needs('admin') @Controller('admin')
 export class StaffInvitesController {
   constructor(private readonly svc: InvitesService) {}
-  @Get('invites') list() { return this.svc.list(); }
+  @Get('invites') list(@ZQuery(findInvitesSchema) f: FindInvites) { return this.svc.list(f); }
   @Post('invites/:id/approve') @HttpCode(204) approve(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(reasonSchema) b: { reason: string }) { return this.svc.approve(u, id, b.reason); }
   @Post('invites/:id/refuse') @HttpCode(204) refuse(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(reasonSchema) b: { reason: string }) { return this.svc.refuse(u, id, b.reason); }
   @Get('invite-rules') rules() { return this.svc.rules(); }

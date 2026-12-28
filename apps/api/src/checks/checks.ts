@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { bookCheckSchema, checkNeeded, checkRequestSchema, KEEP_TICKET_DAYS, momentShort, placeSchema, reasonSchema, type BookCheckInput, type CheckRequestInput, type PlaceInput, type PlaceView, type StaffCheckView, type VerificationView } from '@pointme/shared';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
-import { callable, CurrentUser, Needs } from '../common/auth.js';
+import { callable, CurrentUser, Needs, MembersOnly } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
 import { ADMINS } from '../common/roles.js';
 import { AuditLog, IdCheck, MeetingPlace, User, WorkerProfile } from '../db/entities.js';
@@ -83,7 +83,7 @@ export class ChecksService {
   /** Confirms a time and a place, or moves a confirmed one. The person who confirms is the one who meets the worker. */
   async book(staff: User, id: string, b: BookCheckInput): Promise<void> {
     const meetAt = new Date(b.meetAt);
-    const check = await this.change(staff, id, 'check.booked', momentShort(meetAt), async (tx) => {
+    const check = await this.change(staff, id, 'check.booked', `${momentShort(meetAt)}: ${b.reason}`, async (tx) => {
       const place = b.placeId ? await tx.findOneBy(MeetingPlace, { id: b.placeId, active: true }) : null;
       if (b.placeId && !place) throw new AppError(404, 'NOT_FOUND', 'We could not find that place.');
       return { status: 'booked', meetAt, bookedAt: new Date(), remindedAt: null, staffId: staff.id, placeId: place?.id ?? null, place: place ? where(place) : b.place };
@@ -117,17 +117,17 @@ export class ChecksService {
 
   async places(): Promise<PlaceView[]> { return (await this.db.getRepository(MeetingPlace).find({ order: { active: 'DESC', name: 'ASC' } })).map(placeView); }
   /** A place that is no longer used is switched off, not deleted, so agreed meetings keep it. */
-  async savePlace(staff: User, id: string | null, b: PlaceInput): Promise<PlaceView> {
+  async savePlace(staff: User, id: string | null, { reason, ...b }: PlaceInput): Promise<PlaceView> {
     return this.db.transaction(async (tx) => {
       if (id && !await tx.existsBy(MeetingPlace, { id })) throw new AppError(404, 'NOT_FOUND', 'We could not find that place.');
       const saved = await tx.save(MeetingPlace, { ...(id ? { id } : {}), ...b });
-      await tx.insert(AuditLog, { actorId: staff.id, action: 'place.saved', targetId: saved.id, data: { note: `${b.name}${b.active ? '' : ', switched off'}` } });
+      await tx.insert(AuditLog, { actorId: staff.id, action: 'place.saved', targetId: saved.id, data: { note: `${b.name}${b.active ? '' : ', switched off'}: ${reason}` } });
       return placeView(await tx.findOneByOrFail(MeetingPlace, { id: saved.id }));
     });
   }
 }
 
-@ApiTags('verification') @ApiBearerAuth() @Controller('me/verification')
+@MembersOnly() @ApiTags('verification') @ApiBearerAuth() @Controller('me/verification')
 export class ChecksController {
   constructor(private readonly svc: ChecksService) {}
   @Get() mine(@CurrentUser() u: User) { return this.svc.mine(u); }

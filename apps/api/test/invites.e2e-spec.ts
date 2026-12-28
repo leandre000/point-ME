@@ -205,7 +205,7 @@ describe('Points become free days', () => {
 describe('Staff, privacy and deletion', () => {
   it('keeps staff out of the scheme', async () => {
     const [s, b] = [await staffMember('Staff Inviter'), await login('Staff Friend')];
-    expect((await s.get('/me/invites').expect(200)).body).toEqual({ on: false });
+    expect((await s.get('/me/invites').expect(403)).body.code).toBe('STAFF_ACCOUNT');
     await db.query(`UPDATE users SET "inviteCode" = 'STAFF222' WHERE id = $1`, [s.id]);
     expect((await b.post('/me/invites/claim', { code: 'STAFF222' }).expect(404)).body.code).toBe('INVITE_UNKNOWN');
     await s.post('/me/invites/claim', { code: 'STAFF222' }).expect(403);

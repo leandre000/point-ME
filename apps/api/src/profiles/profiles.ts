@@ -5,9 +5,9 @@ import { aboutSchema, certificateSchema, endorseSchema, experienceSchema, hasCon
 import { randomBytes } from 'node:crypto';
 import { DataSource, EntityManager, In, IsNull, MoreThan } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
-import { callable, CurrentUser, Needs, Public } from '../common/auth.js';
+import { callable, CurrentUser, Needs, Public, MembersOnly } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
-import { ADMINS } from '../common/roles.js';
+import { ADMINS, roleOf } from '../common/roles.js';
 import { AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, User, WorkerProfile } from '../db/entities.js';
 import { FaceService } from '../users/face.js';
 import { UsersService } from '../users/users.js';
@@ -118,7 +118,7 @@ export class ProfilesService {
   }
   private async publicWorker(slug: string): Promise<User> {
     const w = await this.db.getRepository(WorkerProfile).findOne({ where: { publicSlug: slug }, relations: { user: true } });
-    if (!w?.publicAt || w.user.suspendedAt || w.user.deletedAt) throw gone();
+    if (!w?.publicAt || w.user.suspendedAt || w.user.deletedAt || roleOf(w.user) !== 'member') throw gone();
     return Object.assign(w.user, { worker: w });
   }
   /** Chosen field by field, so something added to the profile later never appears here by accident. */
@@ -168,13 +168,13 @@ export class ProfilesService {
     return rows.map((c) => ({ ...certificateView(c), person: { id: c.userId, name: c.user.name } }));
   }
   /** Staff saw the paper. As with an ID, no copy is kept. */
-  async check(staff: User, id: string): Promise<void> {
+  async check(staff: User, id: string, reason: string): Promise<void> {
     await this.db.transaction(async (tx) => {
       const c = await tx.findOne(Certificate, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!c) throw gone();
       if (c.checkedAt) return;
       await tx.update(Certificate, { id }, { checkedAt: new Date() });
-      await tx.insert(AuditLog, { actorId: staff.id, action: 'certificate.checked', targetId: c.userId, data: { note: c.name } });
+      await tx.insert(AuditLog, { actorId: staff.id, action: 'certificate.checked', targetId: c.userId, data: { note: `${c.name}: ${reason}` } });
     });
   }
 }
@@ -184,19 +184,19 @@ const id = () => Param('id', ParseUUIDPipe);
 @ApiTags('profiles') @ApiBearerAuth() @Controller()
 export class ProfilesController {
   constructor(private readonly svc: ProfilesService) {}
-  @Get('me/profile') mine(@CurrentUser() u: User) { return this.svc.mine(u); }
-  @Put('me/profile') about(@CurrentUser() u: User, @ZBody(aboutSchema) b: { about: string; talents: string[] }) { return this.svc.about(u, b); }
-  @Post('me/experiences') @HttpCode(200) addExperience(@CurrentUser() u: User, @ZBody(experienceSchema) b: ExperienceInput) { return this.svc.saveExperience(u, null, b); }
-  @Put('me/experiences/:id') experience(@CurrentUser() u: User, @id() x: string, @ZBody(experienceSchema) b: ExperienceInput) { return this.svc.saveExperience(u, x, b); }
-  @Delete('me/experiences/:id') dropExperience(@CurrentUser() u: User, @id() x: string) { return this.svc.remove(u, Experience, x); }
-  @Post('me/certificates') @HttpCode(200) addCertificate(@CurrentUser() u: User, @ZBody(certificateSchema) b: CertificateInput) { return this.svc.addCertificate(u, b); }
-  @Delete('me/certificates/:id') dropCertificate(@CurrentUser() u: User, @id() x: string) { return this.svc.remove(u, Certificate, x); }
-  @Post('me/endorse-link') @HttpCode(200) link(@CurrentUser() u: User) { return this.svc.newLink(u); }
-  @Post('me/endorsements/:id/show') @HttpCode(200) show(@CurrentUser() u: User, @id() x: string) { return this.svc.show(u, x, 'shown'); }
-  @Post('me/endorsements/:id/hide') @HttpCode(200) hide(@CurrentUser() u: User, @id() x: string) { return this.svc.show(u, x, 'hidden'); }
-  @Put('me/public') setPublic(@CurrentUser() u: User, @ZBody(publicSchema) b: { on: boolean }) { return this.svc.setPublic(u, b.on); }
+  @MembersOnly() @Get('me/profile') mine(@CurrentUser() u: User) { return this.svc.mine(u); }
+  @MembersOnly() @Put('me/profile') about(@CurrentUser() u: User, @ZBody(aboutSchema) b: { about: string; talents: string[] }) { return this.svc.about(u, b); }
+  @MembersOnly() @Post('me/experiences') @HttpCode(200) addExperience(@CurrentUser() u: User, @ZBody(experienceSchema) b: ExperienceInput) { return this.svc.saveExperience(u, null, b); }
+  @MembersOnly() @Put('me/experiences/:id') experience(@CurrentUser() u: User, @id() x: string, @ZBody(experienceSchema) b: ExperienceInput) { return this.svc.saveExperience(u, x, b); }
+  @MembersOnly() @Delete('me/experiences/:id') dropExperience(@CurrentUser() u: User, @id() x: string) { return this.svc.remove(u, Experience, x); }
+  @MembersOnly() @Post('me/certificates') @HttpCode(200) addCertificate(@CurrentUser() u: User, @ZBody(certificateSchema) b: CertificateInput) { return this.svc.addCertificate(u, b); }
+  @MembersOnly() @Delete('me/certificates/:id') dropCertificate(@CurrentUser() u: User, @id() x: string) { return this.svc.remove(u, Certificate, x); }
+  @MembersOnly() @Post('me/endorse-link') @HttpCode(200) link(@CurrentUser() u: User) { return this.svc.newLink(u); }
+  @MembersOnly() @Post('me/endorsements/:id/show') @HttpCode(200) show(@CurrentUser() u: User, @id() x: string) { return this.svc.show(u, x, 'shown'); }
+  @MembersOnly() @Post('me/endorsements/:id/hide') @HttpCode(200) hide(@CurrentUser() u: User, @id() x: string) { return this.svc.show(u, x, 'hidden'); }
+  @MembersOnly() @Put('me/public') setPublic(@CurrentUser() u: User, @ZBody(publicSchema) b: { on: boolean }) { return this.svc.setPublic(u, b.on); }
   @Get('endorse/:token') @Throttle({ default: { limit: 30, ttl: 60_000 } }) invite(@CurrentUser() u: User, @Param('token') t: string) { return this.svc.invite(u, t); }
-  @Post('endorse/:token') @HttpCode(204) @Throttle({ default: { limit: 10, ttl: 60_000 } }) endorse(@CurrentUser() u: User, @Param('token') t: string, @ZBody(endorseSchema) b: EndorseInput) { return this.svc.endorse(u, t, b); }
+  @MembersOnly() @Post('endorse/:token') @HttpCode(204) @Throttle({ default: { limit: 10, ttl: 60_000 } }) endorse(@CurrentUser() u: User, @Param('token') t: string, @ZBody(endorseSchema) b: EndorseInput) { return this.svc.endorse(u, t, b); }
   @Post('endorsements/:id/report') @HttpCode(204) @Throttle({ default: { limit: 10, ttl: 60_000 } }) report(@CurrentUser() u: User, @id() x: string, @ZBody(reportTextSchema) b: { details: string }) { return this.svc.report(u, x, b.details); }
 }
 
@@ -215,5 +215,5 @@ export class StaffProfilesController {
   @Post('endorsements/:id/remove') @HttpCode(204) remove(@CurrentUser() staff: User, @id() x: string, @ZBody(reasonSchema) b: { reason: string }) { return this.svc.decide(staff, x, true, b.reason); }
   @Post('endorsements/:id/keep') @HttpCode(204) keep(@CurrentUser() staff: User, @id() x: string, @ZBody(reasonSchema) b: { reason: string }) { return this.svc.decide(staff, x, false, b.reason); }
   @Get('certificates') unchecked() { return this.svc.unchecked(); }
-  @Post('certificates/:id/check') @HttpCode(204) check(@CurrentUser() staff: User, @id() x: string) { return this.svc.check(staff, x); }
+  @Post('certificates/:id/check') @HttpCode(204) check(@CurrentUser() staff: User, @id() x: string, @ZBody(reasonSchema) b: { reason: string }) { return this.svc.check(staff, x, b.reason); }
 }

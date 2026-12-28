@@ -1,11 +1,12 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { canTransition, CATEGORIES, getCategory, isCategory, resolveReportSchema, type AdminMatchView, type AdminReportView, type AdminWorkerView, type AuditView } from '@pointme/shared';
-import { DataSource, In, IsNull, LessThan } from 'typeorm';
+import { canTransition, CATEGORIES, getCategory, isCategory, reasonSchema, resolveReportSchema, findAuditSchema, type FindAudit, type AdminMatchView, type AdminReportView, type AdminWorkerView, type AuditView } from '@pointme/shared';
+import { DataSource, In, IsNull } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { closeCheck } from '../checks/checks.js';
 import { callable, CurrentUser, Fresh, Needs } from '../common/auth.js';
-import { AppError, ZBody } from '../common/http.js';
+import { AppError, ZBody, ZQuery } from '../common/http.js';
+import { like } from '../common/sql.js';
 import { maySuspend } from '../common/roles.js';
 import { AuditLog, Job, RefreshToken, Report, User, WorkerProfile } from '../db/entities.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
@@ -26,12 +27,12 @@ export class AdminController {
 
   /** Staff check the ID in person. PointMe records that it was checked and by whom, not the ID number. */
   @Post('workers/:id/verify') @HttpCode(204)
-  async verify(@CurrentUser() admin: User, @Param('id', ParseUUIDPipe) id: string) {
+  async verify(@CurrentUser() admin: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(reasonSchema) b: { reason: string }) {
     const fresh = await this.db.transaction(async (tx) => {
       const r = await tx.update(WorkerProfile, { userId: id, idVerifiedAt: IsNull() }, { idVerifiedAt: new Date() });
       if (!r.affected && (await tx.existsBy(WorkerProfile, { userId: id }))) return false; // Already checked: keep the first record.
       if (!r.affected) throw new AppError(404, 'NOT_FOUND', 'Worker not found.');
-      await tx.insert(AuditLog, { actorId: admin.id, action: 'worker.verified', targetId: id, data: {} });
+      await tx.insert(AuditLog, { actorId: admin.id, action: 'worker.verified', targetId: id, data: { note: b.reason } });
       await closeCheck(tx, id);
       return true;
     });
@@ -40,14 +41,14 @@ export class AdminController {
 
   /** Staff saw the licence for one service. As with the ID, only the fact is kept, not the document. */
   @Post('workers/:id/licences/:service') @HttpCode(204)
-  async licence(@CurrentUser() admin: User, @Param('id', ParseUUIDPipe) id: string, @Param('service') service: string) {
+  async licence(@CurrentUser() admin: User, @Param('id', ParseUUIDPipe) id: string, @Param('service') service: string, @ZBody(reasonSchema) b: { reason: string }) {
     if (!isCategory(service) || getCategory(service).needs !== 'licence') throw new AppError(422, 'VALIDATION', 'This service does not need a licence.');
     const worker = await this.db.transaction(async (tx) => {
       const w = await tx.findOne(WorkerProfile, { where: { userId: id }, lock: { mode: 'pessimistic_write' } });
       if (!w?.skills.includes(service)) throw new AppError(404, 'NOT_FOUND', 'This worker does not list that service.');
       if (w.licences.includes(service)) return null;
       await tx.update(WorkerProfile, { userId: id }, { licences: [...w.licences, service] });
-      await tx.insert(AuditLog, { actorId: admin.id, action: 'worker.licence', targetId: id, data: { note: service } });
+      await tx.insert(AuditLog, { actorId: admin.id, action: 'worker.licence', targetId: id, data: { note: `${service}: ${b.reason}` } });
       await closeCheck(tx, id);
       return tx.findOneByOrFail(User, { id });
     });
@@ -65,11 +66,13 @@ export class AdminController {
   /** People whose contact number also belongs to someone who was suspended. */
   @Get('matches') matches(): Promise<AdminMatchView[]> { return this.users.sharedWithSuspended(); }
 
-  /** The newest hundred, or the hundred before a moment. */
+  /** A hundred at a time. */
   @Get('audit')
-  async audit(@Query('before') before?: string): Promise<AuditView[]> {
-    const until = before && !Number.isNaN(Date.parse(before)) ? new Date(before) : null;
-    const rows = await this.db.getRepository(AuditLog).find({ where: until ? { createdAt: LessThan(until) } : {}, order: { createdAt: 'DESC' }, take: 100 });
+  async audit(@ZQuery(findAuditSchema) f: FindAudit): Promise<AuditView[]> {
+    const find = this.db.getRepository(AuditLog).createQueryBuilder('a').orderBy('a.createdAt', f.sort === 'old' ? 'ASC' : 'DESC').addOrderBy('a.id').limit(100).offset((f.page - 1) * 100);
+    if (f.before) find.andWhere('a."createdAt" < :before', { before: f.before });
+    if (f.q) find.andWhere(`(a.action ILIKE :q OR a.data->>'note' ILIKE :q)`, { q: like(f.q) });
+    const rows = await find.getMany();
     const names = new Map((await this.db.getRepository(User).findBy({ id: In(rows.map((r) => r.actorId)) })).map((u) => [u.id, u.name]));
     return rows.map((r) => ({ id: String(r.id), action: r.action, actorName: names.get(r.actorId!) ?? '', targetId: String(r.targetId), note: String((r.data as { note?: unknown }).note ?? ''), createdAt: r.createdAt.toISOString() }));
   }

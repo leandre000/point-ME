@@ -78,6 +78,11 @@ export interface StaffPersonRow { id: string; name: string; email: string; role:
 export interface StaffPersonView extends StaffPersonRow { phone: string | null; area: string | null; idVerified: boolean; skills: CategoryId[]; jobsPosted: number; jobsDone: number; reports: number; plan: string | null; history: AuditView[] }
 export interface StaffJobRow { id: string; title: string; category: CategoryId; status: JobStatus; area: string; client: string; worker: string | null; price: number; createdAt: string }
 export interface StaffPaymentRow { id: string; name: string; plan: PlanId; amount: number; provider: string; status: 'pending' | 'paid' | 'failed'; createdAt: string }
+/** What waits for staff. `since` is how long the oldest has waited. */
+export const TODAY_KEYS = ['reports', 'support', 'checks', 'late', 'endorsements', 'invites', 'payments', 'errors'] as const;
+export type TodayKey = (typeof TODAY_KEYS)[number];
+export interface TodayView { waiting: Array<{ key: TodayKey; count: number; since: string | null }>; /** The last 14 days in Kigali, the oldest first. */ days: Array<{ day: string; people: number; posted: number; answered: number; finished: number }>; /** Jobs and waits with no worker near who may do them. */ quiet: Array<{ id: CategoryId; jobs: number; waiting: number }> }
+export interface ExportView { name: string; csv: string; rows: number }
 export interface StaffServiceRow { id: CategoryId; workers: number; open: number; waiting: number }
 export interface ProblemView { id: string; source: 'server' | 'web' | 'app'; what: string; place: string; requestId: string | null; version: string; createdAt: string }
 export interface StaffHealthView {

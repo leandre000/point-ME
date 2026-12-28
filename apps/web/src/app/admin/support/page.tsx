@@ -1,6 +1,7 @@
 'use client';
-import { SUPPORT_STATUSES, ticketName, type AdminTicketRow, type AdminTicketView, type SupportStatus } from '@pointme/shared';
+import { STAFF_PAGE, SUPPORT_STATUSES, ticketName, type AdminTicketRow, type AdminTicketView, type SupportStatus } from '@pointme/shared';
 import { useEffect, useState } from 'react';
+import { Confirm } from '@/components/staff/confirm';
 import { when } from '@/components/staff/frame';
 import { ErrorNote, useAction, useApi, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -13,7 +14,9 @@ function Ticket({ id, onChange, onClose }: { id: string; onChange: () => Promise
   const { busy, error, run } = useAction();
   const [body, setBody] = useState('');
   const [note, setNote] = useState(false);
+  const [to, setTo] = useState('');
   if (!x) return <Waiting error={loadError} retry={reload} />;
+  const both = () => Promise.all([reload(), onChange()]);
   const act = (what: string, b: object) => run(async () => { await api('POST', `/admin/support/${id}/${what}`, b); setBody(''); await Promise.all([reload(), onChange()]); });
   return (
     <section className="grid gap-5" aria-labelledby="ticket"><button className="btn btn-line justify-self-start" onClick={onClose}>Back to the list</button>
@@ -25,9 +28,10 @@ function Ticket({ id, onChange, onClose }: { id: string; onChange: () => Promise
         <p className="text-sm text-quiet">{note ? 'Only staff see this.' : 'The person gets an email and, with an account, an alert. Numbers, links and places are left out of the email.'}</p><ErrorNote code={error} />
         <button className="btn btn-dark justify-self-start" disabled={busy}>{note ? 'Save note' : 'Send answer'}</button>
       </form>
+      <p>Assigned to: <strong>{x.assignee?.name ?? 'nobody'}</strong></p>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-2 font-medium">Assigned to<select className="field" value={x.assignee?.id ?? ''} disabled={busy} onChange={(e) => void act('assign', { to: e.target.value || null })}><option value="">Nobody</option>{staff?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        {x.status === 'solved' ? <button className="btn btn-line" disabled={busy} onClick={() => void act('status', { status: 'open' })}>Open again</button> : <button className="btn btn-main" disabled={busy} onClick={() => void act('status', { status: 'solved' })}>Mark as solved</button>}
+        <Confirm calm label="Hand over" title="Who takes this request?" effect="They see it in the list under their name." action={(reason) => api('POST', `/admin/support/${id}/assign`, { to: to || null, reason })} onDone={both}><label className="grid gap-2 font-medium">Assigned to<select className="field" value={to} onChange={(e) => setTo(e.target.value)}><option value="">Nobody</option>{staff?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label></Confirm>
+        {x.status === 'solved' ? <Confirm calm label="Open again" title="Open this request again?" effect="It moves back to the requests in progress." action={(reason) => api('POST', `/admin/support/${id}/status`, { status: 'open', reason })} onDone={both} /> : <Confirm calm label="Mark as solved" title="Is this request solved?" effect="It leaves the list of open requests. The person can still write again." action={(reason) => api('POST', `/admin/support/${id}/status`, { status: 'solved', reason })} onDone={both} />}
       </div>
     </section>
   );
@@ -37,15 +41,20 @@ function Ticket({ id, onChange, onClose }: { id: string; onChange: () => Promise
 export default function Inbox() {
   const [status, setStatus] = useState<SupportStatus>('new');
   const [open, setOpen] = useState<string | null>(null);
-  const { data, error, reload } = useApi<AdminTicketRow[]>(`/admin/support?status=${status}`, 60_000);
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const { data, error, reload } = useApi<AdminTicketRow[]>(`/admin/support?${new URLSearchParams({ status, page: String(page), ...(q ? { q } : {}) })}`, 60_000);
   useEffect(() => { setOpen(new URLSearchParams(location.search).get('id')); }, []);
   const show = (id: string | null) => { setOpen(id); history.replaceState(null, '', id ? `?id=${id}` : location.pathname); };
   return (
     <><h1 className="text-4xl">Support</h1>
       {open ? <Ticket id={open} onChange={reload} onClose={() => show(null)} /> : <>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Show">{SUPPORT_STATUSES.map((s) => <button key={s} aria-pressed={s === status} onClick={() => setStatus(s)} className={`btn ${s === status ? 'btn-dark' : 'btn-line'}`}>{NAME[s]}</button>)}</div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Show">{SUPPORT_STATUSES.map((s) => <button key={s} aria-pressed={s === status} onClick={() => { setStatus(s); setPage(1); }} className={`btn ${s === status ? 'btn-dark' : 'btn-line'}`}>{NAME[s]}</button>)}</div>
+        <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); setQ(text.trim()); setPage(1); }}><label className="grid min-w-52 grow gap-2 font-medium">Name, email or number<input className="field" type="search" value={text} onChange={(e) => setText(e.target.value)} maxLength={100} /></label><button className="btn btn-dark">Search</button></form>
         {data ? <ErrorNote code={error} /> : <Waiting error={error} retry={reload} />}
         {data?.length === 0 && <p className="text-quiet">Nothing here.</p>}
-        <ul className="grid gap-3">{data?.map((x) => <li key={x.id}><button onClick={() => show(x.id)} className="card grid w-full gap-1 text-left hover:border-accent"><span className="font-semibold">{ticketName(x.number)}: {x.topic}</span><span className="line-clamp-2 break-words">{x.preview}</span><span className="text-sm break-words text-quiet">{x.name || 'Not signed in'}, {when(x.createdAt)}{x.assignee && `, ${x.assignee.name}`}</span></button></li>)}</ul></>}</>
+        <ul className="grid gap-3">{data?.map((x) => <li key={x.id}><button onClick={() => show(x.id)} className="card grid w-full gap-1 text-left hover:border-accent"><span className="font-semibold">{ticketName(x.number)}: {x.topic}</span><span className="line-clamp-2 break-words">{x.preview}</span><span className="text-sm break-words text-quiet">{x.name || 'Not signed in'}, {when(x.createdAt)}{x.assignee && `, ${x.assignee.name}`}</span></button></li>)}</ul>
+        {(page > 1 || data?.length === STAFF_PAGE) && <nav aria-label="Pages" className="flex items-center gap-3"><button className="btn btn-line" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><span aria-live="polite">Page {page}</span><button className="btn btn-line" disabled={(data?.length ?? 0) < STAFF_PAGE} onClick={() => setPage(page + 1)}>Next</button></nav>}</>}</>
   );
 }
