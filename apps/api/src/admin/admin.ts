@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { canTransition, CATEGORIES, getCategory, isCategory, resolveReportSchema, type AdminMatchView, type AdminReportView, type AdminWorkerView, type AuditView } from '@pointme/shared';
 import { DataSource, In, IsNull, LessThan } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
+import { closeCheck } from '../checks/checks.js';
 import { callable, CurrentUser, Fresh, Needs } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
 import { maySuspend } from '../common/roles.js';
@@ -31,6 +32,7 @@ export class AdminController {
       if (!r.affected && (await tx.existsBy(WorkerProfile, { userId: id }))) return false; // Already checked: keep the first record.
       if (!r.affected) throw new AppError(404, 'NOT_FOUND', 'Worker not found.');
       await tx.insert(AuditLog, { actorId: admin.id, action: 'worker.verified', targetId: id, data: {} });
+      await closeCheck(tx, id);
       return true;
     });
     if (fresh) { await this.alerts.tell([id], 'alertVerified', {}, null); await this.waits.tellAbout(id); }
@@ -46,6 +48,7 @@ export class AdminController {
       if (w.licences.includes(service)) return null;
       await tx.update(WorkerProfile, { userId: id }, { licences: [...w.licences, service] });
       await tx.insert(AuditLog, { actorId: admin.id, action: 'worker.licence', targetId: id, data: { note: service } });
+      await closeCheck(tx, id);
       return tx.findOneByOrFail(User, { id });
     });
     if (worker) { await this.alerts.tell([id], 'alertLicence', { service: getCategory(service).label[worker.locale] }, null); await this.waits.tellAbout(id); }

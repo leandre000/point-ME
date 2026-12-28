@@ -235,6 +235,61 @@ test('earnings and level: one next step at first, then the money by day, the job
   } finally { sql(`DELETE FROM jobs WHERE "workerId" = ${me} AND "clientId" = ${me}`); sql(`DELETE FROM worker_profiles WHERE "userId" = ${me}`); }
 });
 
+test('get verified: a worker asks for a time, staff agree a place, and the check is recorded', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const w = await person(browser, '+250788300008', 'Tom Target');
+  await becomeWorker(w);
+  const boss = await person(browser, '+250788300009', 'Bea Boss', DESK);
+  role('9', 'super');
+  try {
+    await w.goto('/app/work');
+    await expect(w.getByText('Before you can send offers for Plumbing', { exact: false })).toBeVisible();
+    await w.getByRole('link', { name: 'Get verified' }).click();
+    await expect(w.getByText('Not started')).toBeVisible();
+    await expect(w.getByText('We will contact you to agree a place.')).toBeVisible();
+    await look(w, 'verify-none');
+
+    await boss.goto('/admin/workers');
+    await boss.getByRole('button', { name: 'Add a place' }).click();
+    await boss.getByLabel('Name of the place').fill('Test desk');
+    await boss.getByLabel('Neighbourhood').fill('Kimironko');
+    await look(boss, 'staff-place');
+    await boss.getByRole('button', { name: 'Save' }).click();
+    await expect(boss.getByText('Test desk')).toBeVisible();
+
+    await w.reload();
+    await w.getByRole('button', { name: 'Ask for a time' }).click();
+    const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    await w.getByLabel('When suits you?').fill(`${day}T10:00`);
+    await expect(w.getByRole('radio', { name: /Test desk/ })).toBeChecked();
+    await look(w, 'verify-ask');
+    await w.getByRole('button', { name: 'Send the request' }).click();
+    await expect(w.getByText('Requested', { exact: true })).toBeVisible();
+
+    await boss.reload();
+    const meeting = boss.getByRole('listitem').filter({ hasText: 'Tom Target' }).first();
+    await meeting.getByRole('button', { name: 'Confirm a time' }).click();
+    await look(boss, 'staff-booking');
+    await meeting.getByRole('button', { name: 'Confirm and tell the worker' }).click();
+    await expect(meeting.getByText('Booked:', { exact: false })).toBeVisible();
+
+    await w.goto('/app/alerts');
+    await w.getByRole('link', { name: /Your ID check is booked/ }).first().click();
+    await expect(w).toHaveURL(/\/app\/verify/);
+    await expect(w.getByRole('main').getByText('Test desk, Kimironko', { exact: true }).first()).toBeVisible();
+    await look(w, 'verify-booked');
+
+    await meeting.getByRole('button', { name: 'ID checked' }).click();
+    await expect(boss.getByText('Nobody has asked for a time.')).toBeVisible();
+    await w.reload();
+    await expect(w.getByText('Checked', { exact: true })).toBeVisible();
+    await look(w, 'verify-checked');
+  } finally {
+    role('9', 'member');
+    sql(`DELETE FROM id_checks; DELETE FROM meeting_places; DELETE FROM worker_profiles WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('8')}')`);
+  }
+});
+
 test('support: a visitor writes without an account, staff answer, and a member finds the answer', async ({ browser, page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(PHONE);

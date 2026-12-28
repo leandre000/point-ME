@@ -177,6 +177,8 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-104 | Pim suggests three questions that fit the screen, and offers a person. The conversation goes to our team only when the person agrees | Should | Tested |
 | FR-105 | A worker sees what clients paid for finished jobs in the last 7 days, 30 days or since the start, by day, with the list of jobs. It is never called a balance | Should | Tested |
 | FR-106 | A worker sees their level, the next one, and a checklist whose open items lead to the next step. Before the first finished job there is one next step instead | Should | Tested |
+| FR-107 | A worker sees why an ID check matters, which of their services need it, what to bring, where to go and their status, and asks for a time and place. Every notice about ID names the services and leads there | Must | Tested |
+| FR-108 | Staff agree a time and place or cancel with a reason, both sides get one reminder, and only the super admin sets meeting places. No photo, copy or number of a document is ever stored | Must | Tested |
 
 ## 4. Quality requirements
 

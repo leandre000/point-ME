@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { TalkToPerson } from './person';
 
-const ADDRESS: Record<Place, string> = { new: '/app/new', jobs: '/app', work: '/app/work', worker: '/app/work/profile', profile: '/app/account/profile', settings: '/app/account/settings', privacy: '/app/account/privacy', plan: '/plan', signIn: '/login' };
+const ADDRESS: Record<Place, string> = { verify: '/app/verify', new: '/app/new', jobs: '/app', work: '/app/work', worker: '/app/work/profile', profile: '/app/account/profile', settings: '/app/account/settings', privacy: '/app/account/privacy', plan: '/plan', signIn: '/login' };
 export interface Turn { id: number; asked: string; answer: Answer }
 export interface ChatProps { onClose: () => void; /** Nobody signed in: the public Help page. */ me?: MeView; page?: HelpPage }
 /** Kept until the page is loaded again, for this person only, so an answer that opens a screen does not end the conversation. */

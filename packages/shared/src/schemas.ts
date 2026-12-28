@@ -48,6 +48,17 @@ export const workerProfileSchema = z.object({
   /** Left out by older apps, which then keep what was saved. Null removes it. */
   hours: z.object({ days: z.array(z.number().int().min(1).max(7)).min(1).max(7).transform((d) => unique(d).sort((a, b) => a - b)), opensAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), closesAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).refine((h) => h.opensAt < h.closesAt, { path: ['closesAt'], message: 'Closing time must be after opening time.' }).nullable().optional(),
 });
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+/** How far ahead an ID check can be asked for or booked. */
+export const MAX_CHECK_DAYS = 30;
+const soon = z.iso.datetime({ offset: true }).refine((v) => { const h = (Date.parse(v) - Date.now()) / 3_600_000; return h > 0 && h <= MAX_CHECK_DAYS * 24; }, `Choose a time in the next ${MAX_CHECK_DAYS} days.`);
+export const checkRequestSchema = z.object({ wantedAt: soon, placeId: z.uuid().optional(), wish: z.string().trim().max(200).default('') });
+export type CheckRequestInput = z.infer<typeof checkRequestSchema>;
+/** One of our places, or the place that was agreed, in words. */
+export const bookCheckSchema = z.object({ meetAt: soon, placeId: z.uuid().optional(), place: z.string().trim().max(160).default('') }).refine((b) => b.placeId || b.place.length >= 3, { path: ['place'], message: 'Choose or write a place.' });
+export type BookCheckInput = z.infer<typeof bookCheckSchema>;
+export const placeSchema = z.object({ name: z.string().trim().min(3).max(80), area: z.string().trim().min(2).max(80), directions: z.string().trim().max(200).default(''), days: z.array(z.number().int().min(1).max(7)).min(1).max(7).transform((d) => unique(d).sort((a, b) => a - b)), opensAt: clock, closesAt: clock, active: z.boolean().default(true) }).refine((p) => p.opensAt < p.closesAt, { path: ['closesAt'], message: 'Closing comes after opening.' });
+export type PlaceInput = z.infer<typeof placeSchema>;
 export const createJobSchema = z.object({
   category: z.enum(CATEGORY_IDS),
   title: z.string().trim().min(5).max(80),

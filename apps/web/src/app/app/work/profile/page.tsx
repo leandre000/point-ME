@@ -1,8 +1,8 @@
 'use client';
-import { dayName, getCategory, MAX_SKILLS, type CategoryId, type HoursView, type MeView } from '@pointme/shared';
+import { dayName, MAX_SKILLS, toCheck, type CategoryId, type HoursView, type MeView } from '@pointme/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Icon } from '@/components/icon';
+import { IdNotice } from '@/components/id-notice';
 import { MapPicker, type Spot } from '@/components/map';
 import { ServicePicker } from '@/components/service-picker';
 import { NeedsContact } from '@/components/sign-in';
@@ -34,7 +34,7 @@ function WorkerProfile() {
     <form className="mx-auto grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <div><h1 className="text-4xl">{t(w ? 'editWorker' : 'offerSkills')}</h1>{!w && <p className="mt-2 text-quiet">{t('offerSkillsHint')}</p>}</div>
       <label className="grid gap-2 font-medium">{t('headline')}<input className="field" value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder={t('headlineHint')} minLength={3} maxLength={80} required /></label>
-      <fieldset><legend className="mb-3 font-medium">{t('skills', { n: MAX_SKILLS })}</legend><ServicePicker needs max={MAX_SKILLS} chosen={skills} onPick={(id) => { setNote(''); setSkills(skills.includes(id) ? skills.filter((x) => x !== id) : [...skills, id]); }} />{skills.some((x) => getCategory(x).needs !== 'open') && <p className="mt-3 flex items-center gap-2 text-sm text-quiet"><Icon name="idCard" size={18} />{t('idNeeded')}</p>}</fieldset>
+      <fieldset><legend className="mb-3 font-medium">{t('skills', { n: MAX_SKILLS })}</legend><ServicePicker needs max={MAX_SKILLS} chosen={skills} onPick={(id) => { setNote(''); setSkills(skills.includes(id) ? skills.filter((x) => x !== id) : [...skills, id]); }} /><div className="mt-3"><IdNotice newTab idSeen={w?.idVerified ?? false} services={toCheck({ skills, idVerified: w?.idVerified ?? false, licences: w?.licences ?? [] })} /></div></fieldset>
       <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('base')}</legend><MapPicker label={t('base')} value={spot} onChange={(s) => { setSpot(s); setNote(''); }} /><button type="button" className="btn btn-line" onClick={() => navigator.geolocation.getCurrentPosition((p) => { setSpot({ lat: p.coords.latitude, lng: p.coords.longitude }); setNote(''); }, () => setNote(t('noLocation')), { timeout: 15_000 })}>{t('useMyLocation')}</button><p className="text-sm text-quiet">{t('baseHint')}</p></fieldset>
       <label className="grid gap-2 font-medium">{t('travel')}<span className="flex items-center gap-4"><input type="range" min={1} max={20} value={radiusKm} onChange={(e) => setRadius(Number(e.target.value))} className="h-11 grow accent-accent" /><output className="w-16 font-display text-xl font-bold">{radiusKm} km</output></span></label>
       <WorkingHours value={hours} onChange={setHours} />

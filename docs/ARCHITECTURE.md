@@ -21,7 +21,8 @@ The mobile app calls the API directly. The browser calls the web app's `/api` ga
 | `billing` | Plans, checkout, payment confirmation |
 | `alerts` | Stored alerts, sent by push in the reader's language |
 | `realtime` | Socket.IO events. They only say "reload" and never carry a decision. |
-| `admin` | ID checks, reports, suspension, staff record |
+| `admin` | Recording what staff saw, reports, suspension, staff record |
+| `checks` | Meetings for ID checks: asking, booking, reminders, meeting places |
 | `maintenance` | Expiry, late payments and data retention, every ten minutes |
 | `integrations` | Email, payment, SMS (off), push, storage and drafting, each behind one class |
 

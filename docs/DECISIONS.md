@@ -95,3 +95,8 @@ Choices made while building without the owner present. Newest last.
 | D89 | Earnings count whole days in Kigali, today included. "All" counts everything and draws the last 12 months | The bars and the amount above them always agree. |
 | D90 | "Earned" always says that clients paid directly, and is never called a balance | PointMe holds no money, so the word would be false. |
 | D91 | New API tests go in their own files and share `apps/api/test/kit.ts` | Each file can run at the same time on its own database. |
+| D92 | A pull request's app is tested on the emulator against its own server. What is published is tested against the test site | A new screen that needs a new server route could never pass before that route was live. |
+| D93 | A worker has one open request for an ID check, and asking again changes it | Two requests would mean two meetings for one ID. |
+| D94 | The alert about a booked ID check gives the time, not the place | An alert can be read on a locked phone. The place is on the page. |
+| D95 | A meeting place is switched off, never deleted | Meetings that were agreed there keep their place. |
+| D96 | Meetings are deleted 180 days after they end | We need to know that the ID was checked, not where we met. |

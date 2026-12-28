@@ -1,8 +1,9 @@
-import { dayName, MAX_SKILLS, mayOffer, space, type CategoryId, type HoursView, type MeView } from '@pointme/shared';
+import { dayName, MAX_SKILLS, space, toCheck, type CategoryId, type HoursView, type MeView } from '@pointme/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { Icon } from '@/components/icon';
+import { IdNotice } from '@/components/id-notice';
 import { PlacePicker, type Spot } from '@/components/place';
 import { NeedsContact } from '@/components/sign-in';
 import { ServicePicker } from '@/components/service-picker';
@@ -36,7 +37,7 @@ function WorkerSetup() {
       <View style={{ gap: space.sm }}><T v="strong">{t('travel')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{[2, 5, 10, 20].map((n) => <Chip key={n} label={`${n} km`} on={radiusKm === n} onPress={() => setRadius(n)} />)}</View></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}><Chip label={t('available')} on={available} onPress={() => setAvailable(true)} /><Chip label={t('unavailable')} on={!available} onPress={() => setAvailable(false)} /></View>
       <WorkingHours value={hours} onChange={setHours} />
-      {skills.some((s) => !mayOffer(s, w ?? { idVerified: false, licences: [] })) ? <Notice tone="info">{t('idNeeded')}</Notice> : null}
+      <IdNotice idSeen={w?.idVerified ?? false} services={toCheck({ skills, idVerified: w?.idVerified ?? false, licences: w?.licences ?? [] })} />
       <ErrorNote code={error} /><Button title={t('save')} tone="main" busy={busy} disabled={(hours !== null && hours.opensAt >= hours.closesAt) || headline.trim().length < 3 || !skills.length || !spot} onPress={() => void save()} />
     </Form>
   );

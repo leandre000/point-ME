@@ -4,7 +4,7 @@ import { Linking } from 'react-native';
 
 /** The staff pages are on the website, which the phone opens in its browser. */
 const STAFF = { staffPeople: '/admin/workers', staffSystem: '/admin/system' } as const;
-const SCREEN = { verify: '/worker', requests: '/requests', alerts: '/alerts' } as const;
+const SCREEN = { verify: '/verify', requests: '/requests', alerts: '/alerts' } as const;
 
 /** Opens what an alert is about, from the list or from a tap on a locked phone. */
 export function openAlert(a: Parameters<typeof alertPlace>[0], go: (to: Href) => void): void {

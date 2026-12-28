@@ -401,4 +401,44 @@ export class MarkRow {
   @Column({ type: 'varchar', length: 80, default: '' }) note: string;
 }
 
-export const ENTITIES = [Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];
+/** Where staff meet workers. Only the super admin changes them. */
+@Entity('meeting_places')
+export class MeetingPlace {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_meeting_places' }) id: string;
+  @Column({ type: 'varchar', length: 80 }) name: string;
+  @Column({ type: 'varchar', length: 80 }) area: string;
+  @Column({ type: 'varchar', length: 200, default: '' }) directions: string;
+  /** Monday is 1. */
+  @Column({ type: 'smallint', array: true }) days: number[];
+  @Column({ type: 'varchar', length: 5 }) opensAt: string;
+  @Column({ type: 'varchar', length: 5 }) closesAt: string;
+  @Column({ type: 'boolean', default: true }) active: boolean;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+/** A worker asks to show their ID, and staff confirm when and where. Never anything about the document itself. */
+@Entity('id_checks')
+@Index('IDX_id_checks_status', ['status', 'wantedAt'])
+@Index('UQ_id_checks_open', ['userId'], { unique: true, where: `status IN ('requested', 'booked')` })
+export class IdCheck {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_id_checks' }) id: string;
+  @Column('uuid') userId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_id_checks_user' }) user: User;
+  @Column({ type: 'varchar', length: 10, default: 'requested' }) status: 'requested' | 'booked' | 'checked' | 'cancelled';
+  @Column({ type: TZ }) wantedAt: Date;
+  /** What the worker wrote about the place, such as a neighbourhood. */
+  @Column({ type: 'varchar', length: 200, default: '' }) wish: string;
+  @Column({ type: 'uuid', nullable: true }) placeId: string | null;
+  @ManyToOne(() => MeetingPlace, { onDelete: 'SET NULL' }) @JoinColumn({ name: 'placeId', foreignKeyConstraintName: 'FK_id_checks_place' }) wanted: MeetingPlace | null;
+  /** The agreed place in words, as staff confirmed it. */
+  @Column({ type: 'varchar', length: 160, default: '' }) place: string;
+  @Column({ type: TZ, nullable: true }) meetAt: Date | null;
+  @Column({ type: TZ, nullable: true }) bookedAt: Date | null;
+  @Column({ type: 'uuid', nullable: true }) staffId: string | null;
+  @ManyToOne(() => User, { onDelete: 'SET NULL' }) @JoinColumn({ name: 'staffId', foreignKeyConstraintName: 'FK_id_checks_staff' }) staff: User | null;
+  @Column({ type: TZ, nullable: true }) remindedAt: Date | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+  @UpdateDateColumn({ type: TZ }) updatedAt: Date;
+}
+
+export const ENTITIES = [MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];

@@ -66,7 +66,7 @@ function Level({ me, w }: { me: MeView; w: Worker }) {
   const { t } = useSession();
   const next = nextLevel(w.trustLevel);
   const say = (s: LevelStep) => s.kind === 'jobs' ? t('stepJobs', { n: s.have, goal: s.goal }) : s.kind === 'id' ? t('stepId') : t('stepRating', { rating: s.goal });
-  const go: Record<LevelStep['kind'], Href> = { jobs: '/', id: '/worker', rating: { pathname: '/person/[id]', params: { id: me.id } } };
+  const go: Record<LevelStep['kind'], Href> = { jobs: '/', id: '/verify', rating: { pathname: '/person/[id]', params: { id: me.id } } };
   return (
     <Card style={{ gap: 12 }}><T v="h2">{t('yourLevel')}</T>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.main }}><Icon name="starFill" color={c.onMain} /></View><View style={{ flex: 1 }}><T v="price">{t(levelKey(w.trustLevel))}</T><T v="small">{next ? t('nextLevel', { level: t(levelKey(next.level)) }) : t('topLevel')}</T></View></View>
@@ -83,7 +83,7 @@ function Start({ w }: { w: Worker }) {
   const router = useRouter();
   const { t } = useSession();
   const step = firstStep(w);
-  const [text, label, to] = ({ available: ['startAvailable', 'goAvailable', '/'], photo: ['startPhoto', 'addPhoto', '/edit'], id: ['startId', 'goId', '/worker'], jobs: ['startJobs', 'jobsNear', '/'] } as const)[step];
+  const [text, label, to] = ({ available: ['startAvailable', 'goAvailable', '/'], photo: ['startPhoto', 'addPhoto', '/edit'], id: ['startId', 'goId', '/verify'], jobs: ['startJobs', 'jobsNear', '/'] } as const)[step];
   return <Card style={{ gap: 12 }}><Pim mood="happy" /><T v="h2" style={{ textAlign: 'center' }}>{t('startTitle')}</T><T style={{ textAlign: 'center' }}>{t(text)}</T><Button title={t(label)} tone="main" onPress={() => router.push(to)} /><HowLevels /></Card>;
 }
 

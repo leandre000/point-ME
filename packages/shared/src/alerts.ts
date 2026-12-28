@@ -11,7 +11,7 @@ export type AlertPlace =
   | { to: 'verify' | 'requests' | 'staffPeople' | 'staffSystem' | 'alerts' };
 
 const PART: Partial<Record<MessageKey, 'offers' | 'chat' | 'done' | 'review'>> = { alertNewOffer: 'offers', alertMessage: 'chat', alertConfirmed: 'done', alertCompleted: 'review' };
-const PLAIN: Partial<Record<MessageKey, 'verify' | 'requests' | 'staffPeople' | 'staffSystem'>> = { alertVerified: 'verify', alertLicence: 'verify', alertSupport: 'requests', alertSameNumber: 'staffPeople', alertEmailLow: 'staffSystem' };
+const PLAIN: Partial<Record<MessageKey, 'verify' | 'requests' | 'staffPeople' | 'staffSystem'>> = { alertVerified: 'verify', alertLicence: 'verify', alertCheckBooked: 'verify', alertCheckCancelled: 'verify', alertCheckSoon: 'verify', alertCheckAsked: 'staffPeople', alertCheckDropped: 'staffPeople', alertCheckSoonStaff: 'staffPeople', alertSupport: 'requests', alertSameNumber: 'staffPeople', alertEmailLow: 'staffSystem' };
 
 /** Alerts from before the service was kept beside its name have only the name, in the reader's language. */
 const serviceOf = (values: Record<string, string>): CategoryId | null => {

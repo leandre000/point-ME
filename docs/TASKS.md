@@ -53,8 +53,8 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 2 | Panel with greeting, suggestions for the page, and "Talk to a person" | Built |
 | 3 | Card "Earned" with days, periods and the list of finished jobs | Built |
 | 3 | Card "Your level" with a checklist, and one next step when all is zero | Built |
-| 4 | "Get verified" page and booking a time and place | Open |
-| 4 | Staff confirm, both are reminded, meeting places set by the super admin | Open |
+| 4 | "Get verified" page and booking a time and place | Built |
+| 4 | Staff confirm, both are reminded, meeting places set by the super admin | Built. The super admin still has to add the first place |
 | 5 | Profile order, experience, skills, certificates | Open |
 | 5 | Endorsements by private link, approval, hiding, reporting | Open |
 | 5 | Profile strength, public page, privacy, export and deletion | Open |

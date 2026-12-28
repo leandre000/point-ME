@@ -548,6 +548,7 @@ describe('roles', () => {
     'GET /admin/workers/pending': 'admin', 'POST /admin/workers/:id/verify': 'admin', 'POST /admin/workers/:id/licences/:service': 'admin', 'GET /admin/reports': 'admin', 'POST /admin/reports/:id/resolve': 'admin', 'GET /admin/matches': 'admin', 'GET /admin/audit': 'admin',
     'POST /admin/people/:id/suspend': 'admin', 'POST /admin/people/:id/restore': 'admin', 'GET /admin/payments': 'admin', 'GET /admin/health': 'admin',
     'GET /admin/staff': 'super', 'POST /admin/people/:id/role': 'super',
+    'GET /admin/checks': 'admin', 'POST /admin/checks/:id/book': 'admin', 'POST /admin/checks/:id/cancel': 'admin', 'GET /admin/places': 'admin', 'POST /admin/places': 'super', 'POST /admin/places/:id': 'super',
   };
   const DANGEROUS = ['POST /admin/reports/:id/resolve', 'POST /admin/people/:id/suspend', 'POST /admin/people/:id/restore', 'POST /admin/people/:id/role'];
   const ORDER = ['member', 'support', 'admin', 'super'] as const;
