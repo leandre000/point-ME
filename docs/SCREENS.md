@@ -27,6 +27,8 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Privacy and data | `/app/account/privacy` | `privacy` | Button waits | Cannot happen | Yes | File downloads |
 | PointMe Gold | `/gold` | Status only, on the Account tab (FR-46) | Yes | Cannot happen. "Cannot be bought now" when it is off | Yes, and a new price is shown before paying | "You are a Gold member until" |
 | Staff: Gold | `/admin/gold` | On the website | Yes | "No payments found" | Yes | The new price and switch |
+| Staff: ratings | `/admin/ratings` | On the website | Yes | "No ratings found" | Yes | The average and the months. A chosen comment says Hide |
+| Rate PointMe | `/app/account/rate` | `rate` | Yes | The stars are empty | The reason. What was typed stays | "Thank you", and help from support for 1 or 2 stars |
 | Plan | `/plan` | Status only (FR-46) | Yes | Cannot happen | Yes | "Plan active until" |
 | Google return | `/login/google/done` | `google` | Spinner | Cannot happen | Says it did not finish | Opens the app |
 | Ask Pim | Floating button after signing in, and "Ask a question" on the Help page | `help` | Its code loads on the first tap | Greeting and three questions that fit the page | Opens the Help page | An answer with one button and two more questions |

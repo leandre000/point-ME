@@ -88,7 +88,7 @@ One branch and one pull request for each phase. **Open** means not started.
 | 5 | Email and password, forgot password, a password for the staff area | Built |
 | 6 | PointMe Gold | Built |
 | 7 | Invite friends, save on Gold | Built, off. **Owner**: approve the cost, then switch it on in Staff, Invites |
-| 8 | Get the app, rate PointMe | Open |
+| 8 | Get the app, rate PointMe | Built. Later, once the app is in Google Play: ask with its own review window, everyone the same way |
 | 9 | Kiswahili | Open |
 | 10 | The phone on the landing page | Open |
 | 11 | Test and release | Open |

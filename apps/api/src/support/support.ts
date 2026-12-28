@@ -37,7 +37,7 @@ export class SupportService {
       await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [b.requestKey]);
       const first = await tx.findOneBy(SupportTicket, { requestKey: b.requestKey });
       if (first) return first.id;
-      const ticket = await tx.save(SupportTicket, { userId: who?.id ?? null, topic: b.topic, email: b.email, locale: b.locale, jobId: b.jobId ?? null, requestKey: b.requestKey, priority: b.topic === 'safety' ? 2 : who && goldUntil(who) ? 1 : 0 });
+      const ticket = await tx.save(SupportTicket, { userId: who?.id ?? null, topic: b.topic, email: b.email, locale: b.locale ?? who?.locale ?? 'rw', jobId: b.jobId ?? null, requestKey: b.requestKey, priority: b.topic === 'safety' ? 2 : who && goldUntil(who) ? 1 : 0 });
       await tx.insert(SupportMessage, { ticketId: ticket.id, body: b.message });
       return ticket.id;
     });

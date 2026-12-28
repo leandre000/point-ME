@@ -17,7 +17,7 @@
   body { @apply bg-surface font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display font-bold tracking-tight text-balance; }
   /* What is scrolled to, by a link or the Tab key, must not end up under the bars. */
-  html { scroll-behavior: smooth; scroll-padding: 5rem 0 6rem; }
+  html { accent-color: var(--color-accent); scroll-behavior: smooth; scroll-padding: 5rem 0 6rem; }
   /* With very large text a long word must break, not push the page sideways. */
   body { overflow-wrap: break-word; }
   .grid > * { min-width: 0; }

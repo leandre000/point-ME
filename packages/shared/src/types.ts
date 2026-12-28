@@ -64,7 +64,7 @@ export interface HoursView { days: number[]; opensAt: string; closesAt: string }
 export interface BlockedView { id: string; name: string }
 export interface SessionView { id: string; device: string; lastUsed: string; current: boolean }
 /** Which ways to sign in are switched on, so the apps never show a button that cannot work. */
-export interface SiteView { sandbox: boolean; email?: boolean; google?: boolean; /** An outside AI may pick a help answer. Off unless staff switch it on. */ helpAi?: boolean }
+export interface SiteView { sandbox: boolean; email?: boolean; google?: boolean; /** An outside AI may pick a help answer. Off unless staff switch it on. */ helpAi?: boolean; /** The newest mobile app that can be downloaded. */ appVersion?: string }
 export interface AdminReportView { id: string; reason: string; details: string; createdAt: string; jobId: string; jobTitle: string; jobStatus: JobStatus; reporter: { id: string; name: string; phone: string | null }; subject: { id: string; name: string; phone: string | null } }
 export interface AdminWorkerView { id: string; name: string; phone: string | null; headline: string; skills: CategoryId[]; idVerified: boolean; /** Services on the profile whose licence staff have not seen. */ licencesToCheck: CategoryId[] }
 /** Someone whose contact number also belongs to a suspended account. */

@@ -11,7 +11,7 @@ import { Logo, OfflineBar, SandboxBar, useApi, Waiting } from '@/components/ui';
 const GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, string, IconName, Role]>]> = [
   ['Today', [['/admin', 'Today', 'home', 'support'], ['/admin/support', 'Support', 'chat', 'support']]],
   ['People', [['/admin/people', 'People', 'user', 'support'], ['/admin/staff', 'Staff', 'idCard', 'super']]],
-  ['Work', [['/admin/jobs', 'Jobs', 'work', 'support'], ['/admin/services', 'Services', 'search', 'support']]],
+  ['Work', [['/admin/jobs', 'Jobs', 'work', 'support'], ['/admin/services', 'Services', 'search', 'support'], ['/admin/ratings', 'Ratings', 'starFill', 'support']]],
   ['Trust and safety', [['/admin/reports', 'Reports', 'warning', 'admin'], ['/admin/workers', 'ID checks', 'shield', 'admin'], ['/admin/endorsements', 'Endorsements', 'star', 'admin']]],
   ['Money', [['/admin/payments', 'Plans and payments', 'wallet', 'admin'], ['/admin/gold', 'PointMe Gold', 'gem', 'super'], ['/admin/invites', 'Invites', 'share', 'admin']]],
   ['Settings', [['/admin/log', 'Activity log', 'clock', 'admin'], ['/admin/system', 'System', 'settings', 'admin'], ['/app/account', 'My account', 'user', 'support']]],

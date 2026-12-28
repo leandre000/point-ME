@@ -761,10 +761,10 @@ test('staff pages: each role sees its own, on a phone and a wide screen', async 
   role('7', 'support');
   await boss.goto('/admin');
   const nav = boss.getByRole('navigation', { name: 'Staff pages' });
-  await expect(nav.getByRole('link')).toHaveText(['Today', 'Support', 'People', 'Jobs', 'Services', 'My account']);
+  await expect(nav.getByRole('link')).toHaveText(['Today', 'Support', 'People', 'Jobs', 'Services', 'Ratings', 'My account']);
   role('7', 'super');
   await boss.reload();
-  await expect(nav.getByRole('link')).toHaveCount(15);
+  await expect(nav.getByRole('link')).toHaveCount(16);
   // Staff never land on the pages for clients and workers.
   for (const path of ['/app', '/app/work', '/app/new', '/app/find']) { await boss.goto(path); await expect(boss, path).toHaveURL(/\/admin$/); }
   await boss.goto('/app/account');
@@ -1140,6 +1140,39 @@ test('Gold: the exact result before paying, a refused and an approved payment, t
     await visitor.reload();
     await expect(visitor.getByText('Gold cannot be bought now.', { exact: false })).toBeVisible();
   } finally { role('9', 'member'); sql('DELETE FROM gold_rules; UPDATE users SET "goldEndsAt" = NULL'); } // Later journeys expect every worker to hear about a job at once.
+});
+
+test('rating: asked once after a finished job, a low one offers help, and a comment is public only when allowed and chosen', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const id = (n: string) => value(`SELECT id FROM users WHERE "loginEmail" = '${mail(n)}'`);
+  const p = await person(browser, '+250788300005', 'Rosa Rater'); const boss = await person(browser, '+250788300009', 'Bea Boss', DESK);
+  sql(`DELETE FROM app_ratings; UPDATE users SET "rateAskedAt" = NULL; UPDATE jobs SET status = 'cancelled' WHERE status IN ('matched', 'disputed') AND '${id('5')}' IN ("clientId", "workerId"); UPDATE support_tickets SET status = 'solved' WHERE "userId" = '${id('5')}'; UPDATE payments SET status = 'failed' WHERE status = 'pending'`);
+  await p.goto('/get'); await expect(p.getByRole('heading', { name: 'What people say' })).toHaveCount(0); // Nothing invented.
+  await p.goto('/app'); await p.waitForLoadState('networkidle'); await expect(p.getByText('How is PointMe working for you?')).toHaveCount(0);
+  sql(`INSERT INTO jobs ("clientId", "workerId", category, title, "suggestedPrice", "agreedPrice", urgency, status, area, lat, lng, "matchedAt", "completedAt", "expiresAt") VALUES ('${id('5')}', '${id('9')}', 'plumbing', 'Rating test job', 5000, 5000, 'today', 'completed', 'Remera', -1.95, 30.1, now(), now(), now())`);
+  await p.goto('/app'); await expect(p.getByText('How is PointMe working for you?')).toBeVisible();
+  await look(p, 'rate-ask');
+  await p.getByRole('button', { name: 'Not now' }).click(); await expect(p.getByText('How is PointMe working for you?')).toHaveCount(0);
+  await p.reload(); await p.waitForLoadState('networkidle'); await expect(p.getByText('How is PointMe working for you?')).toHaveCount(0);
+
+  await p.goto('/app/account'); await expect(p.getByRole('link', { name: 'Get the mobile app' })).toHaveAttribute('href', '/get'); await look(p, 'account-app');
+  await p.getByRole('link', { name: 'Rate PointMe' }).click(); await expect(p.getByRole('heading', { name: 'Rate PointMe' })).toBeVisible();
+  await expect(p.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await p.getByRole('radio', { name: '2 of 5' }).check({ force: true }); await p.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(p.getByText('Sorry that it is not going well.', { exact: false })).toBeVisible(); await expect(p.getByRole('main').getByRole('link', { name: 'Contact support' }).first()).toHaveAttribute('href', '/contact');
+  await look(p, 'rate-low');
+  await p.getByRole('button', { name: 'Change', exact: true }).click(); await p.getByRole('radio', { name: '4 of 5' }).check({ force: true });
+  await p.getByLabel('Add a comment').fill('Somebody came within the hour.'); await p.getByLabel('PointMe may show my comment', { exact: false }).check(); await look(p, 'rate-form');
+  await p.getByRole('button', { name: 'Send', exact: true }).click(); await expect(p.getByText('Thank you. You can change this at any time.')).toBeVisible(); await expect(p.getByText('Sorry that it is not going well.', { exact: false })).toHaveCount(0);
+  await p.reload(); await expect(p.getByLabel('Add a comment')).toHaveValue('Somebody came within the hour.');
+
+  await p.goto('/get'); await p.waitForLoadState('networkidle'); await expect(p.getByText('Somebody came within the hour.')).toHaveCount(0); // Not before staff looked.
+  role('9', 'super'); await boss.goto('/admin/ratings'); await expect(boss.getByText('Somebody came within the hour.')).toBeVisible();
+  await boss.getByRole('button', { name: 'Show', exact: true }).click(); const box = boss.getByRole('dialog', { name: 'Show the comment of Rosa Rater?' }); await box.getByLabel('Reason', { exact: false }).fill('Browser test'); await box.getByRole('button', { name: 'Show', exact: true }).click();
+  await expect(boss.getByRole('button', { name: 'Hide', exact: true })).toBeVisible(); await look(boss, 'staff-ratings');
+  await p.reload(); await expect(p.getByRole('heading', { name: 'What people say' })).toBeVisible(); await expect(p.getByText('4 of 5. Ratings: 1')).toBeVisible(); await expect(p.getByText('Rosa', { exact: true })).toBeVisible(); await look(p, 'get-ratings');
+  await p.goto('/get?plain=1'); await expect(p.getByRole('main')).toBeVisible(); await expect(p.locator('a[href*="/plan"], a[href*="/gold"]')).toHaveCount(0);
+  sql('DELETE FROM app_ratings'); role('9', 'member');
 });
 
 test('offline: the page says so and keeps what was typed', async ({ browser }) => {

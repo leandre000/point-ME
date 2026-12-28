@@ -15,7 +15,7 @@ import { ADMINS, asRole, keepOneSuperAdmin, roleOf, MEMBER_SQL } from '../common
 import { config } from '../config.js';
 import { goldUntil } from '../common/gold.js';
 import { GoldService } from '../billing/gold.js';
-import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, GoldMonth, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Password, Payment, PointEntry, PushToken, RefreshToken, Review, SavedJob, SavedWorker, ServiceWait, StaffDevice, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
+import { Alert, AppRating, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, GoldMonth, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Password, Payment, PointEntry, PushToken, RefreshToken, Review, SavedJob, SavedWorker, ServiceWait, StaffDevice, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
 import { partsOf } from '../profiles/parts.js';
 import { apart } from './blocks.js';
@@ -138,13 +138,13 @@ export class UsersService {
 
   /** Data access right: everything we hold that the person gave us. */
   async exportData(id: string) {
-    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers, blocked, requests, idChecks, parts, written, invites, points, keptJobs, goldMonths] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
+    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers, blocked, requests, idChecks, parts, written, invites, points, keptJobs, goldMonths, appRating] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
       // The client's exact place belongs to the client, so a worker's copy leaves it out.
       this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id }), this.saved(id), this.db.getRepository(Block).find({ where: { blockerId: id }, relations: { blocked: true } }), this.db.getRepository(SupportTicket).find({ where: { userId: id }, relations: { messages: true }, order: { createdAt: 'ASC', messages: { createdAt: 'ASC' } } }), this.db.getRepository(IdCheck).find({ where: { userId: id }, select: { status: true, wantedAt: true, wish: true, place: true, meetAt: true, createdAt: true }, order: { createdAt: 'ASC' } }), partsOf(this.db, id, true), this.db.getRepository(Endorsement).find({ where: { authorId: id }, select: { relation: true, skills: true, note: true, createdAt: true } }),
       // How many and how far, not who: a name belongs to that person.
       this.db.getRepository(Invite).find({ where: { inviterId: id }, select: { state: true, createdAt: true, decidedAt: true } }), this.db.getRepository(PointEntry).find({ where: { userId: id }, select: { points: true, kind: true, days: true, createdAt: true } }),
-      this.db.getRepository(SavedJob).find({ where: { userId: id }, relations: { job: true } }), this.db.getRepository(GoldMonth).find({ where: { userId: id }, order: { createdAt: 'ASC' } })]);
-    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, goldMonths, savedWorkers: savedWorkers.map((p) => p.name), savedJobs: keptJobs.map((k) => k.job.title), blocked: blocked.map((b) => b.blocked.name), idChecks, profile: parts, endorsementsWritten: written, invites, points, requests: requests.map((x) => ({ number: x.number, topic: x.topic, email: x.email, status: x.status, createdAt: x.createdAt, messages: x.messages.filter((m) => !m.private).map((m) => ({ from: m.staffId ? 'PointMe' : 'me', body: m.body, createdAt: m.createdAt })) })) };
+      this.db.getRepository(SavedJob).find({ where: { userId: id }, relations: { job: true } }), this.db.getRepository(GoldMonth).find({ where: { userId: id }, order: { createdAt: 'ASC' } }), this.db.getRepository(AppRating).findOne({ where: { userId: id }, select: { stars: true, comment: true, share: true, shown: true, createdAt: true, updatedAt: true } })]);
+    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, goldMonths, appRating, savedWorkers: savedWorkers.map((p) => p.name), savedJobs: keptJobs.map((k) => k.job.title), blocked: blocked.map((b) => b.blocked.name), idChecks, profile: parts, endorsementsWritten: written, invites, points, requests: requests.map((x) => ({ number: x.number, topic: x.topic, email: x.email, status: x.status, createdAt: x.createdAt, messages: x.messages.filter((m) => !m.private).map((m) => ({ from: m.staffId ? 'PointMe' : 'me', body: m.body, createdAt: m.createdAt })) })) };
   }
 
   /** Erasure right: identity is removed; job and payment records stay without a name for accounting and safety. */
@@ -174,6 +174,7 @@ export class UsersService {
       await tx.update(Job, { askedWorkerId: user.id }, { askedWorkerId: null });
       await tx.delete(SavedWorker, [{ clientId: user.id }, { workerId: user.id }]);
       await tx.delete(SavedJob, { userId: user.id });
+      await tx.delete(AppRating, { userId: user.id });
       await tx.delete(ServiceWait, { userId: user.id });
       await tx.delete(IdCheck, { userId: user.id });
       await tx.delete(Experience, { userId: user.id });

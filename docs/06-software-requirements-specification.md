@@ -215,6 +215,9 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-142 | PointMe Gold is optional: RWF 10,000 for 30 days, one month at a time, paid with Mobile Money on the website only, never renewed by itself. It shows the exact result before paying and loses no paid day of a plan. A reminder comes 3 days before the end | Must | Tested |
 | FR-143 | Gold gives a badge that says it is paid, quicker support after safety problems, and for workers a plan and job alerts 5 minutes earlier. Jobs for right now and safety jobs reach everyone at once. It never changes ratings, levels or the ID check | Must | Tested |
 | FR-144 | The super admin sees members and income, sets the price for new payments and switches Gold on or off, with a reason that is recorded. Nobody can mark a payment as paid | Must | Tested |
+| FR-145 | The website leads to the download page from Account. The app can be shared, shows its version, and says when a newer version can be downloaded | Should | Tested |
+| FR-146 | A person can rate PointMe with 1 to 5 stars and a comment that may be empty, and can change it. PointMe asks only after a finished job, at most once in 60 days, never during a job, a payment or an open request. A low rating offers help from support | Should | Tested |
+| FR-147 | Staff see the average, the months and the comments. A comment is public only when the person allows it and staff chose it. The public average is of everybody. Nothing is shown before there is a real comment | Must | Tested |
 
 ## 4. Quality requirements
 

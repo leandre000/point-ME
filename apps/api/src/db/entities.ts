@@ -31,6 +31,8 @@ export class User {
   @Column({ type: TZ, nullable: true }) deletedAt: Date | null;
   /** The end of the last month of Gold that was paid for. A member while it is in the future. */
   @Column({ type: TZ, nullable: true }) goldEndsAt: Date | null;
+  /** When they were last asked what they think of PointMe. */
+  @Column({ type: TZ, nullable: true }) rateAskedAt: Date | null;
   @CreateDateColumn({ type: TZ }) createdAt: Date;
   @OneToOne('WorkerProfile', 'user') worker: WorkerProfile | null;
 }
@@ -645,4 +647,23 @@ export class PointEntry {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [GoldRule, GoldMonth, Password, PasswordTry, StaffDevice, InviteRule, Invite, PointEntry, Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedJob, SavedWorker, ServiceWait];
+/** What one person thinks of PointMe itself. They can change it, so there is one row for each person. */
+@Entity('app_ratings')
+@Unique('UQ_app_ratings_id', ['id'])
+@Check('CHK_app_ratings_stars', '"stars" BETWEEN 1 AND 5')
+export class AppRating {
+  @PrimaryColumn('uuid', { primaryKeyConstraintName: 'PK_app_ratings' }) userId: string;
+  /** What staff pages use, so they do not carry the id of the person. */
+  @Column({ type: 'uuid', generated: 'uuid' }) id: string;
+  @OneToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_app_ratings_user' }) user: User;
+  @Column('int') stars: number;
+  @Column({ type: 'varchar', length: 500, default: '' }) comment: string;
+  /** The person allows it to be public. */
+  @Column({ default: false }) share: boolean;
+  /** Staff chose to show it. */
+  @Column({ default: false }) shown: boolean;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+  @UpdateDateColumn({ type: TZ }) updatedAt: Date;
+}
+
+export const ENTITIES = [AppRating, GoldRule, GoldMonth, Password, PasswordTry, StaffDevice, InviteRule, Invite, PointEntry, Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedJob, SavedWorker, ServiceWait];

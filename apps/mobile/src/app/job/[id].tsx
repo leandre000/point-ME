@@ -6,7 +6,7 @@ import { Alert, Keyboard, Linking, Platform, RefreshControl, Share, View, type S
 import { Icon } from '@/components/icon';
 import { SaveJob } from '@/components/save-job';
 import { OfferBox } from '@/components/offer-box';
-import { Arrive, Button, Card, Cheer, Chip, ErrorNote, Form, Field, Notice, Person, PhotoStrip, Pim, Progress, STATUS, T, Waiting } from '@/components/ui';
+import { Arrive, Button, Card, Cheer, Chip, ErrorNote, Form, Field, Notice, Person, PhotoStrip, Pim, Progress, STATUS, Stars, T, Waiting } from '@/components/ui';
 import { JobVoice, sendVoice, VoiceRecorder, type Voice } from '@/components/voice';
 import { api } from '@/lib/api';
 import { useAction, useApi, useLive } from '@/lib/hooks';
@@ -52,7 +52,7 @@ function Review({ job, onSent }: { job: JobView; onSent: () => Promise<void> }) 
   const [comment, setComment] = useState('');
   return (
     <Card style={{ gap: space.md }}><Cheer /><T v="title" style={{ textAlign: 'center' }}>{t('fixed')}</T><T style={{ textAlign: 'center' }}>{t('keepsAll', { price: formatRwf(job.agreedPrice ?? job.suggestedPrice) })}</T>
-      <T v="strong">{t('howWasIt')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{[1, 2, 3, 4, 5].map((n) => <Chip key={n} label={String(n)} hint={t('starsOf', { n })} on={n <= stars} onPress={() => setStars(n)} />)}</View>
+      <T v="strong">{t('howWasIt')}</T><Stars value={stars} label={(n) => t('starsOf', { n })} onChange={setStars} />
       <Field label={`${t('comment')} (${t('optional')})`} value={comment} onChangeText={setComment} multiline maxLength={500} /><ErrorNote code={error} />
       <Button title={t('sendReview')} tone="main" busy={busy} disabled={!stars} onPress={() => void run(async () => { await api('POST', `/jobs/${job.id}/reviews`, { stars, comment }); await onSent(); })} />
     </Card>

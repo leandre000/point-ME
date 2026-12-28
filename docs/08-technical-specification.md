@@ -86,6 +86,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | payments | Plan, amount, state | Reference is the primary key |
 | subscriptions | Start and end | One for each payment |
 | gold_months | Price, discount, amount, state, start and end | Reference is the primary key. The end is also on the user, for the badge |
+| app_ratings | Stars and comment about PointMe, the permission, and whether staff show it | One row for each person. It leaves with the account |
 | gold_rules | The switch and the price | One row at most. No row means on, RWF 10,000 |
 | reports | Reason, details, outcome | |
 | otp_codes | Hashed code, tries, expiry | One for each phone number or email address |
@@ -148,6 +149,8 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | GET /admin/people, /admin/people/:id, /admin/jobs, /admin/services | Search and read. Support and up. No exact place, chat or description |
 | POST /admin/people/:id/suspend, /restore | Admin and up, with a reason and a recent sign-in |
 | GET, PUT /admin/gold, GET /admin/gold/members | Super admin only. A change needs a recent sign-in and a reason |
+| GET, PUT /me/rating, POST /me/rating/ask, GET /public/ratings | My rating of PointMe, whether to ask now, and what may be public |
+| GET /admin/ratings, GET /admin/ratings/comments, POST /admin/ratings/:id/show | Support reads. Showing or hiding a comment needs an admin and a reason |
 | GET /admin/payments, /admin/audit, /admin/health | Admin and up. To read only |
 | GET /admin/staff, POST /admin/people/:id/role | Super admin only |
 | POST /support, GET /support/mine, POST /support/:id/messages | Help requests. The first works signed out |

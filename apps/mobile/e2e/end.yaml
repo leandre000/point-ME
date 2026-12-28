@@ -77,6 +77,14 @@ appId: rw.pointme.app
 - tapOn: "Send report|Ohereza raporo|Envoyer le signalement"
 - extendedWaitUntil: { notVisible: "Send report|Ohereza raporo|Envoyer le signalement", timeout: 60000 }
 - runScript: { file: other.js, env: { STEP: staffResolves } }
+- openLink: "pointme://rate"
+- extendedWaitUntil: { visible: "How is PointMe working.*|PointMe ikumereye ite.*|Que pensez-vous de PointMe.*", timeout: 30000 }
+- waitForAnimationToEnd
+- tapOn: "4 of 5|4 kuri 5|4 sur 5"
+- waitForAnimationToEnd
+- takeScreenshot: 45b-rate-${MARK}
+- tapOn: "Send|Ohereza|Envoyer"
+- extendedWaitUntil: { visible: "Thank you.*|Urakoze.*|Merci.*", timeout: 30000 }
 - openLink: "pointme://privacy"
 - extendedWaitUntil: { visible: "Privacy and data|Ubuzima bwite n.amakuru|Confidentialit. et donn.es", timeout: 30000 }
 - scrollUntilVisible: { element: "Download my data|Kurura amakuru yanjye|T.l.charger mes donn.es" }

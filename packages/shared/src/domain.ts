@@ -154,6 +154,8 @@ export const priceParts = (o?: { price: number; materials: number }): { labour: 
 export const formatRwf = (n: number) => `RWF ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 
 /** The Android test build. Replace with the Play Store address after launch. */
+/** The version of the mobile app in this release. A test keeps it the same as in app.json. */
+export const APP_VERSION = '1.19.0';
 export const APP_DOWNLOAD_URL = 'https://github.com/leandre000/point-ME/releases/download/android-test/pointme-test.apk';
 export const SUPPORT_EMAIL = 'iamshemaleandre@gmail.com';
 

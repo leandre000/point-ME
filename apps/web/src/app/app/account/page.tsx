@@ -27,6 +27,8 @@ export default function Account() {
     ['/app/account/privacy', 'shield', t('privacyData'), ''],
     ['/app/account/requests', 'chat', t('myRequests'), ''],
     ['/help', 'help', t('help'), ''],
+    ['/get', 'download', t('getMobile'), ''],
+    ...(staff ? [] : [['/app/account/rate', 'star', t('rateTitle'), ''] as [string, IconName, string, string]]),
   ];
   return (
     <div className="mx-auto grid max-w-xl gap-6"><h1 className="text-4xl">{t('account')}</h1>

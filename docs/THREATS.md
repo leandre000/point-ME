@@ -47,6 +47,7 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 | Confirming twice for two plans | A locked transaction | API: billing in parallel |
 | Fake accounts to make Gold cheaper | An invite counts only after a finished job with somebody else. Matching phone numbers, circles, the same helper twice, very quick jobs and more than 10 in a month wait for staff. Never more than half off | API: invites |
 | Paying less than the discount allows | The server counts the invites again when the payment starts, and refuses another amount than its own | API: invites, gold |
+| A phone number or an insult in a public comment | Public only with permission and after an admin read it. Any change hides it again. Only the first name is shown | API: ratings |
 
 ## Support and staff
 

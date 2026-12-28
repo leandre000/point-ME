@@ -185,3 +185,6 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-142 | Must | Done | `api/src/billing/gold.ts`, `web/src/app/gold`, `mobile/src/app/(tabs)/profile.tsx` | API: gold. Browser: Gold |
 | FR-143 | Must | Done | `tellOthers` in `api/src/jobs/jobs.ts`, `shared/src/gold.ts`, `GoldBadge` in both `components/ui.tsx`, `api/src/support/support.ts` | API: gold. Shared: gold, themes |
 | FR-144 | Must | Done | `api/src/billing/gold.ts`, `web/src/app/admin/gold` | API: gold, roles. Browser: Gold |
+| FR-145 | Should | Done | `mobile/src/components/new-version.tsx`, `web/src/app/get` | Shared: ratings. Browser: rating |
+| FR-146 | Should | Done | `api/src/ratings/ratings.ts`, `rate.tsx` in both apps | API: ratings. Browser: rating. Phone: end |
+| FR-147 | Must | Done | `api/src/ratings/ratings.ts`, `web/src/app/admin/ratings` | API: ratings, roles. Browser: rating |

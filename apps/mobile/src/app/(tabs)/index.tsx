@@ -7,6 +7,7 @@ import { IdNotice } from '@/components/id-notice';
 import { JobFilters, type Filters } from '@/components/job-filters';
 import { NearMap, type Around } from '@/components/near-map';
 import { OfferBox } from '@/components/offer-box';
+import { AskRating } from '@/components/rate';
 import { SaveJob } from '@/components/save-job';
 import { StaffDoor } from '@/components/staff/door';
 import { Today } from '@/components/staff/today';
@@ -78,6 +79,7 @@ function Home() {
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.md, padding: space.md, paddingBottom: space.xl }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
         <Switcher value={working ? 'offer' : 'need'} options={[['need', t('needHelp')], ['offer', t('offerHelp')]]} onChange={(k) => { if (k === 'need') setWorking(false); else if (w) setWorking(true); else router.push('/worker'); }} />
         {sandbox ? <Notice tone="info">{t('sandbox')}</Notice> : null}
+        <AskRating />
         {working ? <>
           {active.map((j) => <JobCard key={j.id} job={j} onPress={() => open(j.id)} />)}
           {/* Status only: plans are not sold or linked from the app. See docs/technical/payments.md */}

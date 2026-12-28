@@ -21,3 +21,4 @@ export * from './pins.js';
 export * from './staff.js';
 export * from './password.js';
 export * from './gold.js';
+export * from './ratings.js';

@@ -7,6 +7,7 @@ import { JobGone } from '@/components/job-gone';
 import { Icon } from '@/components/icon';
 import { OfferForm } from '@/components/offer-form';
 import { SaveJob } from '@/components/save-job';
+import { Stars } from '@/components/rate';
 import { Arrive } from '@/components/site/motion';
 import { ErrorNote, Notice, Person, PhotoStrip, Pim, STATUS, useAction, useApi, Waiting } from '@/components/ui';
 import { VoicePlayer, VoiceRecorder } from '@/components/voice';
@@ -85,7 +86,7 @@ function Review({ job, onSent }: { job: JobView; onSent: (j: JobView) => void })
   return (
     <form method="post" id="review" className="card grid scroll-mt-4 gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/jobs/${job.id}/reviews`, { stars, comment }); onSent(await api<JobView>('GET', `/jobs/${job.id}`)); }); }}>
       <Pim mood="happy" /><h2 className="text-center text-3xl">{t('fixed')}</h2><p className="text-center text-quiet">{t('keepsAll', { price: formatRwf(job.agreedPrice ?? job.suggestedPrice) })}</p>
-      <fieldset><legend className="mb-3 font-medium">{t('howWasIt')}</legend><div className="flex gap-2">{[1, 2, 3, 4, 5].map((n) => <label key={n} className={`grid size-12 cursor-pointer place-items-center rounded-full font-display text-xl font-bold focus-within:outline-3 focus-within:outline-accent ${n <= stars ? 'bg-action text-on-action' : 'bg-background'}`}><input type="radio" name="stars" className="sr-only" aria-label={t('starsOf', { n })} checked={stars === n} onChange={() => setStars(n)} />{n}</label>)}</div></fieldset>
+      <fieldset><legend className="mb-3 font-medium">{t('howWasIt')}</legend><Stars value={stars} onChange={setStars} /></fieldset>
       <label className="grid gap-2 font-medium"><span>{t('comment')} <span className="font-normal text-quiet">({t('optional')})</span></span><textarea className="field" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} /></label>
       <ErrorNote code={error} /><button className="btn btn-main" disabled={busy || !stars}>{t('sendReview')}</button>
     </form>

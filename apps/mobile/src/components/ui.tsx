@@ -102,6 +102,11 @@ export function Chip({ label, hint, icon, on, onPress }: { label: string; hint?:
   const c = useColors();
   return <Pressable accessibilityRole="button" accessibilityLabel={hint ?? label} accessibilityState={{ selected: on }} onPress={() => { tick(); onPress(); }} style={({ pressed }) => [s.chip, on ? { backgroundColor: c.action, borderColor: c.action } : { backgroundColor: pressed ? c.tint : c.surface, borderColor: c.edge }]}>{icon ? <Icon name={icon} size="sm" color={on ? c.onAction : c.accent} /> : null}<Text style={{ fontFamily: font.bold, fontSize: 15, color: on ? c.onAction : c.text, flexShrink: 1 }}>{label}</Text></Pressable>;
 }
+/** One to five. Each star says its number to a screen reader. */
+export function Stars({ value, label, onChange }: { value: number; label: (n: number) => string; onChange: (n: number) => void }) {
+  const c = useColors();
+  return <View style={{ flexDirection: 'row', gap: 4 }}>{[1, 2, 3, 4, 5].map((n) => <Pressable key={n} accessibilityRole="button" accessibilityLabel={label(n)} accessibilityState={{ selected: n <= value }} onPress={() => { tick(); onChange(n); }} style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center' }}><Icon name={n <= value ? 'starFill' : 'star'} size="xl" color={n <= value ? c.accent : c.quiet} /></Pressable>)}</View>;
+}
 /** One choice out of two or three, as one control. */
 export function Switcher<K extends string>({ value, options, onChange }: { value: K; options: ReadonlyArray<readonly [K, string]>; onChange: (k: K) => void }) {
   const c = useColors();

@@ -158,3 +158,6 @@ Choices made while building without the owner present. Newest last.
 | D152 | The discount is not used up. While the invites count, for 12 months each, every month of Gold bought costs less | It is the simplest promise: this many people, this much off |
 | D153 | More than 10 invites in one month are not refused, but wait for staff | The old limit was about points. The same limit now guards against fake accounts, and a real friend is not lost |
 | D154 | In the app the invite page shows how many invites count, and never the discount. An installed app from before this change is told that invites are closed | FR-46: the app does not promote something sold elsewhere. Older apps would still promise points |
+| D155 | A comment about PointMe is public only when the person allows it and staff chose it. It stands beside the average of everybody, and any change to it takes it away again | A comment can hold a phone number or a name. The average keeps us honest: happy comments alone would mislead |
+| D156 | The question "How is PointMe working for you?" counts as asked when it appears, not when it is answered | At most once in 60 days must be true also for someone who looks away |
+| D157 | The app learns the newest version from our server, not from a store | The app is not in a store yet. In Google Play the store updates it, and its own review window comes then |

@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useColors } from '@/lib/look';
 
-/** Three sizes for the whole app: beside small text, beside normal text, and on its own. */
-export const ICON = { sm: 18, md: 24, lg: 30 } as const;
+/** The sizes for the whole app: beside small text, beside normal text, on its own, and to press. */
+export const ICON = { sm: 18, md: 24, lg: 30, xl: 38 } as const;
 /** Decorative by default. The text or label beside an icon carries the meaning. Lines keep one weight at every size. */
 export function Icon({ name, size = 'md', color }: { name: IconName; size?: keyof typeof ICON; color?: string }) {
   const c = useColors();
