@@ -28,7 +28,7 @@ Money is real only when MTN says `SUCCESSFUL`. Every row is a test in `apps/api/
 | Paid early, or another plan | `SUCCESSFUL` | The new days go behind the old ones |
 | Plan ended during a job | - | That job goes on to the end. Only new offers wait for a plan |
 | A plan first, then Gold | `SUCCESSFUL` | Both run. The days of the plan wait until Gold ends, and the page shows the two dates before paying |
-| Free days from points | - | They go behind a paid plan, and a payment goes behind them |
+| Free days given in the past | - | They go behind a paid plan, and a payment goes behind them |
 
 **Against MTN itself.** The whole path ran in MTN's sandbox: the live journey buys the weekly plan on the test site. The sandbox answers by phone number, so refusals need MTN's own test numbers. To see what each number answers today, run this with your key (nothing is stored, and no money moves):
 

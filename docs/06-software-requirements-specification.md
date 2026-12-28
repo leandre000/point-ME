@@ -183,9 +183,9 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-110 | A former boss or client can endorse a worker through a private link. It appears only when the worker agrees, cannot be edited, can be reported, and never changes the level, rating or order in search | Must | Tested |
 | FR-111 | A worker can turn a public page on and off. It never shows a phone number, email or exact place, and closes at once | Must | Tested |
 | FR-112 | Staff see reported endorsements and unseen certificates, and record a decision with a reason | Must | Tested |
-| FR-113 | A person has an invite link and code. An invite counts after the invited person finishes a first job with somebody else. The list shows who joined, who finished and the points | Must | Tested |
-| FR-114 | Points can become free days for the person or for a worker they hired. Points cannot be spent or given twice, and at most 10 invites a month give points | Must | Tested |
-| FR-115 | Invites are off until the super admin turns them on and sets the values. Doubtful invites wait for staff, who approve or take back with a reason | Must | Tested |
+| FR-113 | A person has an invite link and code. An invite counts after the invited person finishes a first job with somebody else. The page shows who joined, who finished, how many count and the next discount | Must | Tested |
+| FR-114 | Invites that counted in the last 12 months lower the price of the next month of Gold: 5 invites 5%, 10 invites 10%, 25 invites 20%, 50 invites 30%, 100 invites 50%. Never more than half. Points, free days and invite badges are gone; old records stay | Must | Tested |
+| FR-115 | Invites are off until the super admin turns them on. The super admin sets the steps, with a reason. Doubtful invites, and more than 10 in a month, wait for staff, who approve or refuse with a reason | Must | Tested |
 | FR-116 | A worker narrows nearby jobs by service, distance and time, and keeps jobs for later | Should | Tested |
 | FR-117 | One search finds services and workers in Kinyarwanda, English and French | Must | Tested |
 | FR-118 | A client sees jobs in progress first and can post an earlier job again without typing it | Should | Tested |

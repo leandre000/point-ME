@@ -34,7 +34,7 @@ The last one matters most. An app with nobody nearby loses people on the first t
 | Before and after photos on a worker's page, with the client's consent | Shows real work better than words | Medium |
 | 7-day promise: the worker returns free if the same problem comes back | Answers the main fear about informal work. Needs clear rules first. | Medium, plus terms |
 | Business accounts for landlords, hotels and offices | They have repairs every week | Large |
-| Invite a friend, earn points for free plan days | Built, and off until you approve the cost (Staff, Invites) | Switch it on |
+| Invite friends and pay less for Gold | Built, and off until you approve the cost (Staff, Invites) | Switch it on |
 | WhatsApp alerts | Most people in Kigali read WhatsApp first. Meta charges for messages. | Medium |
 | A worker's own calendar | Stops double bookings | Medium |
 

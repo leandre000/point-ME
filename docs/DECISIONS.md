@@ -109,7 +109,7 @@ Choices made while building without the owner present. Newest last.
 | D103 | Invites are off until the super admin turns them on, and every change of the rules asks for a reason | Free days cost money. The owner decides when. |
 | D104 | Points are rows that are only added. The database refuses to change or delete one, and each row names what it is for | Nothing counts twice, and a dispute can be looked up. |
 | D105 | An invite waits for staff when phone numbers match, when the two people of the job belong to the same circle, when the same person helps twice, or when the job took under ten minutes | These are the cheap ways to cheat. A real friend loses only a little time. |
-| D106 | The invite badge is on the invite page only, never on a profile | A popular person must not look like a skilled one. |
+| D106 | The invite badge is on the invite page only, never on a profile. **Replaced by D151** | A popular person must not look like a skilled one. |
 | D107 | Free days are added like a paid plan, behind the days that are left, with the points row as their source | One way to add days. The previous release understands it. |
 | D108 | The app shows points and free days but not how to turn one into the other | The app never sells or links to a plan. |
 | D109 | Points taken back can make a balance negative. Free days already used stay | Taking away a plan in the middle of work would hurt a client. |
@@ -154,3 +154,7 @@ Choices made while building without the owner present. Newest last.
 | D148 | Support sees safety problems first, then Gold members, then the rest | Paying must never push back somebody in danger |
 | D149 | The badge has its own colour and a gem, always with the words "Gold member" | It cannot be taken for the shield of the ID check or a skill level |
 | D150 | A browser gets one language, as a file of its own for each release. The server and the app keep all of them | Every page carried every language, and the help page passed the limit of 290 KB. It is now 271 KB, with room for a fourth language |
+| D151 | Invites give a discount on the next month of Gold, and nothing else. Points, free days, gifts and the three invite badges are gone from the screens. Their records stay | One reward is easy to explain, and a badge called gold beside PointMe Gold would confuse people |
+| D152 | The discount is not used up. While the invites count, for 12 months each, every month of Gold bought costs less | It is the simplest promise: this many people, this much off |
+| D153 | More than 10 invites in one month are not refused, but wait for staff | The old limit was about points. The same limit now guards against fake accounts, and a real friend is not lost |
+| D154 | In the app the invite page shows how many invites count, and never the discount. An installed app from before this change is told that invites are closed | FR-46: the app does not promote something sold elsewhere. Older apps would still promise points |

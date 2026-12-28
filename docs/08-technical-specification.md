@@ -72,7 +72,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | experiences, certificates | What a worker says about past work and training | At most 10 of each. Staff can mark a certificate as seen |
 | endorsements | How they know the worker, skills, note, state | One for each pair of people. Waiting until the worker decides |
 | endorsement_reports | Who reported what, and why | One for each person and endorsement |
-| invite_rules | The switch and the values | One row at most. No row means off |
+| invite_rules | The switch, the steps of the discount, and the monthly limit | One row at most. No row means off. The columns about points are for the release before |
 | invites | Who invited whom, state, doubt | A person can be invited once |
 | point_entries | Points given, taken back and used | Rows are only added. The database refuses a change |
 | saved_jobs | Jobs a worker keeps for later | Goes with the account or the job |
@@ -137,7 +137,7 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | POST /me/endorse-link, GET, POST /endorse/:token | A new private link, and writing an endorsement with it |
 | POST /me/endorsements/:id/show, /hide, POST /endorsements/:id/report | The worker decides what appears. Anyone who sees one can report it |
 | PUT /me/public, GET /public/workers/:slug, /photo | Turn the public page on or off, and read it without signing in |
-| GET /me/invites, POST /me/invites/claim, /me/invites/days, GET /public/invites/:code | My invites, saying who invited me, points into free days, and the first name behind a code |
+| GET /me/invites, POST /me/invites/claim, GET /public/invites/:code | My invites and my discount, saying who invited me, and the first name behind a code |
 | GET /search, GET /me/saved-jobs, PUT and DELETE /me/saved-jobs/:id | Services and people by words, and the jobs a worker keeps. `/jobs/nearby` also takes `when` |
 | GET /admin/checks | Requests and meetings, oldest first |
 | POST /admin/checks/:id/book, /cancel | Agree a time and place, or cancel with a reason |

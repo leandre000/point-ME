@@ -58,7 +58,7 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 5 | Profile order, experience, skills, certificates | Built |
 | 5 | Endorsements by private link, approval, hiding, reporting | Built |
 | 5 | Profile strength, public page, privacy, export and deletion | Built |
-| 6 | Invite link and code, points record, badges | Built |
+| 6 | Invite link and code, points record, badges | Built, then replaced by the discount on Gold (FR-114) |
 | 6 | Abuse checks, staff review, the switch (off) | Built. **Owner**: approve the cost, then switch it on in Staff, Invites |
 | 7 | Three columns on the website, one purpose for each tab in the app | Built |
 | 7 | Job filters and saved jobs, post again, search in three languages | Built |
@@ -87,7 +87,7 @@ One branch and one pull request for each phase. **Open** means not started.
 | 4 | My requests: a page for each number, search, filters, cancel | Built |
 | 5 | Email and password, forgot password, a password for the staff area | Built |
 | 6 | PointMe Gold | Built |
-| 7 | Invite friends, save on Gold | Open |
+| 7 | Invite friends, save on Gold | Built, off. **Owner**: approve the cost, then switch it on in Staff, Invites |
 | 8 | Get the app, rate PointMe | Open |
 | 9 | Kiswahili | Open |
 | 10 | The phone on the landing page | Open |

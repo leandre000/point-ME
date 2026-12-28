@@ -35,7 +35,7 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Your work profile | `/app/work/details` | `details` | Grey shapes | One next step, and a button in each part | The reason beside the part. What was typed stays | The part shows the saved text |
 | Endorse a worker | `/app/endorse/[link]` | Opens the website | Grey shapes | A link that no longer works says so | The reason. The note stays | "Thank you. (Name) will read it." |
 | Public profile | `/p/[address]` | Opens the website | Made on the server | "This page is not open" | "PointMe is waking up" | The profile |
-| Invite friends | `/app/invite` | `invite` | Grey shapes | "Nobody yet", and "Invites are not open yet" while they are off | The reason. A typed code stays | "Done. The free days are added." |
+| Invite friends | `/app/invite` | `invite`, without the discount (FR-46) | Grey shapes | "Nobody yet", and "Invites are not open yet" while they are off | The reason. A typed code stays | "{name} invited you", and the number of invites that count |
 | Invited by a friend | `/i/[code]` | Opens the website | Made on the server | An unknown code still lets the person join | Works without the name | The name and one button |
 | Find | `/app/find` | `find` | Grey shapes | "Nothing found", with a button to post a job | The reason. The words stay | Services, then people nearby |
 | Talk to a person | Inside Ask Pim | Inside `help` | The button waits | An empty message, the box to send the conversation is off | The text stays, with the reason | The request number and "My requests" |
