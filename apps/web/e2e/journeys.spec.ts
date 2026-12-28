@@ -1240,12 +1240,12 @@ test('navigation: one bar on every page, one tab for each, every link leads some
     await expect(nav.locator('[aria-current]'), path).toHaveCount(1); await expect(nav.locator('[aria-current]'), path).toContainText(tab);
     await expect(me.getByRole('heading', { level: 1 }).or(me.locator('main h2')).first(), path).toBeVisible();
     for (const [width, height] of [[320, 640], [360, 740], [768, 1024], [1024, 768], [1280, 800]] as const) {
-      await me.setViewportSize({ width, height }); expect(await wide(), `${path} at ${width}`).toEqual([]);
+      await me.setViewportSize({ width, height }); await expect.poll(wide, `${path} at ${width}`).toEqual([]);
       const bar = (await me.locator('header').boundingBox())!; expect(bar.height, `${path} at ${width}`).toBeLessThanOrEqual(60); expect(bar.width).toBe(width);
       const box = (await nav.boundingBox())!; if (width < 768) expect(Math.round(box.y + box.height), `the tabs are at the bottom at ${width}`).toBe(height); else expect(box.y).toBeGreaterThanOrEqual(bar.y - 1);
     }
     // Twice the text size, as a person with weak eyes sets it.
-    await me.setViewportSize(PHONE); await me.addStyleTag({ content: 'html{font-size:200%}' }); expect(await wide(), `${path} with large text`).toEqual([]);
+    await me.setViewportSize(PHONE); await me.addStyleTag({ content: 'html{font-size:200%}' }); await expect.poll(wide, `${path} with large text`).toEqual([]); // The page needs a moment to notice its new width.
     for (const href of await me.locator('a[href^="/"]').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))) if (!found.has(href)) found.set(href, path);
   }
   const dead: string[] = [];
