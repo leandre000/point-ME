@@ -46,9 +46,9 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "I need help", timeout: 30000 }
 # Locked.
 - runScript: { file: other.js, env: { STEP: rivalWrites } }
-- pressKey: Lock
+- runScript: { file: other.js, env: { STEP: phoneSleeps } }
 - runScript: { file: other.js, env: { STEP: alertShown } }
-- pressKey: Power
+- runScript: { file: other.js, env: { STEP: phoneWakes } }
 - extendedWaitUntil: { visible: "New message from Eric.*", timeout: 30000 }
 - assertNotVisible: ".*Bathroom tap.*|.*Words for the chat only.*"
 - takeScreenshot: 48-alert-locked

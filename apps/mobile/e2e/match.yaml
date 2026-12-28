@@ -64,7 +64,11 @@ appId: rw.pointme.app
 - takeScreenshot: 23-chat
 - scrollUntilVisible: { element: "Mark as done", direction: UP }
 - waitForAnimationToEnd
-- tapOn: "Mark as done"
+- retry: # A slow emulator sometimes loses the tap. A person taps again.
+    maxRetries: 2
+    commands:
+      - tapOn: "Mark as done"
+      - extendedWaitUntil: { visible: "(?i)yes", timeout: 10000 }
 - tapOn: "(?i)yes"
 - extendedWaitUntil: { visible: "You confirmed.*", timeout: 30000 }
 - runScript: { file: other.js, env: { STEP: rivalDone } }
