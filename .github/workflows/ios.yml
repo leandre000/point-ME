@@ -89,5 +89,5 @@ jobs:
       - if: failure()
         run: tail -n 60 api.log
       - if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with: { name: iphone-screens, path: apps/mobile/ios/shots, retention-days: 7 }

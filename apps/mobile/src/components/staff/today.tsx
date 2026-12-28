@@ -19,7 +19,7 @@ export function Today() {
   const waiting = data?.waiting.filter((w) => w.count > 0) ?? [];
   const go = (key: TodayKey) => { if (key === 'support' || key === 'reports') router.navigate(`/${key}`); else openStaffPage(PAGE[key]); };
   return (
-    <StaffPage title="Today" ready={Boolean(data)} error={error} reload={reload}>
+    <StaffPage ready={Boolean(data)} error={error} reload={reload}>
       <T v="h2">Needs action</T>
       {waiting.length === 0 ? <Card><T v="strong">Nothing is waiting. Well done.</T></Card> : waiting.map((w) => (
         <Pressable key={w.key} accessibilityRole="button" onPress={() => go(w.key)}><Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}><T v="title">{String(w.count)}</T><View style={{ flex: 1 }}><T v="strong">{TODAY_NAMES[w.key]}</T>{w.since ? <T v="small">{`The oldest: ${waited(w.since)} ago`}</T> : null}</View><Icon name="caret" color={c.quiet} /></Card></Pressable>))}

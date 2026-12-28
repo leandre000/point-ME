@@ -2,6 +2,7 @@ import { space, type AdminReportView } from '@pointme/shared';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { call, StaffError, StaffPage, when } from '@/components/staff';
+import { StaffDoor } from '@/components/staff/door';
 import { Button, Card, Chip, Field, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
@@ -27,10 +28,11 @@ function Report({ r, onDone }: { r: AdminReportView; onDone: () => Promise<void>
 }
 
 /** Call both people first. Nobody else can close a reported job. */
-export default function Reports() {
+export default function Reports() { return <StaffDoor><WaitingReports /></StaffDoor>; }
+function WaitingReports() {
   const { data, error, reload } = useApi<AdminReportView[]>('/admin/reports');
   return (
-    <StaffPage title="Reports" ready={Boolean(data)} error={error} reload={reload}>
+    <StaffPage ready={Boolean(data)} error={error} reload={reload}>
       <T v="small">Call both people before you decide.</T>{data?.length === 0 ? <T>None open.</T> : null}
       {data?.map((r) => <Report key={r.id} r={r} onDone={reload} />)}
     </StaffPage>

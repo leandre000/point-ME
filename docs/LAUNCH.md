@@ -36,7 +36,7 @@
 | 9 | Google Play account and 12 testers for 14 days (B11). Until then people download the app from the website | After launch is fine | One-time |
 | 10 | Alerts on a locked phone: the app is ready, your free keys are missing (B4). Until then alerts show inside the app | After launch is fine | Free |
 | 11 | Try the app on your own phone and a cheap one: [PHONE-TEST](PHONE-TEST.md), 15 minutes (B7) | Better before launch | - |
-| 12 | Invites and points: approve the cost, then switch them on in Staff, Invites. With the start values one person can earn at most 23 free days a month, by bringing 10 people who each finish a job | When you like. They are off | Free days instead of plan money |
+| 12 | Invites: approve the cost, then switch them on in Staff, Invites. At most half of a month of Gold, RWF 5,000, for someone who brought 100 people who each finished a job | When you like. They are off | Discounts on Gold |
 
 ## 3. Known risks
 

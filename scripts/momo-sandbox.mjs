@@ -1,6 +1,7 @@
 /**
  * Creates MTN MoMo sandbox access and tries one payment. No real money exists in the sandbox.
  * $env:MOMO_SUBSCRIPTION_KEY = "<primary key of your Collections subscription>"; node scripts/momo-sandbox.mjs
+ * With --cases it only tries what MTN's test numbers answer (refused, cancelled, run out, slow) and changes nothing.
  * Copies the settings for Render to the clipboard, so the keys never stay on the screen. Do not commit or share them.
  */
 import { execFileSync } from 'node:child_process';
@@ -37,6 +38,22 @@ await call('Creating the API user', 'POST', '/v1_0/apiuser', { 'x-reference-id':
 const { apiKey } = await call('Creating the API key', 'POST', `/v1_0/apiuser/${user}/apikey`);
 const { access_token: token } = await call('Getting a token', 'POST', '/collection/token/', { authorization: `Basic ${Buffer.from(`${user}:${apiKey}`).toString('base64')}` });
 const auth = { authorization: `Bearer ${token}`, 'x-target-environment': 'sandbox' };
+if (process.argv.includes('--cases')) {
+  // MTN's own test numbers. What each one answers has changed before, so the answers are shown, not assumed.
+  const phones = { 'Any other number': '250780000003', 46733123450: '46733123450', 46733123451: '46733123451', 46733123452: '46733123452', 46733123453: '46733123453', 46733123454: '46733123454' };
+  const seen = await Promise.all(Object.entries(phones).map(async ([name, partyId]) => {
+    const id = randomUUID();
+    await call(name, 'POST', '/collection/v1_0/requesttopay', { ...auth, 'x-reference-id': id }, { amount: '1000', currency: 'EUR', externalId: id, payer: { partyIdType: 'MSISDN', partyId }, payerMessage: 'PointMe test', payeeNote: 'PointMe test' });
+    let r = { status: 'PENDING' };
+    for (let i = 0; i < 10 && r.status === 'PENDING'; i++) { await pause(2000); r = await call(name, 'GET', `/collection/v1_0/requesttopay/${id}`, auth); }
+    return [name, r.status, typeof r.reason === 'string' ? r.reason : r.reason?.code ?? ''];
+  }));
+  for (const [name, status, reason] of seen) console.log(`${name.padEnd(18)} ${status} ${reason}`);
+  const statuses = seen.map(([, s]) => s);
+  const known = statuses.every((s) => ['SUCCESSFUL', 'FAILED', 'PENDING'].includes(s));
+  console.log(known && statuses.includes('SUCCESSFUL') && statuses.includes('FAILED') ? 'PointMe understands every answer.' : 'Something new: send me this list. It holds no secret.');
+  process.exit(0);
+}
 const pay = randomUUID();
 await call('Asking for a payment', 'POST', '/collection/v1_0/requesttopay', { ...auth, 'x-reference-id': pay }, { amount: '1000', currency: 'EUR', externalId: pay, payer: { partyIdType: 'MSISDN', partyId: '250780000003' }, payerMessage: 'PointMe test', payeeNote: 'PointMe test' });
 let status = 'PENDING';

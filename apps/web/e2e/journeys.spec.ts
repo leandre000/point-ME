@@ -16,7 +16,11 @@ async function look(page: Page, name: string) {
   // An offer that has just arrived fades in. Colours are measured once it is there.
   await page.waitForFunction(() => ![...document.querySelectorAll('[style*=opacity]')].some((e) => getComputedStyle(e).opacity !== '1'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+  // As tall as the page itself, so the bars that stay in place cover nothing and every button is measured whole.
+  const size = page.viewportSize()!; const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+  if (tall > size.height && !await page.locator('dialog[open]').count()) await page.setViewportSize({ width: size.width, height: tall });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('.maplibregl-map').analyze();
+  await page.setViewportSize(size);
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), name).toEqual([]);
   await page.screenshot({ path: `screens/${name}.png`, fullPage: true });
 }
@@ -33,6 +37,7 @@ async function person(browser: Browser, phone: string, name: string, viewport = 
   const page = await context.newPage();
   page.on('dialog', (d) => void d.accept());
   await page.goto('/login');
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Email address').fill(mail(phone));
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('6-digit code').fill(CODE);
@@ -76,7 +81,7 @@ async function postJob(page: Page, words: string): Promise<string> {
 
 for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) test(`public pages at ${size} width`, async ({ page }) => {
   await page.setViewportSize(viewport);
-  for (const path of ['/', '/login', '/plan', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/security', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
+  for (const path of ['/', '/login', '/plan', '/gold', '/privacy', '/terms', '/get', '/help', '/contact', '/delete-account', '/security', '/nothing-here']) { await page.goto(path); await look(page, `public${path.replace('/', '-')}-${size}`); }
 });
 
 test('public pages: what is typed never goes into the address, also before the script has loaded', async ({ browser }) => {
@@ -160,7 +165,7 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
   await ask('There is smoke from the socket');
   await expect(chat.getByRole('link', { name: 'Call 112' })).toHaveAttribute('href', 'tel:112');
   await ask('What is the capital of France');
-  await expect(chat.getByText('I am not sure about that')).toBeVisible();
+  await expect(chat.getByText('I am not sure')).toBeVisible();
   await expect(chat.getByRole('link', { name: 'Contact support' }).last()).toHaveAttribute('href', '/contact');
   await ask('How much is a plumber?');
   await expect(chat.getByText('We cannot promise a price')).toBeVisible();
@@ -183,11 +188,18 @@ test('help assistant: fetched on the first tap, answers in three languages, puts
 test('ask Pim: one button after sign-in, away from forms, fitting questions, and a person when asked', async ({ browser }) => {
   test.setTimeout(120_000);
   const p = await person(browser, '+250788300008', 'Tom Target');
+  await becomeWorker(p); // Without a work profile /app/work leads to its long form, where the button steps aside.
   const open = p.getByRole('button', { name: 'Ask Pim' });
   await p.goto('/app/account');
   await expect(open).toBeVisible();
   await expect(p.getByRole('button', { name: 'Ask a question' })).toHaveCount(0);
   await look(p, 'ask-pim-button');
+  // On every page without a long form, also the ones with a search box or one short field, on a phone and on a wide screen.
+  for (const size of [PHONE, { width: 1280, height: 800 }]) {
+    await p.setViewportSize(size);
+    for (const path of ['/app', '/app/find?q=tap', '/app/work', '/app/alerts', '/app/account', '/app/account/settings', '/app/account/settings/display', '/app/account/privacy', '/app/account/requests', '/app/verify', '/app/invite']) { await p.goto(path); await expect(open, `${path} at ${size.width}`).toBeVisible(); }
+  }
+  await p.setViewportSize(PHONE);
   await p.goto('/app/new'); // A form: the button steps aside.
   await expect(p.locator('main form')).toBeVisible();
   await expect(open).toHaveCount(0);
@@ -206,6 +218,10 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   await ask('I lost my phone');
   await expect(chat.getByText('The lost phone is signed out at once', { exact: false })).toBeVisible();
   await look(p, 'ask-pim-answer');
+  // A few words after an answer are understood from it, and an unclear question gets close ones.
+  await ask('how can I make money here'); await ask('how much?');
+  await expect(chat.getByText('Your first two finished jobs are free.', { exact: false })).toBeVisible();
+  await ask('xyzzy'); await expect(chat.getByText('I am not sure about that', { exact: false })).toBeVisible();
 
   // The conversation goes along only after the person ticks the box.
   let sent = '';
@@ -216,10 +232,23 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   await chat.getByRole('checkbox', { name: 'Send this conversation too' }).check();
   await look(p, 'ask-pim-person');
   await chat.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(chat.getByText(/We have your request: PM-\d{4}/)).toBeVisible();
+  await expect(chat.getByText(/We received it. Your number: PM-\d{4}/)).toBeVisible();
   expect(JSON.parse(sent)).toMatchObject({ topic: 'safety', message: expect.stringContaining('- I lost my phone') as unknown });
-  await chat.getByRole('link', { name: 'My requests' }).click();
+  await chat.getByRole('link', { name: 'View my request' }).click();
   await expect(p.getByText('Please help me sign out everywhere.')).toBeVisible();
+
+  // A complaint: a kind word, three questions, and a number. No promise of money.
+  await p.goto('/app/account'); await open.click(); await ask('the plumber never showed up');
+  await expect(chat.getByText('I am sorry this happened', { exact: false })).toBeVisible();
+  const other = chat.getByRole('button', { name: 'Something else' }); if (await other.isVisible()) await other.click();
+  await chat.getByLabel('What happened?').fill('He said nine, and nobody came all day.'); await chat.getByRole('button', { name: 'Continue' }).click();
+  await chat.getByRole('button', { name: 'PointMe hears both of us' }).click();
+  await expect(chat.getByText('They hear both sides before they decide anything', { exact: false })).toBeVisible();
+  await look(p, 'ask-pim-complaint');
+  await chat.getByRole('button', { name: 'Send to our team' }).click();
+  await expect(chat.getByText(/We received it. Your number: PM-\d{4}/)).toBeVisible();
+  expect(JSON.parse(sent)).toMatchObject({ message: expect.stringContaining('nobody came all day') as unknown });
+  await chat.getByRole('link', { name: 'View my request' }).click(); await expect(p).toHaveURL(/requests/);
 });
 
 test('earnings and level: one next step at first, then the money by day, the jobs behind it and a checklist', async ({ browser }) => {
@@ -323,7 +352,7 @@ test('work profile: built step by step, endorsed by a private link, opened to th
   }
 });
 
-test('invites: closed at first, then a code is used, a first job gives points, and points become free days', async ({ browser }) => {
+test('invites: closed at first, then a code is used, a first job counts, and Gold costs less', async ({ browser }) => {
   test.setTimeout(180_000);
   const id = (n: string) => value(`SELECT id FROM users WHERE "loginEmail" = '${mail(n)}'`);
   const ann = await person(browser, '+250788300008', 'Tom Target');
@@ -336,7 +365,10 @@ test('invites: closed at first, then a code is used, a first job gives points, a
     await boss.goto('/admin/invites');
     await expect(boss.getByText('Invites are off.', { exact: false })).toBeVisible();
     await boss.getByLabel('Invites are on').check();
-    await boss.getByLabel('Points for free days').fill('100');
+    await boss.getByLabel('Step 1: invites').fill('12'); // More than step 2 asks for.
+    await expect(boss.getByText('Each step must ask for more', { exact: false })).toBeVisible();
+    await expect(boss.getByRole('button', { name: 'Save the rules' })).toBeDisabled();
+    await boss.getByLabel('Step 1: invites').fill('2');
     await boss.getByLabel('Reason, for the permanent record').fill('Browser test');
     await boss.getByRole('button', { name: 'Save the rules' }).click();
     await expect(boss.getByText('Invites are on. Every', { exact: false })).toBeVisible();
@@ -345,6 +377,7 @@ test('invites: closed at first, then a code is used, a first job gives points, a
     await ann.reload();
     await ann.getByRole('link', { name: 'Invite friends' }).click();
     await expect(ann.getByText('Nobody yet.', { exact: false })).toBeVisible();
+    await expect(ann.getByText('2 more invites for 5% off PointMe Gold')).toBeVisible();
     await look(ann, 'invite-empty');
     const code = value(`SELECT "inviteCode" FROM users WHERE id = '${id('8')}'`);
     const guest = await (await browser.newContext({ viewport: PHONE, locale: 'en' })).newPage();
@@ -353,6 +386,7 @@ test('invites: closed at first, then a code is used, a first job gives points, a
     await look(guest, 'invite-welcome');
     sql(`UPDATE users SET "createdAt" = now() WHERE "loginEmail" = '${mail('6')}'; DELETE FROM otp_codes WHERE phone = '${mail('6')}'`);
     await guest.getByRole('link', { name: 'Join PointMe' }).click();
+    await guest.getByRole('button', { name: 'Email me a code' }).click();
     await guest.getByLabel('Email address').fill(mail('6'));
     await guest.getByRole('button', { name: 'Send code' }).click();
     await guest.getByLabel('6-digit code').fill(CODE);
@@ -377,15 +411,19 @@ test('invites: closed at first, then a code is used, a first job gives points, a
     await ann.goto('/app/alerts');
     await ann.getByRole('link', { name: /Someone you invited finished a first job/ }).first().click();
     await expect(ann).toHaveURL(/\/app\/invite/);
-    await expect(ann.getByText('Bronze', { exact: true })).toBeVisible();
-    await expect(ann.getByText('After you finish a job with a worker, you can give them free days.')).toBeVisible();
-    await look(ann, 'invite-points');
-    await becomeWorker(ann);
-    await ann.goto('/app/invite');
-    await ann.getByRole('button', { name: 'Use 100 points for me' }).click();
-    await expect(ann.getByText('Done. The free days are added.')).toBeVisible();
-    await expect(ann.getByText('Free days you got: 7')).toBeVisible();
-    await look(ann, 'invite-days');
+    await expect(ann.getByText('1 more invite for 5% off PointMe Gold')).toBeVisible();
+    await look(ann, 'invite-counted');
+    sql(`INSERT INTO invites ("inviterId", "invitedId", state, "decidedAt") VALUES ('${id('8')}', '${id('9')}', 'done', now())`);
+    await ann.reload();
+    await expect(ann.getByText('You get 5% off your next month of PointMe Gold.')).toBeVisible();
+    await expect(ann.getByText('8 more invites for 10% off PointMe Gold')).toBeVisible();
+    await look(ann, 'invite-discount');
+    await ann.getByRole('link', { name: 'PointMe Gold', exact: true }).last().click();
+    await expect(ann.getByText('5% off, because of the people you invited')).toBeVisible();
+    await expect(ann.getByText('RWF 9,500')).toBeVisible();
+    await look(ann, 'gold-discount');
+    await ann.getByRole('link', { name: 'Invite friends and pay less for Gold' }).click();
+    await expect(ann).toHaveURL(/\/app\/invite/);
   } finally {
     sql(`TRUNCATE point_entries, invites, invite_rules; DELETE FROM jobs WHERE title = 'Invite test job'; DELETE FROM subscriptions WHERE "userId" = '${id('8')}'; DELETE FROM worker_profiles WHERE "userId" = '${id('8')}'`);
     role('9', 'member');
@@ -536,7 +574,15 @@ test('get verified: a worker asks for a time, staff agree a place, and the check
   await becomeWorker(w);
   const boss = await person(browser, '+250788300009', 'Bea Boss', DESK);
   role('9', 'super');
+  const asker = await person(browser, '0780000002', 'Aline Client');
+  const wanted = await postJob(asker, 'My sink is leaking');
   try {
+    // An offer that would be refused is never asked for: the way to get checked stands in its place.
+    await w.goto(wanted);
+    await expect(w.getByRole('main').getByRole('link', { name: 'Get verified' }).first()).toBeVisible();
+    await expect(w.getByRole('button', { name: 'Send offer' })).toHaveCount(0);
+    await look(w, 'job-needs-id');
+    sql(`UPDATE jobs SET status = 'cancelled' WHERE title = 'My sink is leaking'`); // Out of the way of the next journeys.
     await w.goto('/app/work');
     await expect(w.getByText('Before you can send offers for Plumbing', { exact: false })).toBeVisible();
     await w.getByRole('link', { name: 'Get verified' }).click();
@@ -591,7 +637,7 @@ test('get verified: a worker asks for a time, staff agree a place, and the check
 });
 
 test('support: a visitor writes without an account, staff answer, and a member finds the answer', async ({ browser, page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.setViewportSize(PHONE);
   await page.goto('/help?lang=en');
   await page.getByLabel('Search help').fill('Mobile Money');
@@ -615,7 +661,7 @@ test('support: a visitor writes without an account, staff answer, and a member f
   await look(page, 'contact-offline');
   await page.unroute('**/api/support');
   await page.getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByRole('heading', { name: /We have your request: PM-\d{4}/ })).toBeFocused();
+  await expect(page.getByRole('heading', { name: /We received it. Your number: PM-\d{4}/ })).toBeFocused();
   await look(page, 'contact-sent');
 
   const member = await person(browser, '+250788300006', 'Mia Member');
@@ -625,8 +671,10 @@ test('support: a visitor writes without an account, staff answer, and a member f
   await member.getByRole('main').getByRole('link', { name: 'Contact support' }).click();
   await expect(member.getByLabel('Email for our answer')).toHaveValue(mail('6'));
   await write(member, 'How do I change my name?', mail('6'));
-  await member.getByRole('link', { name: 'My requests' }).click();
+  await member.getByRole('link', { name: 'View my request' }).click();
+  await expect(member).toHaveURL(/\/requests\/\d+$/);
   await expect(member.getByText('How do I change my name?')).toBeVisible();
+  await look(member, 'request');
 
   const staff = await person(browser, '+250788300007', 'Sam Staff', DESK);
   await staff.goto('/admin/support');
@@ -655,21 +703,58 @@ test('support: a visitor writes without an account, staff answer, and a member f
   await box.getByLabel('Reason, for the permanent record').fill('Answered');
   await box.getByRole('button', { name: 'Mark as solved' }).click();
   await expect(staff.getByRole('button', { name: 'Open again' })).toBeVisible();
-  sql(`UPDATE users SET "isAdmin" = false WHERE "loginEmail" = '${mail('7')}'`);
 
+  // The list tells one request from another, and keeps what was written to itself.
+  await member.goto('/app/account/requests');
+  await expect(member.getByText('New answer')).toBeVisible();
+  await expect(member.getByText('How do I change my name?')).toHaveCount(0);
+  await look(member, 'requests');
+  const number = (await member.getByRole('main').getByText(/^PM-\d+$/).innerText()).slice(3);
+  await member.getByRole('searchbox', { name: 'Search by number' }).fill('99999999');
+  await expect(member.getByText('No request like that.')).toBeVisible();
+  await member.getByRole('searchbox', { name: 'Search by number' }).fill(`pm ${Number(number)}`);
+  await expect(member.getByRole('link', { name: new RegExp(`PM-${number}`) })).toBeVisible();
   await member.goto('/app/alerts');
   await member.getByRole('link', { name: /PointMe answered your request PM-/ }).click();
+  await expect(member).toHaveURL(new RegExp(`/requests/${Number(number)}$`));
   await expect(member.getByText('Open Account, then Edit profile.')).toBeVisible();
   await expect(member.getByText('Checked the account.')).toHaveCount(0);
   await expect(member.getByText('Solved')).toBeVisible();
   await member.getByRole('button', { name: 'Write again' }).click();
-  await look(member, 'requests');
   await member.getByLabel('Your message').fill('Thank you, it worked.');
   await member.getByRole('button', { name: 'Send' }).click();
   await expect(member.getByText('We are working on it')).toBeVisible();
+  // Asks first, then it is cancelled for both sides. The number stays.
+  await member.getByRole('button', { name: 'Cancel this request' }).click();
+  const ask = member.getByRole('dialog');
+  await look(member, 'request-cancel');
+  await ask.getByRole('button', { name: 'Keep it' }).click();
+  await expect(member.getByText('We are working on it')).toBeVisible();
+  await member.getByRole('button', { name: 'Cancel this request' }).click();
+  await ask.getByRole('button', { name: 'Cancel this request' }).click();
+  await expect(member.getByText('Cancelled', { exact: true })).toBeVisible();
+  await expect(member.getByRole('button', { name: 'Cancel this request' })).toHaveCount(0);
+  await member.getByRole('link', { name: 'My requests' }).first().click();
+  await expect(member.getByText('New answer')).toHaveCount(0);
+  await member.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(member.getByText('No request like that.')).toBeVisible();
+  await member.getByRole('button', { name: 'Cancelled' }).click();
+  await expect(member.getByRole('link', { name: new RegExp(`PM-${number}`) })).toBeVisible();
+  await staff.goto('/admin/support');
+  await staff.getByRole('button', { name: 'Cancelled' }).click();
+  await staff.getByRole('button', { name: /Thank you, it worked/ }).click();
+  await expect(staff.getByText('The person cancelled this request.', { exact: false })).toBeVisible();
+  await look(staff, 'support-cancelled');
+  // Somebody else's number looks like one that does not exist.
+  const other = await person(browser, '+250788300005', 'Olga Other');
+  await other.goto(`/app/account/requests/${Number(number)}`);
+  await expect(other.getByRole('main').getByRole('alert')).toContainText('We could not find that.');
+  await expect(other.getByText('How do I change my name?')).toHaveCount(0);
+  sql(`UPDATE users SET "isAdmin" = false WHERE "loginEmail" = '${mail('7')}'`);
 });
 
-const role = (phone: string, to: string) => sql(`UPDATE users SET role = '${to}', "isAdmin" = ${to === 'admin' || to === 'super'} WHERE "loginEmail" = '${mail(phone)}'`);
+/** A super admin made here has already opened the staff pages. The journey "staff actions" goes through that door itself. */
+const role = (phone: string, to: string) => sql(`UPDATE users SET role = '${to}', "isAdmin" = ${to === 'admin' || to === 'super'} WHERE "loginEmail" = '${mail(phone)}'; UPDATE refresh_tokens SET "staffAt" = now() WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail(phone)}')`);
 test('staff pages: each role sees its own, on a phone and a wide screen', async ({ browser }) => {
   test.setTimeout(150_000);
   const boss = await person(browser, '+250788300007', 'Sam Staff', DESK);
@@ -679,11 +764,11 @@ test('staff pages: each role sees its own, on a phone and a wide screen', async 
   await expect(nav.getByRole('link')).toHaveText(['Today', 'Support', 'People', 'Jobs', 'Services', 'My account']);
   role('7', 'super');
   await boss.reload();
-  await expect(nav.getByRole('link')).toHaveCount(14);
+  await expect(nav.getByRole('link')).toHaveCount(15);
   // Staff never land on the pages for clients and workers.
   for (const path of ['/app', '/app/work', '/app/new', '/app/find']) { await boss.goto(path); await expect(boss, path).toHaveURL(/\/admin$/); }
   await boss.goto('/app/account');
-  await expect(boss.getByRole('navigation', { name: 'PointMe' }).getByRole('link')).toHaveText(['Dashboard', /^Alerts/, 'Your account']);
+  await expect(boss.getByRole('navigation', { name: 'PointMe' }).getByRole('link')).toHaveText(['Dashboard', /^Alerts/, /Account$/]);
   await expect(boss.getByRole('link', { name: 'Offer your skills' })).toHaveCount(0);
   await expect(boss.getByRole('button', { name: 'Ask Pim' })).toHaveCount(0);
   await look(boss, 'staff-account');
@@ -732,12 +817,35 @@ test('staff actions: a suspension needs a reason and a recent sign-in, and works
   await box.getByRole('button', { name: 'Suspend' }).click();
   await expect(box.getByRole('alert')).toHaveText('For your safety, sign in again to do this.');
   await box.getByRole('button', { name: 'Sign in again' }).click();
+  await boss.getByRole('button', { name: 'Email me a code' }).click();
   await boss.getByLabel('Email address').fill(mail('9'));
   sql(`DELETE FROM otp_codes WHERE phone = '${mail('9')}'`);
   await boss.getByRole('button', { name: 'Send code' }).click();
   await boss.getByLabel('6-digit code').fill(CODE);
   await boss.getByRole('button', { name: 'Sign in' }).click();
+  // Signed in, but the staff pages want their own password. The first time it is chosen here, after a code.
+  await expect(boss.getByRole('heading', { name: 'Choose your staff password' })).toBeVisible();
+  await expect(boss.getByRole('navigation', { name: 'Staff pages' })).toHaveCount(0);
+  await look(boss, 'staff-door-new');
+  await boss.getByLabel('New password').fill('blue goats 9');
+  await boss.getByRole('button', { name: 'Send code' }).click();
+  await expect(boss.getByRole('alert').first()).toHaveText('A super admin needs at least 14 characters.');
+  await boss.getByLabel('New password').fill('blue goats walk home');
+  sql(`DELETE FROM otp_codes WHERE phone = '${mail('9')}'`);
+  await boss.getByRole('button', { name: 'Send code' }).click();
+  await boss.getByLabel(/^6-digit code/).fill(CODE);
+  await boss.getByRole('button', { name: 'Confirm' }).click();
   await expect(boss.getByRole('heading', { name: 'Tom Target' })).toBeVisible(); // Back where they were.
+  // Later the door is shut again. This browser is known, so the password is enough.
+  sql(`UPDATE refresh_tokens SET "staffAt" = NULL WHERE "userId" = (SELECT id FROM users WHERE "loginEmail" = '${mail('9')}')`);
+  await boss.reload();
+  await boss.getByLabel('Password', { exact: true }).fill('not the right one');
+  await boss.getByRole('button', { name: 'Open' }).click();
+  await expect(boss.getByRole('alert').first()).toBeVisible();
+  await look(boss, 'staff-door');
+  await boss.getByLabel('Password', { exact: true }).fill('blue goats walk home');
+  await boss.getByRole('button', { name: 'Open' }).click();
+  await expect(boss.getByRole('heading', { name: 'Tom Target' })).toBeVisible();
   await boss.getByRole('button', { name: 'Suspend' }).click();
   await box.getByLabel('Reason, for the permanent record').fill('Browser test');
   await box.getByRole('button', { name: 'Suspend' }).click();
@@ -772,6 +880,7 @@ test('an error on a page reaches staff, without what the person wrote', async ({
 test('a sleeping server: a note explains the wait, and what was typed stays', async ({ page }) => {
   await page.route('**/api/auth/**', async (route) => { await new Promise((r) => { setTimeout(r, 6000); }); await route.fulfill({ status: 502, json: { code: 'API_DOWN', message: '' } }); });
   await page.goto('/login?lang=en');
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Email address').fill('someone@pointme.test');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByText('PointMe is waking up. This can take a minute.')).toBeVisible();
@@ -784,8 +893,9 @@ test('a slow phone: what is typed before the page is ready stays, and the button
   await page.route('**/_next/static/**/*.js', async (route) => { await new Promise((r) => { setTimeout(r, 3000); }); await route.continue(); });
   await page.goto('/login?lang=en', { waitUntil: 'commit' });
   await page.getByLabel('Email address').fill('early@pointme.test');
-  await expect(page.getByRole('button', { name: 'Send code' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Send code' })).toBeEnabled({ timeout: 20_000 });
+  for (const name of ['Sign in', 'Email me a code']) await expect(page.getByRole('button', { name })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await expect(page.getByLabel('Email address')).toHaveValue('early@pointme.test');
   const sent = page.waitForRequest('**/api/auth/otp');
   await page.getByRole('button', { name: 'Send code' }).click();
@@ -799,6 +909,7 @@ test('a slow phone: what is typed before the page is ready stays, and the button
 test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Email address').fill('stranger@example.com');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.locator('p[role=alert]')).toBeVisible();
@@ -831,15 +942,9 @@ test('client, worker and staff: from request to review, then a report', async ({
   await expect(worker.getByRole('heading', { name: /pipe/i })).toBeVisible();
   await look(worker, 'worker-feed');
   await worker.getByRole('button', { name: 'Send offer' }).click();
-  // Materials are part of the price, so they can never be the whole of it.
-  await worker.getByLabel(/^Materials in this price/).fill('900000');
-  await expect(worker.getByText('Materials must cost less than the whole price.')).toBeVisible();
-  await expect(worker.getByRole('button', { name: 'Send offer' })).toBeDisabled();
-  await worker.getByLabel(/^Materials in this price/).fill('500');
-  await look(worker, 'worker-offer');
-  await worker.getByRole('button', { name: 'Send offer' }).click();
-  // Plumbing needs a checked ID (FR-23), so the first try is refused until staff confirm it.
-  await expect(worker.locator('form p[role=alert]')).toBeVisible();
+  // Plumbing needs a checked ID (FR-23), so the way to get checked stands where the form will be.
+  await expect(worker.getByRole('listitem').getByRole('link', { name: 'Get verified' })).toBeVisible();
+  await expect(worker.getByLabel(/^Materials in this price/)).toHaveCount(0);
   const staff = await person(browser, '0780000001', 'Staff Member', DESK);
   sql(`UPDATE users SET "isAdmin" = true WHERE "loginEmail" = '${mail('1')}'`);
   await staff.goto('/admin/workers');
@@ -847,6 +952,14 @@ test('client, worker and staff: from request to review, then a report', async ({
   await staff.getByRole('dialog').getByLabel('Reason, for the permanent record').fill('Met at the market');
   await staff.getByRole('dialog').getByRole('button', { name: 'ID checked' }).click();
   await expect(staff.getByText('Nobody waiting.')).toBeVisible();
+  await worker.reload();
+  await worker.getByRole('button', { name: 'Send offer' }).click();
+  // Materials are part of the price, so they can never be the whole of it.
+  await worker.getByLabel(/^Materials in this price/).fill('900000');
+  await expect(worker.getByText('Materials must cost less than the whole price.')).toBeVisible();
+  await expect(worker.getByRole('button', { name: 'Send offer' })).toBeDisabled();
+  await worker.getByLabel(/^Materials in this price/).fill('500');
+  await look(worker, 'worker-offer');
   await worker.getByRole('button', { name: 'Send offer' }).click();
   await expect(worker.getByText('Your offer is with the client.')).toBeVisible();
 
@@ -977,6 +1090,58 @@ test('paywall: free jobs used, a declined payment gives nothing, a paid plan ope
   await expect(paid.getByRole('link', { name: 'Choose a plan to send more offers' })).toHaveCount(0);
 });
 
+test('Gold: the exact result before paying, a refused and an approved payment, the badge, and what the super admin sees', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto('/gold');
+  await expect(visitor.getByText('RWF 10,000')).toBeVisible();
+  await expect(visitor.getByText('Asking for help stays free', { exact: false })).toBeVisible();
+  await expect(visitor.getByRole('main').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?next=/gold');
+
+  const no = await person(browser, '+250788300009', 'Bea Boss', DESK);
+  await no.goto('/gold');
+  await no.getByRole('button', { name: 'Pay (test, no real money)' }).click();
+  await expect(no.getByText('The payment did not go through. Nothing was added.')).toBeVisible();
+
+  const g = await person(browser, '0780000004', 'Marie Paid');
+  await becomeWorker(g);
+  await g.goto('/plan');
+  await g.getByRole('button', { name: 'Pay (test, no real money)' }).last().click();
+  await expect(g.getByText(/^Plan active until/).first()).toBeVisible();
+  await g.goto('/app/account');
+  await g.getByRole('link', { name: 'PointMe Gold' }).click();
+  await expect(g).toHaveURL(/\/gold$/);
+  await expect(g.getByText(/Plan days that wait until Gold ends: \d+\./)).toBeVisible();
+  await look(g, 'gold-before');
+  await g.getByRole('button', { name: 'Pay (test, no real money)' }).click();
+  await expect(g.getByText('Thank you. You are a Gold member until', { exact: false })).toBeVisible();
+  await look(g, 'gold-paid');
+  await g.goto('/app/account');
+  await expect(g.getByText('Gold member', { exact: true })).toBeVisible();
+  await look(g, 'gold-account');
+  const id = value(`SELECT id FROM users WHERE "loginEmail" = '${mail('4')}'`);
+  await no.goto(`/app/people/${id}`);
+  await expect(no.getByText('It is not an ID check and not a skill level.', { exact: false })).toBeVisible();
+  await look(no, 'gold-profile-desktop');
+  try {
+    role('9', 'super');
+    await no.goto('/admin/gold');
+    await expect(no.getByRole('cell', { name: 'Marie Paid' }).or(no.getByText('Marie Paid')).first()).toBeVisible();
+    await no.getByLabel('Price for 30 days, in RWF').fill('12000');
+    await no.getByLabel('Reason, for the permanent record').fill('Trying another price in the test');
+    await no.getByRole('button', { name: 'Save' }).click();
+    await visitor.reload();
+    await expect(visitor.getByText('RWF 12,000')).toBeVisible();
+    await no.getByLabel('Gold can be bought').uncheck();
+    await no.getByLabel('Reason, for the permanent record').fill('Closing it in the test');
+    await no.getByRole('button', { name: 'Save' }).click();
+    await expect(no.getByText('Gold is off.', { exact: false })).toBeVisible();
+    await look(no, 'staff-gold');
+    await visitor.reload();
+    await expect(visitor.getByText('Gold cannot be bought now.', { exact: false })).toBeVisible();
+  } finally { role('9', 'member'); sql('DELETE FROM gold_rules; UPDATE users SET "goldEndsAt" = NULL'); } // Later journeys expect every worker to hear about a job at once.
+});
+
 test('offline: the page says so and keeps what was typed', async ({ browser }) => {
   const client = await person(browser, '0780000006', 'Offline Client');
   await client.goto('/app/new');
@@ -1039,6 +1204,7 @@ test('join by email: correct the address, ask for a new code, paste it, then add
   await page.setViewportSize(PHONE);
   await page.goto('/login?next=/app/new');
   await look(page, 'login-email');
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Email address').fill('person8@pointme.test');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByText(/^You can ask for a new code in \d+ s$/)).toBeVisible();
@@ -1065,6 +1231,57 @@ test('join by email: correct the address, ask for a new code, paste it, then add
   await page.goto('/app/account/settings');
   await expect(page.getByText('email@pointme.test').first()).toBeVisible();
   await look(page, 'account-ways-in');
+});
+
+test('passwords: join with one, sign in, forget it, choose another, and change it in Settings', async ({ page }) => {
+  test.setTimeout(120_000);
+  const fresh = () => sql(`DELETE FROM otp_codes WHERE phone = 'email@pointme.test'; DELETE FROM password_tries`);
+  const enter = async (password: string) => { await page.getByLabel('Email address').fill('email@pointme.test'); await page.getByLabel('Password', { exact: true }).fill(password); await page.getByRole('button', { name: 'Sign in' }).click(); };
+  const code = async (button: string) => { await page.getByLabel('6-digit code').fill(CODE); await page.getByRole('button', { name: button }).click(); };
+  sql(`DELETE FROM users WHERE "loginEmail" = 'email@pointme.test'`); fresh();
+  await page.setViewportSize(PHONE);
+  await page.goto('/login?lang=en&next=/app/alerts');
+  await look(page, 'login-password');
+  await enter('quiet hens 7');
+  await expect(page.locator('p[role=alert]')).toHaveText('The email address or the password is not right.');
+  await page.getByRole('button', { name: 'New here? Make an account' }).click();
+  await expect(page.getByLabel('Email address')).toHaveValue('email@pointme.test'); // Not typed twice.
+  await page.getByLabel('Password', { exact: true }).fill('password123');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(page.locator('p[role=alert]')).toHaveText('That password is easy to guess. Choose another one.');
+  await page.getByRole('button', { name: 'Show the password' }).click();
+  await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
+  await look(page, 'login-join');
+  await page.getByLabel('Password', { exact: true }).fill('quiet hens 7');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await code('Make my account');
+  await page.getByLabel('Your name').fill('Diane Email');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/app\/alerts/);
+  // The language is saved a moment after the page opens. Without it the next visit starts in Kinyarwanda.
+  await expect.poll(() => value(`SELECT locale FROM users WHERE "loginEmail" = 'email@pointme.test'`)).toBe('en');
+  await page.goto('about:blank'); await page.context().clearCookies(); await page.goto('/app/account/settings'); // They come back to the page they wanted.
+  await enter('quiet hens 7');
+  await expect(page).toHaveURL(/\/app\/account\/settings/);
+  // A change ends the other sessions, not this one.
+  fresh(); await page.getByRole('button', { name: 'Change: Password' }).click();
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('New password').fill('a wet road home');
+  await look(page, 'account-password');
+  await code('Save password');
+  await expect(page.getByText('Password saved. Your other devices are signed out.')).toBeVisible();
+  await page.context().clearCookies(); await page.goto('/login?lang=en');
+  await enter('quiet hens 7'); await expect(page.locator('p[role=alert]')).toBeVisible();
+  fresh(); await page.getByRole('button', { name: 'Forgot password?' }).click();
+  await look(page, 'login-forgot');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('New password').fill('three brown cows');
+  await look(page, 'login-forgot-code');
+  await code('Save password');
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto('about:blank'); // The page would notice that the cookies are gone, and go to the sign-in by itself at the same moment.
+  await page.context().clearCookies(); await page.goto('/login?lang=en');
+  await enter('three brown cows'); await expect(page).toHaveURL(/\/app$/);
 });
 
 test('Google: the button leads to Google, and an answer this browser did not ask for is refused', async ({ page }) => {
@@ -1121,7 +1338,7 @@ test('any service: search, an honest answer when nobody is near, and an alert wh
 test('account: profile, photo, alerts, devices, blocking, privacy and my data', async ({ browser }) => {
   test.setTimeout(120_000);
   const me = await person(browser, '0780000000', 'Keza Account');
-  await me.getByRole('link', { name: 'Your account' }).click();
+  await me.getByRole('navigation', { name: 'PointMe', exact: true }).getByRole('link', { name: 'Account' }).click();
   await look(me, 'account');
   await me.getByRole('link', { name: 'Your profile' }).click();
   await me.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(await picture(me), 'base64') });
@@ -1186,24 +1403,87 @@ test('account: profile, photo, alerts, devices, blocking, privacy and my data', 
   await expect(me).toHaveURL(`${SITE}/`);
 });
 
-test('appearance: White first, also on a dark phone, then Green and Dark, readable everywhere and right from the first byte', async ({ browser }) => {
+test('navigation: one bar on every page, one tab for each, every link leads somewhere, and leaving asks first', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const me = await person(browser, '0780000006', 'Nadia Nav');
+  await becomeWorker(me);
+  const own = await me.evaluate(async () => (await (await fetch('/api/me')).json() as { id: string }).id);
+  const job = await me.evaluate(async () => (await (await fetch('/api/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ category: 'plumbing', title: 'Navigation job', description: 'A tap', urgency: 'today', suggestedPrice: 5000, lat: -1.9366, lng: 30.1301, area: 'Remera' }) })).json() as { id?: string }).id);
+  expect(job, 'a job to look at').toBeTruthy();
+  const pages: Array<[string, string]> = [['/app', 'Home'], ['/app/new', 'Home'], ['/app/find?q=tap', 'Home'], [`/app/people/${own}`, 'Home'], ['/app/work', 'Jobs'], [`/app/jobs/${job}`, 'Jobs'], ['/app/alerts', 'Alerts'], ['/app/account', 'Account'], ['/app/account/profile', 'Account'], ['/app/account/settings', 'Account'], ['/app/account/settings/display', 'Account'], ['/app/account/privacy', 'Account'], ['/app/account/requests', 'Account'], ['/app/work/profile', 'Account'], ['/app/work/details', 'Account'], ['/app/verify', 'Account'], ['/app/invite', 'Account'], ['/plan', 'Account']];
+  const found = new Map<string, string>();
+  /** What sticks out on the right, by name, so a failure says what to repair. */
+  const wide = () => me.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => `${e.tagName} ${e.className} ${(e.textContent ?? '').slice(0, 30)}`).slice(0, 5));
+  for (const [path, tab] of pages) {
+    await me.setViewportSize(PHONE); await me.goto(path);
+    const nav = me.getByRole('navigation', { name: 'PointMe', exact: true });
+    await expect(nav.locator('[aria-current]'), path).toHaveCount(1); await expect(nav.locator('[aria-current]'), path).toContainText(tab);
+    await expect(me.getByRole('heading', { level: 1 }).or(me.locator('main h2')).first(), path).toBeVisible();
+    for (const [width, height] of [[320, 640], [360, 740], [768, 1024], [1024, 768], [1280, 800]] as const) {
+      await me.setViewportSize({ width, height }); await expect.poll(wide, `${path} at ${width}`).toEqual([]);
+      const bar = (await me.locator('header').boundingBox())!; expect(bar.height, `${path} at ${width}`).toBeLessThanOrEqual(60); expect(bar.width).toBe(width);
+      const box = (await nav.boundingBox())!; if (width < 768) expect(Math.round(box.y + box.height), `the tabs are at the bottom at ${width}`).toBe(height); else expect(box.y).toBeGreaterThanOrEqual(bar.y - 1);
+    }
+    // Twice the text size, as a person with weak eyes sets it.
+    await me.setViewportSize(PHONE); await me.addStyleTag({ content: 'html{font-size:200%}' }); await expect.poll(wide, `${path} with large text`).toEqual([]); // The page needs a moment to notice its new width.
+    for (const href of await me.locator('a[href^="/"]').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))) if (!found.has(href)) found.set(href, path);
+  }
+  const dead: string[] = [];
+  for (const [href, from] of found) {
+    let r = await me.request.get(href, { maxRedirects: 0 }); const next = r.headers()['location'];
+    if (next && new URL(next, SITE).origin === SITE) r = await me.request.get(next, { maxRedirects: 3 }); // Google is where the redirect to another site leads.
+    if (r.status() >= 400) dead.push(`${href} on ${from}: ${r.status()}`);
+  }
+  expect(dead).toEqual([]); expect(found.size).toBeGreaterThan(20);
+  // Back goes where the person came from, and leads somewhere too when a link opened the page.
+  await me.goto(`/app/jobs/${job}`); await me.getByRole('link', { name: 'Back', exact: true }).click(); await expect(me).toHaveURL(/\/app$/);
+  await me.getByRole('navigation', { name: 'PointMe', exact: true }).getByRole('link', { name: 'Alerts' }).click(); await expect(me).toHaveURL(/alerts$/);
+  await me.goto('/help'); await me.getByRole('banner').getByRole('link', { name: 'Home', exact: true }).click(); await expect(me).toHaveURL(/\/app$/); // Not "Sign in" for somebody who is.
+  await me.evaluate((x) => fetch(`/api/jobs/${x}/cancel`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }), job);
+  // Leaving asks first. Afterwards the wanted page is where the next sign-in ends.
+  await me.goto('/app/account'); await me.getByRole('button', { name: 'Sign out' }).click();
+  const ask = me.getByRole('dialog', { name: 'Sign out of PointMe?' }); await look(me, 'sign-out');
+  await ask.getByRole('button', { name: 'Cancel' }).click(); await expect(ask).toBeHidden(); await expect(me).toHaveURL(/account$/);
+  await me.getByRole('button', { name: 'Sign out' }).click(); await ask.getByRole('button', { name: 'Sign out' }).click(); await expect(me).toHaveURL(`${SITE}/`);
+  await me.goto('/app/account/settings/display'); await expect(me).toHaveURL(/\/login\?next=/);
+  await me.getByRole('button', { name: 'Email me a code' }).click();
+  await me.getByLabel('Email address').fill(mail('0780000006')); await me.getByRole('button', { name: 'Send code' }).click();
+  await me.getByLabel('6-digit code').fill(CODE); await me.getByRole('button', { name: 'Sign in' }).click(); await expect(me).toHaveURL(/settings\/display$/);
+});
+
+test('theme: White first, also on a dark phone, then Green and Dark, readable everywhere and right from the first byte', async ({ browser }) => {
   test.setTimeout(180_000);
   const me = await person(browser, '0780000000', 'Keza Account');
   const paint = () => me.evaluate(() => getComputedStyle(document.body).backgroundColor);
   // Someone new starts with White, whatever their phone is set to.
   await me.emulateMedia({ colorScheme: 'dark' }); await me.reload();
   await expect.poll(paint).toBe('rgb(255, 255, 255)');
+  const problems: string[] = [];
+  me.on('pageerror', (e) => problems.push(e.message)); me.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) problems.push(m.text()); });
+  const bar = (p = me) => p.evaluate(() => getComputedStyle(document.querySelector('header')!).backgroundColor);
   await me.goto('/app/account/settings');
-  await me.getByRole('button', { name: 'Dark', exact: true }).click();
-  await expect.poll(paint).toBe('rgb(22, 34, 29)');
-  // The colours come inside the page, so nothing has to run before they are right.
-  expect(await (await me.request.get('/app')).text()).toContain('--c-surface:#16221D');
-  // The same choice is in the account menu.
-  await me.goto('/app/account');
-  const menu = me.getByRole('group', { name: 'Appearance' });
-  await expect(menu.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
-  await menu.getByRole('button', { name: 'Green' }).click();
-  await expect.poll(paint).toBe('rgb(248, 253, 250)');
+  await me.getByRole('link', { name: 'Display' }).click();
+  const list = me.getByRole('group', { name: 'Theme' });
+  await expect(list.getByRole('radio', { name: 'White' })).toBeChecked();
+  const tab = await me.context().newPage(); await tab.goto('/app/account'); await expect(tab.getByRole('link', { name: 'Display White' })).toBeVisible();
+  // Without any connection the colours still change at once, here and in the other open page, and nothing is asked of the server.
+  await me.context().setOffline(true);
+  await list.getByRole('radio', { name: 'Dark' }).check();
+  expect(await paint()).toBe('rgb(22, 34, 29)');
+  await expect.poll(() => bar(tab)).toBe('rgb(22, 34, 29)');
+  await expect(tab.getByRole('link', { name: 'Display Dark' })).toBeVisible();
+  await me.context().setOffline(false);
+  // The next page comes in the right colours from its first byte. Only the name of the theme changes.
+  expect(await (await me.request.get('/app')).text()).toMatch(/<html[^>]*data-theme="dark"/);
+  // A slow connection holds back every answer of the server. The colours do not wait for it.
+  await me.route('**/*', async (r) => { await new Promise((done) => { setTimeout(done, 4000); }); await r.continue().catch(() => undefined); });
+  const before = Date.now(); await list.getByRole('radio', { name: 'Green' }).check();
+  expect(await bar()).toBe('rgb(11, 59, 46)'); expect(Date.now() - before).toBeLessThan(2000);
+  await me.unroute('**/*', undefined);
+  await me.reload(); await expect(list.getByRole('radio', { name: 'Green' })).toBeChecked(); expect(await bar()).toBe('rgb(11, 59, 46)');
+  // The back button brings an older page. It wears the new colours too.
+  await list.getByRole('radio', { name: 'White' }).check(); await me.goBack(); await expect.poll(bar).toBe('rgb(255, 255, 255)');
+  expect(problems).toEqual([]); await tab.close();
   // People who chose Lake or Clay earlier now have White.
   for (const old of ['lake.dark', 'clay.light']) { await me.context().addCookies([{ name: 'pm_look', value: old, url: SITE }]); await me.goto('/app'); await expect.poll(paint).toBe('rgb(255, 255, 255)'); }
   // A cookie somebody edited changes nothing else on the page.
@@ -1211,6 +1491,6 @@ test('appearance: White first, also on a dark phone, then Green and Dark, readab
   expect(await (await me.request.get('/')).text()).not.toContain('display:none}');
   for (const theme of ['white', 'green', 'dark']) {
     await me.context().addCookies([{ name: 'pm_look', value: theme, url: SITE }]);
-    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings']) { await me.goto(path); await look(me, `look-${theme}${path.replaceAll('/', '-')}`); }
+    for (const path of ['/', '/help', '/login', '/app', '/app/new', '/app/account', '/app/account/settings', '/app/account/settings/display', '/plan', '/gold']) { await me.goto(path); await look(me, `look-${theme}${path.replaceAll('/', '-')}`); }
   }
 });

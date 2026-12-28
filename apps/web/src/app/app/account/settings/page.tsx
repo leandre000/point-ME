@@ -5,15 +5,17 @@ import { useEffect, useRef, useState } from 'react';
 import { AccountTitle } from '@/components/back';
 import { Icon } from '@/components/icon';
 import { WaysIn } from '@/components/sign-in';
-import { Appearance } from '@/components/appearance';
+import { THEME_NAME } from '@/components/theme-list';
 import { ErrorNote, useAction, useApi, Waiting } from '@/components/ui';
 import { api, RequestError } from '@/lib/api';
 import { LanguagePicker, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/me';
+import { useTheme } from '@/lib/theme';
 
 export default function Settings() {
   const { t } = useT();
   const { reload } = useMe();
+  const theme = useTheme();
   // Back from Google's page: finish connecting it, then clean the address bar.
   const [wayError, setWayError] = useState<string | null>(null);
   const handled = useRef(false);
@@ -25,8 +27,9 @@ export default function Settings() {
   }, [reload]);
   return (
     <div className="mx-auto grid max-w-xl gap-6"><AccountTitle title="settings" />
-      <section className="card flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl">{t('language')}</h2><LanguagePicker /></section>
-      <Appearance />
+      <section className="card grid gap-2"><h2 className="text-2xl">{t('accountPrefs')}</h2>
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-line pb-2"><span className="font-medium">{t('language')}</span><LanguagePicker /></div>
+        <Link href="/app/account/settings/display" className="flex min-h-14 items-center gap-3 rounded-lg hover:bg-background"><span className="min-w-0 grow font-medium">{t('display')}</span><span className="text-sm text-quiet">{t(THEME_NAME[theme])}</span><Icon name="caret" size={18} className="text-quiet" /></Link></section>
       <Alerts />
       <WaysIn error={wayError} />
       <Devices />

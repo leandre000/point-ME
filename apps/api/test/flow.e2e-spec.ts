@@ -521,6 +521,27 @@ describe('help requests', () => {
     expect((await me.post(`/support/${x.id}/messages`, { body: 'It happened again' }).expect(201)).body.status).toBe('open');
     expect(JSON.stringify((await me.get('/me/export')).body.requests)).toMatch(/It happened again/); expect(JSON.stringify((await me.get('/me/export')).body)).not.toContain('angry');
   });
+  it('shows a request by its number to its owner only, says when an answer is new, and lets them cancel it', async () => {
+    const [me, other, staff] = [await login('Number Owner'), await login('Number Guesser'), await staffer('Number Helper')];
+    const { body: x } = await me.post('/support', ask({ message: 'The first words of it' })).expect(201); const page = `/support/requests/${x.number}`;
+    const line = async () => (await me.get('/support/requests').expect(200)).body[0];
+    expect(await line()).toEqual({ id: x.id, number: x.number, topic: x.topic, status: 'new', cancelled: false, newAnswer: false, createdAt: x.createdAt });
+    await staff.post(`/admin/support/${x.id}/note`, { body: 'Only for us' }).expect(204); expect((await line()).newAnswer).toBe(false);
+    await staff.post(`/admin/support/${x.id}/reply`, { body: 'Here is how' }).expect(204); expect((await line()).newAnswer).toBe(true);
+    expect((await me.get(page).expect(200)).body.messages).toHaveLength(2);
+    // A stranger, a visitor and a member of staff on this road learn nothing, not even that it exists.
+    for (const no of [other, staff]) { await no.get(page).expect(404); await no.post(`/support/${x.id}/seen`, {}).expect(404); await no.post(`/support/${x.id}/cancel`, {}).expect(404); expect((await no.get('/support/requests')).body).toEqual([]); }
+    await api().get(`/v1${page}`).expect(401); await api().post(`/v1/support/${x.id}/cancel`).expect(401); await me.get('/support/requests/0x1').expect(404); await me.get('/support/requests/99999999').expect(404);
+    await me.post(`/support/${x.id}/seen`, {}).expect(204); expect((await line()).newAnswer).toBe(false);
+    expect((await me.post(`/support/${x.id}/cancel`, {}).expect(200)).body).toMatchObject({ status: 'solved', cancelled: true }); await me.post(`/support/${x.id}/cancel`, {}).expect(200);
+    const listed = async (status: string) => (await staff.get(`/admin/support?status=${status}&q=${x.number}`).expect(200)).body.map((r: { id: string }) => r.id);
+    expect(await listed('cancelled')).toContain(x.id); expect(await listed('solved')).not.toContain(x.id); expect(await listed('open')).not.toContain(x.id);
+    await staff.post(`/admin/support/${x.id}/reply`, { body: 'Too late' }).expect(409); await staff.post(`/admin/support/${x.id}/status`, { status: 'open', reason: 'Wants it back' }).expect(409); await staff.post(`/admin/support/${x.id}/note`, { body: 'They called' }).expect(204);
+    expect(await db.query('SELECT data FROM audit_logs WHERE "targetId" = $1 AND action = $2', [x.id, 'support.cancelled'])).toHaveLength(1);
+    expect((await me.post(`/support/${x.id}/messages`, { body: 'It is back' }).expect(201)).body).toMatchObject({ status: 'open', cancelled: false });
+    await staff.post(`/admin/support/${x.id}/status`, { status: 'solved', reason: 'Answered now' }).expect(204); expect((await me.post(`/support/${x.id}/cancel`, {}).expect(409)).body.code).toBe('REQUEST_CLOSED');
+    expect(await line()).toMatchObject({ status: 'solved', cancelled: false });
+  });
   it('opens the inbox to staff only, and writes every change in the record without the text', async () => {
     const [me, staff] = [await login('Outsider'), await staffer('Inbox Staff')];
     const { body: x } = await me.post('/support', ask()).expect(201);
@@ -562,11 +583,11 @@ describe('roles', () => {
     'GET /admin/staff': 'super', 'POST /admin/people/:id/role': 'super',
     'GET /admin/checks': 'admin', 'POST /admin/checks/:id/book': 'admin', 'POST /admin/checks/:id/cancel': 'admin', 'GET /admin/places': 'admin', 'POST /admin/places': 'super', 'POST /admin/places/:id': 'super',
     'GET /admin/endorsements': 'admin', 'POST /admin/endorsements/:id/remove': 'admin', 'POST /admin/endorsements/:id/keep': 'admin', 'GET /admin/certificates': 'admin', 'POST /admin/certificates/:id/check': 'admin',
-    'GET /admin/invites': 'admin', 'POST /admin/invites/:id/approve': 'admin', 'POST /admin/invites/:id/refuse': 'admin', 'GET /admin/invite-rules': 'admin', 'PUT /admin/invite-rules': 'super',
+    'GET /admin/invites': 'admin', 'POST /admin/invites/:id/approve': 'admin', 'POST /admin/invites/:id/refuse': 'admin', 'GET /admin/invite-rules': 'admin', 'PUT /admin/invite-rules': 'super', 'GET /admin/gold': 'super', 'GET /admin/gold/members': 'super', 'PUT /admin/gold': 'super',
   };
   const DANGEROUS = ['POST /admin/reports/:id/resolve', 'POST /admin/people/:id/suspend', 'POST /admin/people/:id/restore', 'POST /admin/people/:id/role', 'POST /admin/export/:table'];
   const ORDER = ['member', 'support', 'admin', 'super'] as const;
-  const withRole = async (role: (typeof ORDER)[number], name: string = role) => { const p = await login(name); await db.query('UPDATE users SET role = $2, "isAdmin" = $3 WHERE id = $1', [p.id, role, role === 'admin' || role === 'super']); return p; };
+  const withRole = async (role: (typeof ORDER)[number], name: string = role) => { const p = await login(name); await db.query('UPDATE users SET role = $2, "isAdmin" = $3 WHERE id = $1', [p.id, role, role === 'admin' || role === 'super']); await db.query('UPDATE refresh_tokens SET "staffAt" = now() WHERE "userId" = $1', [p.id]); return p; };
   const roleNow = async (id: string) => (await db.query('SELECT role, "isAdmin" FROM users WHERE id = $1', [id]))[0];
   const older = (p: Actor) => db.query(`UPDATE refresh_tokens SET "signedInAt" = now() - interval '31 minutes' WHERE "userId" = $1`, [p.id]);
   const why = { reason: 'Because of a test' };
@@ -588,6 +609,7 @@ describe('roles', () => {
     const boss = await withRole('super', 'Old Session'); await older(boss);
     const { body: next } = await api().post('/v1/auth/refresh').send({ refreshToken: boss.tokens.refreshToken }).expect(200); const renewed = as((next as Tokens).accessToken);
     for (const route of DANGEROUS) expect((await renewed.post(route.split(' ')[1]!.replace(':id', NOBODY).replace(':table', 'jobs'), why)).body.code, route).toBe('SIGN_IN_AGAIN');
+    expect((await renewed.put('/admin/gold', { on: true, price: 9000, ...why })).body.code).toBe('SIGN_IN_AGAIN');
     await renewed.get('/admin/stats').expect(200);
     await db.query('UPDATE refresh_tokens SET "signedInAt" = NULL WHERE "userId" = $1', [boss.id]); // From before the start was kept.
     expect((await renewed.post(`/admin/people/${NOBODY}/suspend`, why)).body.code).toBe('SIGN_IN_AGAIN');
@@ -600,6 +622,7 @@ describe('roles', () => {
     expect((await owner.get('/me')).body).toMatchObject({ role: 'super', isAdmin: true });
     expect(await db.query(`SELECT data FROM audit_logs WHERE action = 'role.changed' AND "targetId" = $1`, [owner.id])).toHaveLength(1);
     expect(await roleNow((await signIn('else@example.com')).id)).toEqual({ role: 'member', isAdmin: false });
+    expect((await owner.get('/admin/staff').expect(403)).body.code).toBe('STAFF_LOCKED'); await db.query('UPDATE refresh_tokens SET "staffAt" = now() WHERE "userId" = $1', [owner.id]);
     await owner.post(`/admin/people/${typed.id}/role`, { role: 'super', ...why }).expect(422); // Nobody can give it.
   });
   it('lets only the super admin change staff, with a reason, in the record', async () => {
@@ -1222,7 +1245,7 @@ describe('one person cannot reach another by changing an id', () => {
     'GET /jobs/:id': {}, 'POST /jobs/:id/offers': { body: { price: 5000, etaMinutes: 30 } }, 'POST /jobs/:id/offers/:offerId/accept': {}, 'POST /jobs/:id/done': {}, 'POST /jobs/:id/cancel': {},
     'POST /jobs/:id/reviews': { body: { stars: 1, comment: 'Not my job' } }, 'GET /jobs/:id/messages': {}, 'POST /jobs/:id/messages': { body: { body: 'Let me in' } },
     'POST /jobs/:id/photos': {}, 'GET /jobs/:id/photos/:photoId': {}, 'DELETE /jobs/:id/photos/:photoId': {}, 'POST /jobs/:id/voice': {}, 'GET /jobs/:id/voice': {}, 'DELETE /jobs/:id/voice': {},
-    'POST /billing/payments/:id/confirm': {}, 'POST /alerts/:id/read': {}, 'DELETE /me/sessions/:id': {}, 'POST /support/:id/messages': { body: { body: 'Let me in too' } },
+    'POST /billing/payments/:id/confirm': {}, 'POST /billing/gold/:id/confirm': {}, 'POST /alerts/:id/read': {}, 'DELETE /me/sessions/:id': {}, 'POST /support/:id/messages': { body: { body: 'Let me in too' } }, 'POST /support/:id/seen': {}, 'POST /support/:id/cancel': {}, 'GET /support/requests/:number': {},
     'GET /people/:id': { open: true }, 'GET /people/:id/photo/:photoId': { open: true },
     'PUT /me/blocked/:id': { alone: true }, 'DELETE /me/blocked/:id': { alone: true }, 'PUT /me/saved/:id': { alone: true }, 'DELETE /me/saved/:id': { alone: true }, 'DELETE /me/waits/:category': { alone: true }, 'PUT /me/saved-jobs/:id': {}, 'DELETE /me/saved-jobs/:id': { alone: true },
     'PUT /me/experiences/:id': { body: { title: 'Changed', employer: '', from: '2020-01', to: null, description: '' } }, 'DELETE /me/experiences/:id': {}, 'DELETE /me/certificates/:id': {}, 'POST /me/endorsements/:id/show': {}, 'POST /me/endorsements/:id/hide': {}, 'POST /endorsements/:id/report': { body: { details: 'Let me see it' } },
@@ -1231,7 +1254,7 @@ describe('one person cannot reach another by changing an id', () => {
   };
   const routes = () => (app.getHttpAdapter().getInstance() as { router: { stack: Layer[] } }).router.stack.flatMap((l) => (l.route?.path.startsWith('/v1/') && l.route.path.includes(':') && !l.route.path.startsWith('/v1/admin') ? Object.keys(l.route.methods).map((m) => `${m.toUpperCase()} ${l.route!.path.slice(3)}`) : []));
   /** Everything a stranger could damage. The server itself notes when it sent an email. */
-  const everything = async () => Object.fromEntries(await Promise.all(['jobs', 'offers', 'messages', 'reviews', 'reports', 'job_photos', 'job_voices', 'payments', 'subscriptions', 'support_tickets', 'support_messages', 'refresh_tokens', 'alerts', 'experiences', 'certificates', 'endorsements', 'endorsement_reports', 'invites', 'point_entries', 'saved_jobs'].map(async (t) => [t, (await db.query(`SELECT md5(string_agg(r, ',' ORDER BY r)) AS sum FROM (SELECT (to_jsonb(x) - '{mailedAt,mailTries,mailAfter,updatedAt}'::text[])::text AS r FROM ${t} x) y`))[0].sum as string])));
+  const everything = async () => Object.fromEntries(await Promise.all(['jobs', 'offers', 'messages', 'reviews', 'reports', 'job_photos', 'job_voices', 'payments', 'subscriptions', 'gold_months', 'support_tickets', 'support_messages', 'refresh_tokens', 'alerts', 'experiences', 'certificates', 'endorsements', 'endorsement_reports', 'invites', 'point_entries', 'saved_jobs'].map(async (t) => [t, (await db.query(`SELECT md5(string_agg(r, ',' ORDER BY r)) AS sum FROM (SELECT (to_jsonb(x) - '{mailedAt,mailTries,mailAfter,updatedAt}'::text[])::text AS r FROM ${t} x) y`))[0].sum as string])));
 
   it('has a rule for every route with an id, and each refuses a stranger without a trace', async () => {
     expect(routes().toSorted()).toEqual(Object.keys(RULES).toSorted());
@@ -1242,6 +1265,7 @@ describe('one person cannot reach another by changing an id', () => {
     await client.post(`/jobs/${j.id}/offers/${offered.offers[0].id}/accept`).expect(200);
     await client.post(`/jobs/${j.id}/messages`, { body: 'The gate is blue' }).expect(201);
     const { body: pay } = await w.post('/billing/checkout', { plan: 'weekly' }).expect(201);
+    const { body: gold } = await w.post('/billing/gold', { amount: 10_000 }).expect(201);
     const [session] = await db.query('SELECT "familyId" AS id FROM refresh_tokens WHERE "userId" = $1', [client.id]);
     const { body: ticket } = await api().post('/v1/support').set('authorization', `Bearer ${client.tokens.accessToken}`).send({ topic: 'job', message: 'Please help me with this job', email: client.email, locale: 'en', requestKey: randomUUID() }).expect(201);
     const [alert] = await db.query('SELECT id FROM alerts WHERE "userId" = $1', [client.id]);
@@ -1253,8 +1277,8 @@ describe('one person cannot reach another by changing an id', () => {
     for (const [route, rule] of Object.entries(RULES)) {
       const [method, path] = route.split(' ') as [string, string];
       if (rule.open || rule.alone) continue;
-      const id = path.startsWith('/alerts') ? alert.id : path.startsWith('/billing') ? pay.id : path.startsWith('/me/sessions') ? session.id : path.startsWith('/support') ? ticket.id : path.includes('/experiences') ? past : path.includes('/certificates') ? paper : path.includes('/endorsements') ? praise : j.id;
-      const url = path.replace(':id', id).replace(':offerId', offered.offers[0].id).replace(':photoId', withPhoto.photos[0]);
+      const id = path.startsWith('/alerts') ? alert.id : path.startsWith('/billing/gold') ? gold.id : path.startsWith('/billing') ? pay.id : path.startsWith('/me/sessions') ? session.id : path.startsWith('/support') ? ticket.id : path.includes('/experiences') ? past : path.includes('/certificates') ? paper : path.includes('/endorsements') ? praise : j.id;
+      const url = path.replace(':number', String(ticket.number)).replace(':id', id).replace(':offerId', offered.offers[0].id).replace(':photoId', withPhoto.photos[0]);
       const res = method === 'POST' && path.endsWith('/photos') ? await upload(stranger, j.id, JPEG) : method === 'POST' && path.endsWith('/voice') ? await say(stranger, j.id, VOICE) : method === 'GET' ? await stranger.get(url) : method === 'DELETE' ? await stranger.del(url) : method === 'PUT' ? await stranger.put(url, (rule.body as object) ?? {}) : await stranger.post(url, (rule.body as object) ?? {});
       expect([403, 404, 409], `${route}: ${res.status} ${JSON.stringify(res.body)}`).toContain(res.status);
       expect(JSON.stringify(res.body), route).not.toMatch(/gate is blue|\+25078|30\.12624/);

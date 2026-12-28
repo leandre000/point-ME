@@ -122,7 +122,7 @@ export function SupportMark() {
   const c = useColors();
   const router = useRouter();
   const { t } = useSession();
-  return <Pressable accessibilityRole="button" accessibilityLabel={t('contactSupport')} hitSlop={6} onPress={() => router.push('/contact')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" color={c.quiet} /></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('contactSupport')} hitSlop={6} onPress={() => router.push('/contact')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" color={c.barQuiet} /></Pressable>;
 }
 export const Heading = ({ children }: { children: string }) => <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}><T v="title" style={{ flex: 1 }}>{children}</T></View>;
 /** One line of a list that opens a screen. */
@@ -130,13 +130,19 @@ export function Row({ icon, label, hint, onPress }: { icon: IconName; label: str
   const c = useColors();
   return <Pressable accessibilityRole="button" accessibilityLabel={hint ? `${label}. ${hint}` : label} onPress={onPress} style={({ pressed }) => [s.line, { borderBottomColor: c.line }, pressed && { backgroundColor: c.tint }]}><Icon name={icon} color={c.accent} /><View style={{ flex: 1 }}><T v="strong">{label}</T>{hint ? <T v="small">{hint}</T> : null}</View><Icon name="caret" size="sm" color={c.quiet} /></Pressable>;
 }
+/** Paid for, and it says so. Gold is used for nothing else, so nobody takes it for the ID check or a level. */
+export function GoldBadge() {
+  const { t } = useSession();
+  const c = useColors();
+  return <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, borderRadius: 999, backgroundColor: c.gold, paddingHorizontal: 8, paddingVertical: 2 }}><Icon name="gem" size="sm" color={c.onGold} /><T v="small" style={{ color: c.onGold, fontWeight: '700' }}>{t('goldMember')}</T></View>;
+}
 export function Person({ p, onPress }: { p: PersonView; onPress?: () => void }) {
   const { t } = useSession();
   const c = useColors();
   const facts = [p.ratingCount ? t('rating', { avg: p.ratingAvg, n: p.ratingCount }) : t('newHere'), p.trustLevel === 'new' ? '' : t(LEVEL[p.trustLevel]), p.idVerified ? t('idChecked') : ''].filter(Boolean).join('. ');
   return (
   <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${p.name}. ${facts}${onPress ? `. ${t('seeProfile')}` : ''}`} style={[s.row, { minHeight: 48 }]}><Face id={p.id} name={p.name} photo={p.photo} />
-    <View style={{ flex: 1 }}><T v="strong" lines={1}>{p.name}</T><T v="small">{facts}</T></View>{p.idVerified ? <Icon name="shieldFill" color={c.accent} /> : null}</Pressable>
+    <View style={{ flex: 1 }}><T v="strong" lines={1}>{p.name}</T><T v="small">{facts}</T>{p.gold ? <GoldBadge /> : null}</View>{p.idVerified ? <Icon name="shieldFill" color={c.accent} /> : null}</Pressable>
   );
 }
 export const STATUS: Record<JobStatus, MessageKey> = { open: 'statusOpen', matched: 'statusMatched', completed: 'statusCompleted', cancelled: 'statusCancelled', expired: 'statusExpired', disputed: 'statusDisputed' };

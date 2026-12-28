@@ -72,7 +72,7 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | experiences, certificates | What a worker says about past work and training | At most 10 of each. Staff can mark a certificate as seen |
 | endorsements | How they know the worker, skills, note, state | One for each pair of people. Waiting until the worker decides |
 | endorsement_reports | Who reported what, and why | One for each person and endorsement |
-| invite_rules | The switch and the values | One row at most. No row means off |
+| invite_rules | The switch, the steps of the discount, and the monthly limit | One row at most. No row means off. The columns about points are for the release before |
 | invites | Who invited whom, state, doubt | A person can be invited once |
 | point_entries | Points given, taken back and used | Rows are only added. The database refuses a change |
 | saved_jobs | Jobs a worker keeps for later | Goes with the account or the job |
@@ -85,10 +85,15 @@ Checked on 24 December 2026. Free plans change, so look again before relying on 
 | reviews | Stars and comment | One for each person and job, 1 to 5 only |
 | payments | Plan, amount, state | Reference is the primary key |
 | subscriptions | Start and end | One for each payment |
+| gold_months | Price, discount, amount, state, start and end | Reference is the primary key. The end is also on the user, for the badge |
+| gold_rules | The switch and the price | One row at most. No row means on, RWF 10,000 |
 | reports | Reason, details, outcome | |
 | otp_codes | Hashed code, tries, expiry | One for each phone number or email address |
 | google_codes | What Google said about someone, for two minutes | One-time, hashed |
 | refresh_tokens | Hashed token, session family | |
+| passwords | Argon2id hash, whether it is long enough for a super admin, when it changed | One for each user. Never read together with the user |
+| password_tries | Tries in the last quarter of an hour | Keyed hash of the address or the visitor |
+| staff_devices | Phones and browsers where a super admin opened the staff pages | Hashed token, removed when the password changes |
 | push_tokens | Device address for alerts | |
 | audit_logs | Who did what, when | Never edited by the app |
 
@@ -121,6 +126,8 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | GET, POST /jobs/:id/messages | Chat |
 | POST /reports | Report a problem |
 | GET /billing/plans | Prices |
+| GET /public/gold | Whether Gold can be bought, and its price |
+| GET, POST /billing/gold, POST /billing/gold/:id/confirm | The exact result before paying, start a payment, ask how it went |
 | POST /billing/checkout | Start a payment |
 | POST /billing/payments/:id/confirm | Check a payment |
 | POST /files/presign | Get a link to upload a photo |
@@ -130,7 +137,7 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | POST /me/endorse-link, GET, POST /endorse/:token | A new private link, and writing an endorsement with it |
 | POST /me/endorsements/:id/show, /hide, POST /endorsements/:id/report | The worker decides what appears. Anyone who sees one can report it |
 | PUT /me/public, GET /public/workers/:slug, /photo | Turn the public page on or off, and read it without signing in |
-| GET /me/invites, POST /me/invites/claim, /me/invites/days, GET /public/invites/:code | My invites, saying who invited me, points into free days, and the first name behind a code |
+| GET /me/invites, POST /me/invites/claim, GET /public/invites/:code | My invites and my discount, saying who invited me, and the first name behind a code |
 | GET /search, GET /me/saved-jobs, PUT and DELETE /me/saved-jobs/:id | Services and people by words, and the jobs a worker keeps. `/jobs/nearby` also takes `when` |
 | GET /admin/checks | Requests and meetings, oldest first |
 | POST /admin/checks/:id/book, /cancel | Agree a time and place, or cancel with a reason |
@@ -140,6 +147,7 @@ Base address: /v1. Every route needs a token except sign-in and health. Interact
 | POST /admin/reports/:id/resolve | Close a report. Needs a sign-in from the last 30 minutes |
 | GET /admin/people, /admin/people/:id, /admin/jobs, /admin/services | Search and read. Support and up. No exact place, chat or description |
 | POST /admin/people/:id/suspend, /restore | Admin and up, with a reason and a recent sign-in |
+| GET, PUT /admin/gold, GET /admin/gold/members | Super admin only. A change needs a recent sign-in and a reason |
 | GET /admin/payments, /admin/audit, /admin/health | Admin and up. To read only |
 | GET /admin/staff, POST /admin/people/:id/role | Super admin only |
 | POST /support, GET /support/mine, POST /support/:id/messages | Help requests. The first works signed out |

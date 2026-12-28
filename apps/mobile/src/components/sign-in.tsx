@@ -1,4 +1,4 @@
-import { space, type MeView, type Tokens } from '@pointme/shared';
+import { PASSWORD_MIN, passwordProblem, space, SUPER_PASSWORD_MIN, type MeView, type Tokens } from '@pointme/shared';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, View } from 'react-native';
@@ -9,15 +9,22 @@ import { useAction } from '@/lib/hooks';
 import { useColors } from '@/lib/look';
 import { useSession } from '@/lib/session';
 import { useSite } from '@/lib/site';
-import { Button, Card, ErrorNote, Field, Form, T } from './ui';
+import { CodeField, PasswordField } from './password';
+import { Button, Card, ErrorNote, Field, Form, Notice, T } from './ui';
 
 const WAIT = 60; // The server sends one code a minute to each address.
 
-/** Emails a code and checks it. The same steps sign in and make a new account. `add` puts the address on the account that is signed in. */
-export function CodeForm({ add = false, onSent, onDone }: { add?: boolean; onSent?: (sent: boolean) => void; onDone?: () => void }) {
+const isEmail = (v: string) => /^\S+@\S+\.\S+$/.test(v);
+/** What the code is for. `join` and `forgot` end the same way on the server: the code proves the address, then the password is kept. */
+export type CodeWay = 'code' | 'join' | 'forgot' | 'add' | 'mine';
+const DONE = { code: 'signIn', join: 'joinDone', forgot: 'savePassword', add: 'confirmCode', mine: 'savePassword' } as const;
+
+/** Emails a code and checks it. `add` puts the address on the account that is signed in, `mine` gives that account a password. */
+export function CodeForm({ way = 'code', email: start = '', min = PASSWORD_MIN, onEmail, onSent, onDone }: { way?: CodeWay; email?: string; min?: number; onEmail?: (email: string) => void; onSent?: (sent: boolean) => void; onDone?: () => void }) {
   const { t, locale, reload } = useSession();
   const { busy, error, setError, run } = useAction();
-  const [to, setTo] = useState('');
+  const [to, setTo] = useState(start);
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [wait, setWait] = useState(0);
@@ -30,23 +37,49 @@ export function CodeForm({ add = false, onSent, onDone }: { add?: boolean; onSen
     return () => back.remove();
   }, [sent, onSent]);
   const email = to.trim();
-  const ask = async () => { await api('POST', add ? '/me/contact' : '/auth/otp', { email, locale }); setWait(WAIT); show(true); };
+  const asks = sent ? way === 'forgot' || way === 'mine' : way === 'join';
+  const change = (v: string) => { setTo(v); onEmail?.(v); };
+  const ask = async () => { await api('POST', way === 'add' || way === 'mine' ? '/me/contact' : '/auth/otp', { email, locale }); setWait(WAIT); show(true); };
   const next = () => run(async () => {
+    // Said before a code is sent or used. The server decides again.
+    const problem = asks ? passwordProblem(password, { email, min }) : null;
+    if (problem) { setError(problem); return; }
     if (!sent) return ask();
-    if (add) await api('POST', '/me/contact/verify', { email, code }); else await saveTokens(await api<Tokens>('POST', '/auth/verify', { email, code }));
+    if (way === 'mine') await api('POST', '/me/password', { code, password });
+    else if (way === 'add') await api('POST', '/me/contact/verify', { email, code });
+    else await saveTokens(await (way === 'code' ? api<Tokens>('POST', '/auth/verify', { email, code }) : api<Tokens>('POST', '/auth/password/set', { email, code, password })));
     await reload();
     onDone?.();
   });
-  const ready = sent ? code.length === 6 : /^\S+@\S+\.\S+$/.test(email);
+  const ready = (sent ? code.length === 6 : isEmail(email)) && (!asks || password.length > 0);
   const enter = () => { if (ready && !busy) void next(); };
   return (
     <View style={{ gap: space.lg }}>
-      {/* A pasted code may hold a space or a dash, so the length is cut after cleaning. */}
-      {sent ? <View key="code" style={{ gap: space.sm }}><Field label={t('codeSent', { to: email })} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoFocus returnKeyType="go" onSubmitEditing={enter} style={{ fontSize: 26, letterSpacing: 8 }} /><T v="small">{t('codeSpam')}</T></View>
-        : <Field key="email" label={t('emailAddress')} value={to} onChangeText={setTo} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" maxLength={254} returnKeyType="send" onSubmitEditing={enter} />}
+      {sent ? <View key="code" style={{ gap: space.sm }}><CodeField label={t('codeSent', { to: email })} value={code} onChange={setCode} onEnter={enter} /><T v="small">{t('codeSpam')}</T></View>
+        : way === 'mine' ? <T v="small">{t('forgotHint')}</T>
+        : <Field key="email" label={t('emailAddress')} value={to} onChangeText={change} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" maxLength={254} returnKeyType="send" onSubmitEditing={enter} />}
+      {asks ? <PasswordField label={t(sent ? 'newPassword' : 'password')} value={password} onChange={setPassword} onEnter={enter} fresh min={min} /> : null}
       <ErrorNote code={error} />
-      <Button title={t(!sent ? 'sendCode' : add ? 'confirmCode' : 'signIn')} tone="main" busy={busy} disabled={!ready} onPress={() => void next()} />
-      {sent ? <><Button title={wait ? t('sendAgainIn', { n: wait }) : t('sendAgain')} tone="line" disabled={Boolean(wait) || busy} onPress={() => void run(ask)} /><Button title={t('otherEmail')} tone="line" onPress={() => show(false)} /></> : null}
+      <Button title={t(sent ? DONE[way] : 'sendCode')} tone="main" busy={busy} disabled={!ready} onPress={() => void next()} />
+      {sent ? <><Button title={wait ? t('sendAgainIn', { n: wait }) : t('sendAgain')} tone="line" disabled={Boolean(wait) || busy} onPress={() => void run(ask)} />{way === 'mine' ? null : <Button title={t('otherEmail')} tone="line" onPress={() => show(false)} />}</> : null}
+    </View>
+  );
+}
+
+/** Email and password. */
+export function PasswordForm({ email, onEmail, onForgot }: { email: string; onEmail: (email: string) => void; onForgot: () => void }) {
+  const { t, reload } = useSession();
+  const { busy, error, run } = useAction();
+  const [password, setPassword] = useState('');
+  const ready = isEmail(email.trim()) && password.length > 0;
+  const enter = () => { if (ready && !busy) void run(async () => { await saveTokens(await api<Tokens>('POST', '/auth/password', { email: email.trim(), password })); await reload(); }); };
+  return (
+    <View style={{ gap: space.lg }}>
+      <Field label={t('emailAddress')} value={email} onChangeText={onEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" maxLength={254} returnKeyType="next" />
+      <PasswordField label={t('password')} value={password} onChange={setPassword} onEnter={enter} />
+      <ErrorNote code={error} />
+      <Button title={t('signIn')} tone="main" busy={busy} disabled={!ready} onPress={enter} />
+      <Button title={t('forgotPassword')} tone="line" onPress={onForgot} />
     </View>
   );
 }
@@ -75,13 +108,21 @@ export function WaysIn({ me }: { me: MeView }) {
   const { t } = useSession();
   const site = useSite();
   const [open, setOpen] = useState(false);
+  const [setting, setSetting] = useState(false);
+  const [saved, setSaved] = useState(false);
   return (
     <Card style={{ gap: space.sm }}><T v="h2">{t('waysIn')}</T>{!(me.loginEmail && me.google) && site.google ? <T v="small">{t('waysInHint')}</T> : null}
       <View style={{ gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: c.line }}>
         <View><T v="strong">{t('byEmail')}</T><T v="small">{me.loginEmail ?? t('notAdded')}</T></View>
-        {open ? <CodeForm add onDone={() => setOpen(false)} /> : null}
+        {open ? <CodeForm way="add" onDone={() => setOpen(false)} /> : null}
         <Button title={open ? t('goBack') : `${t(me.loginEmail ? 'change' : 'add')}: ${t('byEmail')}`} tone="line" onPress={() => setOpen(!open)} />
       </View>
+      {me.hasPassword === undefined ? null : <View style={{ gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: c.line }}>
+        <View><T v="strong">{t('password')}</T><T v="small">{t(me.hasPassword ? 'passwordOn' : me.loginEmail ? 'notAdded' : 'passwordNeedsEmail')}</T></View>
+        {setting && me.loginEmail ? <CodeForm way="mine" email={me.loginEmail} min={me.role === 'super' ? SUPER_PASSWORD_MIN : PASSWORD_MIN} onDone={() => { setSetting(false); setSaved(true); }} /> : null}
+        {saved ? <Notice tone="info">{t('passwordSaved')}</Notice> : null}
+        {me.loginEmail ? <Button title={setting ? t('goBack') : `${t(me.hasPassword ? 'change' : 'add')}: ${t('password')}`} tone="line" onPress={() => { setSetting(!setting); setSaved(false); }} /> : null}
+      </View>}
       {site.google || me.google ? <View style={{ gap: space.md, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: c.line }}><View><T v="strong">Google</T><T v="small">{t(me.google ? 'connected' : 'notAdded')}</T></View>{me.google ? null : <GoogleButton mode="add" />}</View> : null}
     </Card>
   );

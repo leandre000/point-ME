@@ -1,14 +1,15 @@
 'use client';
-import { isStaff, type IconName, type MeView } from '@pointme/shared';
+import { isStaff, type MeView } from '@pointme/shared';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { countMoves } from '@/components/back';
 import { AskPim } from '@/components/help/ask-pim';
 import { AboutMe, MyProgress } from '@/components/sides';
-import { Icon } from '@/components/icon';
-import { ErrorNote, Logo, OfflineBar, Pim, SandboxBar, useAction, useApi, Waiting, WakingNote } from '@/components/ui';
+import { TopBar } from '@/components/top-bar';
+import { ErrorNote, OfflineBar, Pim, SandboxBar, useAction, useApi, Waiting, WakingNote } from '@/components/ui';
 import { api } from '@/lib/api';
-import { hasChosenLanguage, LanguagePicker, useT } from '@/lib/i18n';
+import { hasChosenLanguage, useT } from '@/lib/i18n';
 import { MeContext } from '@/lib/me';
 import { useWide } from '@/lib/wide';
 
@@ -27,6 +28,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const staff = isStaff(me);
+  useEffect(countMoves, [path]);
   const elsewhere = staff && Boolean(me?.name) && !STAFF_TOO.some((p) => path.startsWith(p));
   useEffect(() => { if (elsewhere) router.replace('/admin'); }, [elsewhere, router]);
   const wide = useWide() && !staff && THREE.includes(path) && Boolean(me?.name) && !joined;
@@ -36,23 +38,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!saved || saved === locale) return;
     // A language picked on this device wins. Otherwise the account's language applies.
-    if (hasChosenLanguage()) void api('PATCH', '/me', { locale }).then(reload).catch(() => undefined); else setLocale(saved);
+    if (hasChosenLanguage()) void api('PATCH', '/me', { locale }).then(reload).catch(() => undefined); else void setLocale(saved);
   }, [saved, locale, setLocale, reload]);
 
-  const links: Array<[string, string, IconName, IconName]> = staff ? [['/admin', t('staffHome'), 'home', 'homeFill'], ['/app/alerts', t('alerts'), 'bell', 'bellFill'], ['/app/account', t('account'), 'user', 'userFill']] : [['/app', t('yourJobs'), 'home', 'homeFill'], ['/app/work', t('jobsNear'), 'work', 'workFill'], ['/app/alerts', t('alerts'), 'bell', 'bellFill'], ['/app/account', t('account'), 'user', 'userFill']];
   return (
     <MeContext value={me ? { me, setMe: setData, reload } : null}>
       <div className="min-h-dvh bg-background">
-        <OfflineBar /><SandboxBar /><WakingNote />
-        <header className="border-b border-line bg-surface">
-          <div className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-2 px-5 py-3`}><Link href={staff ? '/admin' : '/app'} aria-label={t('home')}><Logo /></Link><div className="flex min-w-0 max-w-full items-center gap-2"><LanguagePicker /></div></div>
-          {me?.name && <nav className={`mx-auto flex ${width} gap-1 overflow-x-auto px-3`} aria-label="PointMe">
-            {links.map(([href, label, icon, active]) => { const here = href === '/app/account' ? path.startsWith(href) : path === href; return <Link key={href} href={href} aria-current={here ? 'page' : undefined} className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-b-4 px-1 py-1 text-center text-xs font-semibold sm:min-h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${here ? 'border-action text-accent' : 'border-transparent text-quiet hover:text-ink'}`}><Icon name={here ? active : icon} />{label}{href === '/app/alerts' && me.unreadAlerts > 0 && <span className="rounded-full bg-urgent px-1.5 text-xs text-surface max-sm:absolute max-sm:top-0.5 max-sm:left-[calc(50%+4px)]">{me.unreadAlerts}</span>}</Link>; })}
-          </nav>}
-        </header>
-        <main className={`mx-auto ${width} px-5 py-8`}>
+        <OfflineBar /><SandboxBar /><WakingNote /><TopBar me={me} />
+        <main className={`mx-auto ${width} px-5 py-6 md:py-8`}>
           {!me || elsewhere ? <Waiting error={loadError} retry={reload} /> : !me.name
-            ? <form className="card mx-auto grid max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { setData(await api<MeView>('PATCH', '/me', { name, locale })); setJoined(path === '/app'); }); }}>
+            ? <form method="post" className="card mx-auto grid max-w-sm gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { setData(await api<MeView>('PATCH', '/me', { name, locale })); setJoined(path === '/app'); }); }}>
               <h1 className="text-3xl">{t('askName')}</h1>
               <label className="grid gap-2 font-medium">{t('yourName')}<input className="field" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={60} autoComplete="name" required /></label>
               <ErrorNote code={error} /><button className="btn btn-main" disabled={busy}>{t('continue')}</button>
@@ -61,7 +56,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             : wide ? <div className="grid grid-cols-[15rem_minmax(0,1fr)_19rem] items-start gap-8"><AboutMe me={me} /><div className="min-w-0">{children}</div><MyProgress me={me} setMe={setData} /></div> : children}
         </main>
         {me?.name && !joined && !staff && <AskPim />}
-        <footer className="pb-24 text-center"><Link href="/contact" className="inline-flex min-h-11 items-center px-3 text-sm text-quiet underline underline-offset-4">{t('contactSupport')}</Link></footer>
+        <footer className="pb-44 text-center md:pb-24"><Link href="/contact" className="inline-flex min-h-11 items-center px-3 text-sm text-quiet underline underline-offset-4">{t('contactSupport')}</Link></footer>
       </div>
     </MeContext>
   );

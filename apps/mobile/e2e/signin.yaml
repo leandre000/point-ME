@@ -25,6 +25,10 @@ appId: rw.pointme.app
 - takeScreenshot: 41-contact
 - back
 - extendedWaitUntil: { visible: "Email address", timeout: 20000 }
+- scrollUntilVisible: { element: "Email me a code", centerElement: true }
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "We email you a 6-digit code.*", timeout: 20000 }
+- waitForAnimationToEnd
 - tapOn: { below: "Email address" }
 - inputText: "client@pointme.test"
 - retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
@@ -47,11 +51,12 @@ appId: rw.pointme.app
       - extendedWaitUntil: { visible: "Settings.*", timeout: 10000 }
 - tapOn: "Settings.*"
 - extendedWaitUntil: { visible: "Language", timeout: 20000 }
-- scrollUntilVisible: { element: "Green", centerElement: true }
+- tapOn: "Display.*"
+- extendedWaitUntil: { visible: "Theme", timeout: 20000 }
 - waitForAnimationToEnd
 - tapOn: "Dark"
 - waitForAnimationToEnd
-- takeScreenshot: 36-appearance-dark
+- takeScreenshot: 36-theme-dark
 # The choice is there from the first moment after a restart, and the session too.
 - stopApp
 - launchApp: { clearState: false }
@@ -66,13 +71,26 @@ appId: rw.pointme.app
 - waitForAnimationToEnd
 - takeScreenshot: 39-alerts-dark
 - tapOn: "Account.*"
-- tapOn: "Settings.*"
-- scrollUntilVisible: { element: "Green", centerElement: true }
+- extendedWaitUntil: { visible: "Display. Dark", timeout: 20000 } # The shortcut knows the choice made in the settings.
+- tapOn: "Display.*"
+- extendedWaitUntil: { visible: "Theme", timeout: 20000 }
 - waitForAnimationToEnd
 - tapOn: "Green"
 - waitForAnimationToEnd
-- takeScreenshot: 40-appearance-green
-- tapOn: "White"
+- takeScreenshot: 40-theme-green
+- back
+- extendedWaitUntil: { visible: "Display. Green", timeout: 20000 }
+- waitForAnimationToEnd
+- takeScreenshot: 40-account-green
+- tapOn: "Display.*"
+- extendedWaitUntil: { visible: "Theme", timeout: 20000 }
+- waitForAnimationToEnd
+- tapOn: "White.*"
+- back
+- extendedWaitUntil: { visible: "Settings.*", timeout: 20000 }
+- waitForAnimationToEnd
+- tapOn: "Settings.*"
+- extendedWaitUntil: { visible: "Language", timeout: 20000 }
 - scrollUntilVisible: { element: "How you sign in", centerElement: true }
 - assertVisible: "client@pointme.test"
 - takeScreenshot: 31-ways-in

@@ -9,6 +9,10 @@ appId: rw.pointme.app
       - extendedWaitUntil: { visible: "English", timeout: 90000 }
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
+- scrollUntilVisible: { element: "Email me a code", centerElement: true }
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "We email you a 6-digit code.*", timeout: 20000 }
+- waitForAnimationToEnd
 - tapOn: { below: "Email address" }
 - inputText: "worker@pointme.test"
 - retry: # The first tap closes the keyboard. A slow emulator sometimes loses it, and the button stays covered.
@@ -127,7 +131,25 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "Who sees what", timeout: 20000 }
 - takeScreenshot: 17-privacy
 - back
+# The bar stays under an inner screen, and one tap leads to the tab itself.
+- scrollUntilVisible: { element: "Settings", direction: UP, centerElement: true }
+- tapOn: "Settings"
+- extendedWaitUntil: { visible: "Alerts: .*", timeout: 20000 }
+- waitForAnimationToEnd
+- takeScreenshot: 23-bar-inside
+- tapOn: "Alerts: .*"
+- waitForAnimationToEnd
+- tapOn: "Account.*"
+- waitForAnimationToEnd
 - scrollUntilVisible: { element: "Sign out" }
 - waitForAnimationToEnd
 - tapOn: "Sign out"
+- extendedWaitUntil: { visible: "Sign out of PointMe.", timeout: 10000 }
+- waitForAnimationToEnd
+- tapOn: { text: "(?i)cancel", index: 0 }
+- waitForAnimationToEnd
+- tapOn: "Sign out"
+- extendedWaitUntil: { visible: "Sign out of PointMe.", timeout: 10000 }
+- waitForAnimationToEnd
+- tapOn: { text: "(?i)sign out", index: 0 }
 - extendedWaitUntil: { visible: "Email address", timeout: 30000 }
