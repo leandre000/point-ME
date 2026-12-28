@@ -1,7 +1,7 @@
 'use client';
 import { askUntilAnswered, errorText, isSlow, watchSlow, type JobStatus, type MessageKey, type PersonView } from '@pointme/shared';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { api, RequestError } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { Icon } from './icon';
@@ -13,6 +13,20 @@ export function Logo({ light = false }: { light?: boolean }) {
       <span className={`font-display text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-(--c-logo)'}`}>PointMe</span>
     </span>
   );
+}
+
+/**
+ * On a slow phone a form is on the screen before its code has arrived. This keeps what was typed in that moment,
+ * and answers true once the form works, so its button can wait.
+ */
+export function useEarlyForm(form: RefObject<HTMLFormElement | null>, keep: Record<string, (value: string) => void>): boolean {
+  const [ready, setReady] = useState(false);
+  const fields = useRef(keep);
+  useLayoutEffect(() => {
+    for (const [name, set] of Object.entries(fields.current)) { const field = form.current?.elements.namedItem(name); if (field && 'value' in field && field.value) set(String(field.value)); }
+    setReady(true);
+  }, [form]);
+  return ready;
 }
 
 /** Loads data, exposes reload, and optionally polls while the tab is visible. Old data stays on screen when a reload fails. */

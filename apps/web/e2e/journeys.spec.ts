@@ -363,6 +363,22 @@ test('a sleeping server: a note explains the wait, and what was typed stays', as
   await expect(page.getByLabel('Email address')).toHaveValue('someone@pointme.test');
 });
 
+test('a slow phone: what is typed before the page is ready stays, and the button waits', async ({ page }) => {
+  await page.route('**/_next/static/**/*.js', async (route) => { await new Promise((r) => { setTimeout(r, 3000); }); await route.continue(); });
+  await page.goto('/login?lang=en', { waitUntil: 'commit' });
+  await page.getByLabel('Email address').fill('early@pointme.test');
+  await expect(page.getByRole('button', { name: 'Send code' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Send code' })).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByLabel('Email address')).toHaveValue('early@pointme.test');
+  const sent = page.waitForRequest('**/api/auth/otp');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ email: 'early@pointme.test' });
+  await page.goto('/contact?lang=en', { waitUntil: 'commit' });
+  await page.getByLabel('Your message').fill('I cannot sign in on my old phone.');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByLabel('Your message')).toHaveValue('I cannot sign in on my old phone.');
+});
+
 test('refusals: signed out, unknown address, wrong code, not staff', async ({ page, browser }) => {
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/);
