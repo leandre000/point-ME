@@ -10,6 +10,7 @@ describe('where an alert leads', () => {
     expect(alertPlace({ key: 'alertCancelled', jobId: 'j' })).toEqual({ to: 'job', id: 'j' });
   });
   it('opens a new service, also from an older alert that only has its name', () => {
+    expect(alertPlace({ key: 'alertSupport', values: { n: 'PM-0042' } })).toEqual({ to: 'request', number: 42 }); expect(alertPlace({ key: 'alertSupport' })).toEqual({ to: 'requests' });
     expect(alertPlace({ key: 'alertServiceHere', values: { service: 'x', kind: 'plumbing' } })).toEqual({ to: 'service', kind: 'plumbing' });
     expect(alertPlace({ key: 'alertServiceHere', values: { service: 'Plumbing' } })).toEqual({ to: 'service', kind: 'plumbing' });
     expect(alertPlace({ key: 'alertServiceHere', values: { service: 'Gone', kind: 'nothing' } })).toEqual({ to: 'alerts' });

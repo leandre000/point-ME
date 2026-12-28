@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
-import { atLeast, RECENT_SIGN_IN_MINUTES, type Role } from '@pointme/shared';
+import { atLeast, RECENT_SIGN_IN_MINUTES, STAFF_OPEN_HOURS, type Role } from '@pointme/shared';
 import { MoreThan, Repository } from 'typeorm';
 import { RefreshToken, User } from '../db/entities.js';
 import { AppError } from './http.js';
@@ -41,6 +41,8 @@ export class AuthGuard implements CanActivate {
     catch (e) { if (meta('open') && e instanceof AppError && e.code === 'SUSPENDED') return true; throw e; }
     const role = meta<Role>('role');
     if (role && !atLeast(roleOf(req.user), role)) throw new AppError(403, 'FORBIDDEN', 'You do not have access to this.');
+    // A super admin opens the staff pages with a password, also after Google or a code by email.
+    if (role && roleOf(req.user) === 'super' && !(req.sessionId && await this.sessions.existsBy({ familyId: req.sessionId, userId: req.user.id, staffAt: MoreThan(new Date(Date.now() - STAFF_OPEN_HOURS * 3_600_000)) }))) throw new AppError(403, 'STAFF_LOCKED', 'Open the staff pages with your password first.');
     if (meta('member') && roleOf(req.user) !== 'member') throw new AppError(403, 'STAFF_ACCOUNT', 'Staff accounts cannot do this. Use another account for your own jobs.');
     if (meta('fresh') && !(req.sessionId && await this.sessions.existsBy({ familyId: req.sessionId, userId: req.user.id, signedInAt: MoreThan(new Date(Date.now() - RECENT_SIGN_IN_MINUTES * 60_000)) }))) throw new AppError(403, 'SIGN_IN_AGAIN', 'Sign in again to do this.');
     return true;

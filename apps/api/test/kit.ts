@@ -61,6 +61,8 @@ export async function login(name: string) {
   const { body: profile } = await me.patch('/me', { name, contactPhone: phone }).expect(200);
   return { ...me, id: (profile as { id: string }).id, name, phone, email, tokens: body as Tokens };
 }
+/** As if this person had given the password for the staff pages. passwords.e2e-spec.ts tests the door itself. */
+export const openStaffPages = (id: string) => db.query('UPDATE refresh_tokens SET "staffAt" = now() WHERE "userId" = $1', [id]);
 export type Actor = Awaited<ReturnType<typeof login>>;
 export async function worker(name: string, verified = true, skills = ['plumbing', 'painting']) {
   const w = await login(name);

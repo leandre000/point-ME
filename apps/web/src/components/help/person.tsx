@@ -19,7 +19,7 @@ export function TalkToPerson({ me, turns, onBack, onClose }: { me: MeView; turns
   const [attach, setAttach] = useState(false);
   const [sent, setSent] = useState<SupportView | null>(null);
   const key = useRef('');
-  if (sent) return <div className="grid content-center gap-4 p-5 text-center" role="status"><Pim mood="happy" /><p className="font-display text-2xl font-bold">{t('contactSent', { n: ticketName(sent.number) })}</p><p>{t('contactNextIn')}</p><Link href="/app/account/requests" onClick={onClose} className="btn btn-main">{t('myRequests')}</Link></div>;
+  if (sent) return <div className="grid content-center gap-4 p-5 text-center" role="status"><Pim mood="happy" /><p className="font-display text-2xl font-bold">{t('contactSent', { n: ticketName(sent.number) })}</p><p>{t('contactNextIn')}</p><Link href={`/app/account/requests/${sent.number}`} onClick={onClose} className="btn btn-main">{t('cpView')}</Link></div>;
   const send = () => run(async () => {
     key.current ||= crypto.randomUUID();
     const talk = attach && turns.length ? `\n\n${t('attachedChat')}:\n${conversationText(locale, turns, 1900 - message.trim().length)}` : '';

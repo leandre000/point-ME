@@ -1,10 +1,10 @@
 import type { StaffJobRow, StaffPersonRow, TodayView } from '@pointme/shared';
 import { describe, expect, it } from 'vitest';
-import { db, finish, job, KIMIRONKO, login, matched, NOBODY, useServer, worker, type Actor } from './kit.js';
+import { db, finish, job, KIMIRONKO, login, matched, NOBODY, openStaffPages, useServer, worker, type Actor } from './kit.js';
 
 useServer();
 const make = (p: Actor, role: string) => db.query('UPDATE users SET role = $2, "isAdmin" = $3 WHERE id = $1', [p.id, role, role === 'admin' || role === 'super']);
-const staffMember = async (name: string, role: 'support' | 'admin' | 'super') => { const p = await login(name); await make(p, role); return p; };
+const staffMember = async (name: string, role: 'support' | 'admin' | 'super') => { const p = await login(name); await make(p, role); await openStaffPages(p.id); return p; };
 const near = `lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}`;
 
 describe('a staff account', () => {
@@ -12,7 +12,7 @@ describe('a staff account', () => {
   const MINE: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'del', string]> = [
     ['post', '/jobs'], ['post', '/ai/draft-job'], ['get', `/jobs/nearby?${near}`], ['get', '/me/saved-jobs'], ['put', `/me/saved-jobs/${NOBODY}`], ['del', `/me/saved-jobs/${NOBODY}`], ['post', `/jobs/${NOBODY}/offers`], ['post', `/jobs/${NOBODY}/offers/${NOBODY}/accept`],
     ['put', '/me/worker'], ['get', '/me/earnings'], ['get', `/workers/nearby?${near}`], ['get', `/search?q=pipe&${near}`], ['get', '/me/saved'], ['put', `/me/saved/${NOBODY}`], ['del', `/me/saved/${NOBODY}`],
-    ['get', '/me/waits'], ['post', '/me/waits'], ['del', '/me/waits/plumbing'], ['post', '/billing/checkout'], ['get', '/me/invites'], ['post', '/me/invites/claim'], ['post', '/me/invites/days'],
+    ['get', '/me/waits'], ['post', '/me/waits'], ['del', '/me/waits/plumbing'], ['post', '/billing/checkout'], ['get', '/me/invites'], ['post', '/me/invites/claim'],
     ['get', '/me/verification'], ['post', '/me/verification'], ['del', '/me/verification'],
     ['get', '/me/profile'], ['put', '/me/profile'], ['post', '/me/experiences'], ['put', `/me/experiences/${NOBODY}`], ['del', `/me/experiences/${NOBODY}`], ['post', '/me/certificates'], ['del', `/me/certificates/${NOBODY}`],
     ['post', '/me/endorse-link'], ['post', `/me/endorsements/${NOBODY}/show`], ['post', `/me/endorsements/${NOBODY}/hide`], ['put', '/me/public'], ['post', '/endorse/abcdefghijklmnopqrstuvwxyz'],

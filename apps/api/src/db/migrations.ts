@@ -15,6 +15,11 @@ import { Checks1798370000000 } from './migrations/1798370000000-Checks.js';
 import { Profiles1798380000000 } from './migrations/1798380000000-Profiles.js';
 import { Invites1798390000000 } from './migrations/1798390000000-Invites.js';
 import { SavedJobs1798400000000 } from './migrations/1798400000000-SavedJobs.js';
+import { Requests1798410000000 } from './migrations/1798410000000-Requests.js';
+import { Passwords1798420000000 } from './migrations/1798420000000-Passwords.js';
+import { Gold1798430000000 } from './migrations/1798430000000-Gold.js';
+import { InviteSteps1798440000000 } from './migrations/1798440000000-InviteSteps.js';
+import { AppRatings1798450000000 } from './migrations/1798450000000-AppRatings.js';
 
 /** Add every new migration here, oldest first. */
-export const MIGRATIONS = [Init1798093792453, SrsGaps1798230000000, HireAgain1798250000000, Materials1798270000000, Voice1798280000000, SignIn1798290000000, ContactNumber1798300000000, FileRemovals1798310000000, Services1798320000000, Account1798330000000, Support1798340000000, Roles1798350000000, Problems1798360000000, Checks1798370000000, Profiles1798380000000, Invites1798390000000, SavedJobs1798400000000];
+export const MIGRATIONS = [Init1798093792453, SrsGaps1798230000000, HireAgain1798250000000, Materials1798270000000, Voice1798280000000, SignIn1798290000000, ContactNumber1798300000000, FileRemovals1798310000000, Services1798320000000, Account1798330000000, Support1798340000000, Roles1798350000000, Problems1798360000000, Checks1798370000000, Profiles1798380000000, Invites1798390000000, SavedJobs1798400000000, Requests1798410000000, Passwords1798420000000, Gold1798430000000, InviteSteps1798440000000, AppRatings1798450000000];

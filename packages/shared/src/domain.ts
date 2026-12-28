@@ -1,5 +1,5 @@
 import { CATEGORIES, FREE_WORKER_JOBS, getCategory, type CategoryId } from './catalog.js';
-import { t } from './i18n.js';
+import { t } from './say.js';
 
 export const JOB_STATUSES = ['open', 'matched', 'completed', 'cancelled', 'expired', 'disputed'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -146,7 +146,7 @@ export function draftJob(text: string, chosen?: CategoryId): JobDraft {
 }
 
 /** Someone hurt, threatened or afraid. The other words are about fire, gas, water and electricity. */
-const HARM = ['danger', 'attack', 'threat', 'bleeding', 'unsafe', 'violen', 'raped', 'beating me', 'knife', 'agress', 'menac', 'saigne', 'blesse', 'blessé', 'couteau', 'mu kaga', 'akaga', 'arankubita', 'yankubise', 'ihohoter', 'amaraso', 'icyuma cyo kwica', 'aranteye ubwoba'];
+const HARM = ['danger', 'attack', 'threat', 'bleeding', 'unsafe', 'violen', 'raped', 'beating me', 'beat me', 'hitting me', 'hit me', 'hurt me', 'knife', 'agress', 'menac', 'saigne', 'blesse', 'blessé', 'couteau', 'mu kaga', 'akaga', 'me frappe', 'm’a frappé', 'm\'a frappe', 'arankubita', 'yankubise', 'hari umuriro', 'harimo umuriro', 'ihohoter', 'amaraso', 'icyuma cyo kwica', 'yankangishije', 'arankangisha', 'aranshyiraho iterabwoba', 'yankomerekeje', 'aranteye ubwoba'];
 export const hasDanger = (text: string): boolean => [...DANGER, ...HARM].some((w) => hasWord(text, w));
 
 /** The two parts of a price, or null when the worker did not split it. */
@@ -154,6 +154,8 @@ export const priceParts = (o?: { price: number; materials: number }): { labour: 
 export const formatRwf = (n: number) => `RWF ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 
 /** The Android test build. Replace with the Play Store address after launch. */
+/** The version of the mobile app in this release. A test keeps it the same as in app.json. */
+export const APP_VERSION = '1.19.0';
 export const APP_DOWNLOAD_URL = 'https://github.com/leandre000/point-ME/releases/download/android-test/pointme-test.apk';
 export const SUPPORT_EMAIL = 'iamshemaleandre@gmail.com';
 

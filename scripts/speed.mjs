@@ -45,7 +45,7 @@ async function delayAfterTap(browser, path) {
 
 async function scriptKb(path) {
   const html = await (await fetch(site + path)).text();
-  const files = new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+\.js)"/g)].map((m) => m[1]));
+  const files = new Set([...html.matchAll(/(?:src|href)="(\/(?:_next\/static|text)\/[^"]+\.js(?:\?[^"]*)?)"/g)].map((m) => m[1]));
   let bytes = 0;
   for (const f of files) bytes += gzipSync(Buffer.from(await (await fetch(site + f)).arrayBuffer())).length;
   return Math.round(bytes / 1024);

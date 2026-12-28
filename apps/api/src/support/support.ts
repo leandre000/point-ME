@@ -1,11 +1,12 @@
 import { Controller, Get, HttpCode, Injectable, Logger, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { findTicketsSchema, STAFF_PAGE, SUPPORT_EMAIL, supportAssignSchema, type FindTickets, supportReplySchema, supportSchema, supportStatusSchema, t, ticketName, type AdminTicketRow, type AdminTicketView, type SupportInput, type SupportStatus, type SupportView } from '@pointme/shared';
+import { findTicketsSchema, STAFF_PAGE, SUPPORT_EMAIL, supportAssignSchema, type FindTickets, supportReplySchema, supportSchema, supportStatusSchema, t, ticketName, type AdminTicketRow, type AdminTicketView, type SupportInput, type SupportStatus, type RequestRow, type SupportView } from '@pointme/shared';
 import type { Request } from 'express';
-import { DataSource, EntityManager, ILike, In } from 'typeorm';
+import { DataSource, EntityManager, ILike, In, IsNull, Not } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { CurrentUser, Needs, Open } from '../common/auth.js';
 import { AppError, visitor, ZBody, ZQuery } from '../common/http.js';
+import { goldUntil } from '../common/gold.js';
 import { like } from '../common/sql.js';
 import { roleOf, STAFF } from '../common/roles.js';
 import { webUrl } from '../config.js';
@@ -15,7 +16,9 @@ import { EmailService } from '../integrations/integrations.js';
 import { emailText } from './email-text.js';
 
 const byTime = { messages: { createdAt: 'ASC' } } as const;
-const mineView = (x: SupportTicket): SupportView => ({ id: x.id, number: x.number, topic: x.topic, status: x.status, createdAt: x.createdAt.toISOString(), messages: x.messages.filter((m) => !m.private).map((m) => ({ id: m.id, from: m.staffId ? 'staff' : 'person', body: m.body, createdAt: m.createdAt.toISOString() })) });
+const cancelled = (x: SupportTicket) => x.status === 'solved' && x.cancelledAt !== null;
+const rowView = (x: SupportTicket): RequestRow => ({ id: x.id, number: x.number, topic: x.topic, status: x.status, cancelled: cancelled(x), newAnswer: x.messages.some((m) => m.staffId && !m.private && m.createdAt > (x.seenAt ?? x.createdAt)), createdAt: x.createdAt.toISOString() });
+const mineView = (x: SupportTicket): SupportView => ({ ...rowView(x), messages: x.messages.filter((m) => !m.private).map((m) => ({ id: m.id, from: m.staffId ? 'staff' : 'person', body: m.body, createdAt: m.createdAt.toISOString() })) });
 
 @Injectable()
 export class SupportService {
@@ -34,7 +37,7 @@ export class SupportService {
       await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [b.requestKey]);
       const first = await tx.findOneBy(SupportTicket, { requestKey: b.requestKey });
       if (first) return first.id;
-      const ticket = await tx.save(SupportTicket, { userId: who?.id ?? null, topic: b.topic, email: b.email, locale: b.locale, jobId: b.jobId ?? null, requestKey: b.requestKey });
+      const ticket = await tx.save(SupportTicket, { userId: who?.id ?? null, topic: b.topic, email: b.email, locale: b.locale ?? who?.locale ?? 'rw', jobId: b.jobId ?? null, requestKey: b.requestKey, priority: b.topic === 'safety' ? 2 : who && goldUntil(who) ? 1 : 0 });
       await tx.insert(SupportMessage, { ticketId: ticket.id, body: b.message });
       return ticket.id;
     });
@@ -46,7 +49,35 @@ export class SupportService {
     return (await this.db.getRepository(SupportTicket).find({ where: { userId }, relations: { messages: true }, order: { createdAt: 'DESC', ...byTime }, take: 50 })).map(mineView);
   }
 
-  /** Writing again opens a solved request, and staff hear about it. */
+  /** Without the messages, so a phone left open on the list shows none. */
+  async rows(userId: string): Promise<RequestRow[]> {
+    return (await this.db.getRepository(SupportTicket).find({ where: { userId }, relations: { messages: true }, order: { createdAt: 'DESC' }, take: 200 })).map(rowView);
+  }
+  /** Somebody else's number is answered like one that does not exist. */
+  async one(userId: string, number: string): Promise<SupportView> {
+    const x = /^\d{1,9}$/.test(number) ? await this.db.getRepository(SupportTicket).findOne({ where: { userId, number: Number(number) }, relations: { messages: true }, order: byTime }) : null;
+    if (!x) throw new AppError(404, 'NOT_FOUND', 'We could not find that request.');
+    return mineView(x);
+  }
+  async seen(userId: string, id: string): Promise<void> {
+    const { affected } = await this.db.getRepository(SupportTicket).update({ id, userId }, { seenAt: () => 'now()', updatedAt: () => '"updatedAt"' });
+    if (!affected) throw new AppError(404, 'NOT_FOUND', 'We could not find that request.');
+  }
+  /** Cancelling twice changes nothing. A solved request has nothing left to cancel. */
+  async cancel(userId: string, id: string): Promise<SupportView> {
+    await this.db.transaction(async (tx) => {
+      const x = await tx.findOne(SupportTicket, { where: { id, userId }, lock: { mode: 'pessimistic_write' } });
+      if (!x) throw new AppError(404, 'NOT_FOUND', 'We could not find that request.');
+      if (cancelled(x)) return;
+      if (x.status === 'solved') throw new AppError(409, 'REQUEST_CLOSED', 'This request is already solved.');
+      const now = new Date();
+      await tx.update(SupportTicket, id, { status: 'solved', solvedAt: now, cancelledAt: now });
+      await tx.insert(AuditLog, { actorId: userId, action: 'support.cancelled', targetId: id, data: { note: ticketName(x.number) } });
+    });
+    return mineView(await this.load(id));
+  }
+
+  /** Writing again opens a solved or cancelled request, and staff hear about it. */
   async add(who: User, id: string, body: string, from: string): Promise<SupportView> {
     const own = await this.db.getRepository(SupportTicket).findOneBy({ id, userId: who.id });
     if (!own) throw new AppError(404, 'NOT_FOUND', 'We could not find that request.');
@@ -54,7 +85,7 @@ export class SupportService {
     await this.db.transaction(async (tx) => {
       const ticket = await tx.findOneOrFail(SupportTicket, { where: { id }, lock: { mode: 'pessimistic_write' } });
       await tx.insert(SupportMessage, { ticketId: id, body });
-      await tx.update(SupportTicket, id, { status: ticket.status === 'solved' ? 'open' : ticket.status, solvedAt: null, mailedAt: null, mailTries: 0, mailAfter: new Date() });
+      await tx.update(SupportTicket, id, { status: ticket.status === 'solved' ? 'open' : ticket.status, solvedAt: null, cancelledAt: null, mailedAt: null, mailTries: 0, mailAfter: new Date() });
     });
     void this.sendWaiting();
     return mineView(await this.load(id));
@@ -71,15 +102,17 @@ export class SupportService {
 
   // Staff
 
-  async inbox({ status, q, page }: FindTickets): Promise<AdminTicketRow[]> {
+  async inbox({ status: show, q, page }: FindTickets): Promise<AdminTicketRow[]> {
+    const status: SupportStatus = show === 'cancelled' ? 'solved' : show;
+    const kind = { status, ...(status === 'solved' ? { cancelledAt: show === 'cancelled' ? Not(IsNull()) : IsNull() } : {}) };
     const number = /^(?:pm-?)?(\d{1,9})$/i.exec(q)?.[1];
-    const where = q ? [{ status, email: ILike(like(q)) }, { status, user: { name: ILike(like(q)) } }, ...(number ? [{ status, number: Number(number) }] : [])] : { status };
-    const rows = await this.db.getRepository(SupportTicket).find({ where, relations: { messages: true, user: true, assignee: true }, order: { updatedAt: status === 'solved' ? 'DESC' : 'ASC', ...byTime }, take: STAFF_PAGE, skip: (page - 1) * STAFF_PAGE });
+    const where = q ? [{ ...kind, email: ILike(like(q)) }, { ...kind, user: { name: ILike(like(q)) } }, ...(number ? [{ ...kind, number: Number(number) }] : [])] : kind;
+    const rows = await this.db.getRepository(SupportTicket).find({ where, relations: { messages: true, user: true, assignee: true }, order: { ...(status === 'solved' ? {} : { priority: 'DESC' as const }), updatedAt: status === 'solved' ? 'DESC' : 'ASC', ...byTime }, take: STAFF_PAGE, skip: (page - 1) * STAFF_PAGE });
     return rows.map((x) => this.row(x));
   }
   private row(x: SupportTicket): AdminTicketRow {
     const said = x.messages.filter((m) => !m.staffId).at(-1);
-    return { id: x.id, number: x.number, topic: x.topic, status: x.status, name: x.user?.name ?? '', email: x.email, createdAt: x.createdAt.toISOString(), assignee: x.assignee ? { id: x.assignee.id, name: x.assignee.name } : null, preview: (said?.body ?? '').slice(0, 140) };
+    return { id: x.id, number: x.number, topic: x.topic, status: x.status, cancelled: cancelled(x), name: x.user?.name ?? '', email: x.email, createdAt: x.createdAt.toISOString(), gold: Boolean(x.user && goldUntil(x.user)), assignee: x.assignee ? { id: x.assignee.id, name: x.assignee.name } : null, preview: (said?.body ?? '').slice(0, 140) };
   }
   async open(id: string): Promise<AdminTicketView> {
     const x = await this.db.getRepository(SupportTicket).findOne({ where: { id }, relations: { messages: true, user: true, assignee: true, job: true }, order: byTime });
@@ -91,10 +124,12 @@ export class SupportService {
   async staff(): Promise<Array<{ id: string; name: string }>> { return this.db.getRepository(User).find({ where: STAFF, select: { id: true, name: true }, order: { name: 'ASC' } }); }
 
   /** Every staff change locks the request and writes its audit row in the same transaction. The text itself stays out of the record. */
-  private change(staff: User, id: string, action: string, work: (tx: EntityManager, ticket: SupportTicket) => Promise<Partial<SupportTicket>>, note = ''): Promise<SupportTicket> {
+  private change(staff: User, id: string, action: 'support.replied' | 'support.note' | 'support.assigned' | 'support.status', work: (tx: EntityManager, ticket: SupportTicket) => Promise<Partial<SupportTicket>>, note = ''): Promise<SupportTicket> {
     return this.db.transaction(async (tx) => {
       const ticket = await tx.findOne(SupportTicket, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!ticket) throw new AppError(404, 'NOT_FOUND', 'Request not found.');
+      // The person ended it. Only they can open it again, by writing. A private note is still fine.
+      if (cancelled(ticket) && action !== 'support.note') throw new AppError(409, 'REQUEST_CLOSED', 'The person cancelled this request.');
       await tx.update(SupportTicket, id, { ...await work(tx, ticket), updatedAt: new Date() });
       await tx.insert(AuditLog, { actorId: staff.id, action, targetId: id, data: { note: `${ticketName(ticket.number)}${note ? ` ${note}` : ''}` } });
       return ticket;
@@ -141,7 +176,7 @@ export class SupportService {
         const m = await this.db.getRepository(SupportMessage).findOneOrFail({ where: { id }, relations: { ticket: true } });
         const x = m.ticket;
         const n = ticketName(x.number);
-        const text = `${t(x.locale, 'mailSupportIntro', { n })}\n\n${emailText(m.body)}\n\n${t(x.locale, 'mailSupportAgain')}\n${webUrl()}/${x.userId ? 'app/account/requests' : 'contact'}\n\nPointMe`;
+        const text = `${t(x.locale, 'mailSupportIntro', { n })}\n\n${emailText(m.body)}\n\n${t(x.locale, 'mailSupportAgain')}\n${webUrl()}/${x.userId ? `app/account/requests/${x.number}` : 'contact'}\n\nPointMe`;
         if (await deliver(x.email, { subject: t(x.locale, 'mailSupportSubject', { n }), text })) { await this.db.getRepository(SupportMessage).update(id, { mailedAt: new Date() }); sent++; }
       }
     } catch (e) { this.log.error(`sending failed: ${e instanceof Error ? e.name : 'error'}`); }
@@ -161,6 +196,10 @@ export class SupportController {
   /** Open to everyone, also to someone who cannot sign in. */
   @Open() @Post() create(@CurrentUser() who: User | undefined, @Req() req: Request, @ZBody(supportSchema) b: SupportInput) { return this.svc.create(b, who, visitor(req)); }
   @ApiBearerAuth() @Get('mine') mine(@CurrentUser() u: User) { return this.svc.mine(u.id); }
+  @ApiBearerAuth() @Get('requests') rows(@CurrentUser() u: User) { return this.svc.rows(u.id); }
+  @ApiBearerAuth() @Get('requests/:number') one(@CurrentUser() u: User, @Param('number') number: string) { return this.svc.one(u.id, number); }
+  @ApiBearerAuth() @Post(':id/seen') @HttpCode(204) seen(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.seen(u.id, id); }
+  @ApiBearerAuth() @Post(':id/cancel') @HttpCode(200) cancel(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.cancel(u.id, id); }
   @ApiBearerAuth() @Post(':id/messages') add(@CurrentUser() u: User, @Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @ZBody(supportReplySchema) b: { body: string }) { return this.svc.add(u, id, b.body, visitor(req)); }
 }
 

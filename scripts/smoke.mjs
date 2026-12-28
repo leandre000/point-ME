@@ -119,7 +119,7 @@ check('the job is closed', (await client.as('GET', `/jobs/${second}`)).body.stat
 if (WEB_URL) {
   check('the session is kept away from scripts', !client.tokens.accessToken && client.cookies.length === 2 && client.cookies.every((c) => /httponly/i.test(c) && /secure/i.test(c) && /samesite/i.test(c)));
   const cookie = client.cookies.map((c) => c.split(';')[0]).join('; ');
-  for (const page of ['/', '/login', '/app', '/app/new', '/app/work', '/plan', '/privacy', '/terms', '/get', '/help', '/delete-account', '/sitemap.xml', '/manifest.webmanifest', '/app/qr.svg']) check(`page ${page} opens`, (await opens(page, cookie)) === 200);
+  for (const page of ['/', '/login', '/app', '/app/new', '/app/work', '/plan', '/gold', '/privacy', '/terms', '/get', '/help', '/delete-account', '/sitemap.xml', '/manifest.webmanifest', '/app/qr.svg']) check(`page ${page} opens`, (await opens(page, cookie)) === 200);
   await client.as('POST', '/auth/logout');
   check('signing out ends the session', (await call(cookie.split('; ').find((c) => c.startsWith('pm_refresh')), 'GET', '/me')).status === 401);
 } else {

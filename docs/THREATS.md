@@ -7,6 +7,11 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 | Threat | What stops it | Test |
 |---|---|---|
 | Guessing a code | 5 tries for each code, which lives for 5 minutes, one code a minute, limits for each address and visitor | API: sign-in, email limits |
+| Guessing a password | 10 tries for each address and 60 for each visitor in 15 minutes, counted before the check, also for addresses without an account. A code by email still works | API: passwords |
+| Finding out who has an account | The same answer, after the same work, for a wrong password, no password and no account | API: passwords |
+| Stealing the stored passwords | Argon2id with its own salt for each, in a table no other query reads. Never in a log or an export | API: passwords |
+| Putting a password on somebody else's account | A code to that address comes first. An old password ends every other session and an email tells the owner | API: passwords |
+| A stolen session or Google account of the super admin | The staff pages want a password of 14 characters, and a code on a new device. An email reports each new device | API: the door of the staff pages. Browser: staff actions |
 | Using a stolen session for long | 15 minutes for each access token. A refresh token works once, and a second use ends the session everywhere | API: refresh tokens |
 | Inventing or changing a token | Signed tokens, one allowed method | API: a token with a changed signature |
 | The shared test code opening a real account | It works only for the listed test addresses. The server does not start if the super admin is one of them | API: sandbox. Unit: config |
@@ -35,10 +40,14 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 
 | Threat | What stops it | Test |
 |---|---|---|
+| Paying for Gold twice, or two months for one payment | One open question for each person, a lock on the person, and the reference is the key | API: gold |
+| A price that changes while somebody pays | The amount on the screen is sent and compared. An open payment keeps its price | API: gold |
+| Taking the Gold badge for a safety check | Its own colour and icon, and words that say it is paid. It changes no level or rating | API: gold. Browser: Gold |
 | Pretending to have paid | The server asks the provider. Staff cannot mark a payment as paid | API: billing, roles |
 | Confirming twice for two plans | A locked transaction | API: billing in parallel |
-| Fake accounts to collect free days | An invite counts only after a finished job with somebody else. Matching phone numbers, circles, the same helper twice and very quick jobs wait for staff. At most 10 a month | API: invites |
-| Using points twice from two phones | A lock on the person, and rows that can only be added, each with its own name | API: invites in parallel |
+| Fake accounts to make Gold cheaper | An invite counts only after a finished job with somebody else. Matching phone numbers, circles, the same helper twice, very quick jobs and more than 10 in a month wait for staff. Never more than half off | API: invites |
+| Paying less than the discount allows | The server counts the invites again when the payment starts, and refuses another amount than its own | API: invites, gold |
+| A phone number or an insult in a public comment | Public only with permission and after an admin read it. Any change hides it again. Only the first name is shown | API: ratings |
 
 ## Support and staff
 
@@ -63,6 +72,8 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 
 Looked at on 28 December 2026. This is our own look, not the word of an outside expert: the [brief](SECURITY-BRIEF.md) is ready for one.
 
+The first ZAP scan ran the same day. The attack on a copy of the API found nothing of medium risk or higher. The look at the test site found two things, both fixed: a form sent before the script had loaded put the words in the address, and unknown server pages were written by the web framework with weaker rules.
+
 | OWASP Top 10 (2025) | What we do | How it is tested |
 |---|---|---|
 | A01 Broken access control | Every query asks who is calling. A role for every staff route. Staff cannot act as members | A stranger tries every route with an ID, and a new route without that rule fails the build |
@@ -71,7 +82,7 @@ Looked at on 28 December 2026. This is our own look, not the word of an outside 
 | A04 Cryptographic failures | HTTPS only. Codes and refresh tokens are stored as hashes. Backups are encrypted | `attack.mjs`, restore drill |
 | A05 Injection | Values never become part of a query. React writes text as text | ZAP attacks a copy of the API, `attack.mjs` |
 | A06 Insecure design | This list, rounded places, limits for each person and visitor | API: limits, places |
-| A07 Authentication failures | 5 tries for each code, short sessions, a refresh token works once | API: sign-in, refresh tokens |
+| A07 Authentication failures | 5 tries for each code, limits on passwords, Argon2id, short sessions, a refresh token works once | API: sign-in, refresh tokens |
 | A08 Data integrity | Payments are asked at MTN, not believed. The record of staff actions cannot change | API: billing, audit log |
 | A09 Logging and alerting | Errors without personal data, a System page, an issue after a failed live check | API: errors |
 | A10 Errors handled badly | Every failure has its own answer. A failed alert or email never breaks the action | API: errors. The scan checks that no error of our own appeared |

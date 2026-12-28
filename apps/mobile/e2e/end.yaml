@@ -51,9 +51,20 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: ".*PM-[0-9]+.*", timeout: 60000 }
 - takeScreenshot: 43-asked-${MARK}
 - runScript: { file: other.js, env: { STEP: staffAnswers } }
-- tapOn: "My requests|Ubusabe bwanjye|Mes demandes"
+- tapOn: "View my request|Reba ubusabe bwanjye|Voir ma demande"
 - extendedWaitUntil: { visible: "This is a test answer.", timeout: 60000 }
 - takeScreenshot: 44-answered-${MARK}
+# Asks first. "Keep it" changes nothing.
+- scrollUntilVisible: { element: "Cancel this request|Hagarika ubu busabe|Annuler cette demande" }
+- waitForAnimationToEnd
+- tapOn: "Cancel this request|Hagarika ubu busabe|Annuler cette demande"
+- tapOn: "(?i)Keep it|Bugumeho|La garder"
+- waitForAnimationToEnd
+- tapOn: "Cancel this request|Hagarika ubu busabe|Annuler cette demande"
+- waitForAnimationToEnd
+- tapOn: { id: "android:id/button1" }
+- extendedWaitUntil: { visible: "Cancelled|Bwahagaritswe|Annulée", timeout: 60000 }
+- takeScreenshot: 44b-cancelled-${MARK}
 - runScript: { file: other.js, env: { STEP: matchedJob } }
 - openLink: "pointme://job/${output.job}"
 - extendedWaitUntil: { visible: "Bathroom tap is broken", timeout: 60000 }
@@ -66,6 +77,14 @@ appId: rw.pointme.app
 - tapOn: "Send report|Ohereza raporo|Envoyer le signalement"
 - extendedWaitUntil: { notVisible: "Send report|Ohereza raporo|Envoyer le signalement", timeout: 60000 }
 - runScript: { file: other.js, env: { STEP: staffResolves } }
+- openLink: "pointme://rate"
+- extendedWaitUntil: { visible: "How is PointMe working.*|PointMe ikumereye ite.*|Que pensez-vous de PointMe.*", timeout: 30000 }
+- waitForAnimationToEnd
+- tapOn: "4 of 5|4 kuri 5|4 sur 5"
+- waitForAnimationToEnd
+- takeScreenshot: 45b-rate-${MARK}
+- tapOn: "Send|Ohereza|Envoyer"
+- extendedWaitUntil: { visible: "Thank you.*|Urakoze.*|Merci.*", timeout: 30000 }
 - openLink: "pointme://privacy"
 - extendedWaitUntil: { visible: "Privacy and data|Ubuzima bwite n.amakuru|Confidentialit. et donn.es", timeout: 30000 }
 - scrollUntilVisible: { element: "Download my data|Kurura amakuru yanjye|T.l.charger mes donn.es" }

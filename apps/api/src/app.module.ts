@@ -2,6 +2,7 @@ import { Controller, Get, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_VERSION } from '@pointme/shared';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { StaffController } from './admin/staff.js';
@@ -9,7 +10,11 @@ import { TodayController } from './admin/today.js';
 import { AdminController } from './admin/admin.js';
 import { AlertsController, AlertsService } from './alerts/alerts.js';
 import { AuthController, AuthService, SignInController } from './auth/auth.js';
+import { PasswordService } from './auth/passwords.js';
+import { StaffDoor, StaffDoorController } from './auth/staff-door.js';
 import { BillingController, BillingService } from './billing/billing.js';
+import { PublicRatingsController, RatingsController, RatingsService, StaffRatingsController } from './ratings/ratings.js';
+import { GoldController, GoldService, PublicGoldController, StaffGoldController } from './billing/gold.js';
 import { ProfilesController, ProfilesService, PublicProfilesController, StaffProfilesController } from './profiles/profiles.js';
 import { ChecksController, ChecksService, StaffChecksController } from './checks/checks.js';
 import { InvitesController, InvitesService, PublicInvitesController, StaffInvitesController } from './invites/invites.js';
@@ -45,7 +50,7 @@ class HealthController {
 
 /** Lets both apps say plainly when money and test accounts are pretend. */
 @Public() @Controller('site')
-class SiteController { @Get() site() { return { sandbox: isSandbox(), email: canEmail() || config().SANDBOX_EMAILS.length > 0, google: Boolean(config().GOOGLE_CLIENT_ID), helpAi: aiOn(), plansFree: config().PLANS_FREE }; } }
+class SiteController { @Get() site() { return { sandbox: isSandbox(), email: canEmail() || config().SANDBOX_EMAILS.length > 0, google: Boolean(config().GOOGLE_CLIENT_ID), helpAi: aiOn(), plansFree: config().PLANS_FREE, appVersion: APP_VERSION }; } }
 
 @Module({
   imports: [
@@ -54,9 +59,9 @@ class SiteController { @Get() site() { return { sandbox: isSandbox(), email: can
     JwtModule.registerAsync({ useFactory: () => ({ secret: config().JWT_SECRET, signOptions: { expiresIn: '15m' } }) }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
   ],
-  controllers: [InvitesController, PublicInvitesController, StaffInvitesController, ProfilesController, PublicProfilesController, StaffProfilesController, ChecksController, StaffChecksController, HealthController, ProblemsController, SiteController, AuthController, SignInController, WaitsController, BlocksController, FaceController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController, StaffController, TodayController, SupportController, SupportInboxController],
+  controllers: [RatingsController, PublicRatingsController, StaffRatingsController, InvitesController, PublicInvitesController, StaffInvitesController, ProfilesController, PublicProfilesController, StaffProfilesController, ChecksController, StaffChecksController, HealthController, ProblemsController, SiteController, StaffDoorController, AuthController, SignInController, WaitsController, BlocksController, FaceController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, GoldController, PublicGoldController, StaffGoldController, BillingController, AdminController, StaffController, TodayController, SupportController, SupportInboxController],
   providers: [
-    AuthGuard, InvitesService, ProblemsService, AuthService, WaitsService, BlocksService, FaceService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService, SupportService, ChecksService, ProfilesService,
+    AuthGuard, RatingsService, InvitesService, ProblemsService, PasswordService, StaffDoor, AuthService, WaitsService, BlocksService, FaceService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, GoldService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService, SupportService, ChecksService, ProfilesService,
     { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter }, { provide: APP_INTERCEPTOR, useClass: CatalogInterceptor },
   ],
 })

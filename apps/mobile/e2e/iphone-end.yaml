@@ -5,6 +5,10 @@ appId: rw.pointme.app
 - extendedWaitUntil: { visible: "English", timeout: 120000 }
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
+- scrollUntilVisible: { element: "Email me a code", centerElement: true }
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "We email you a 6-digit code.*", timeout: 20000 }
+- waitForAnimationToEnd
 - tapOn: { below: "Email address" }
 - inputText: "client@pointme.test"
 - retry: # The first tap closes the keyboard.

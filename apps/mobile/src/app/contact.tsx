@@ -25,7 +25,7 @@ export default function Contact() {
   const pad = { padding: space.lg, gap: space.lg, paddingBottom: 60 };
   if (sent) return (
     <Form contentContainerStyle={pad}><Pim mood="happy" /><T v="title" live>{t('contactSent', { n: ticketName(sent.number) })}</T><T>{t('contactNext', { email: email.trim() })}</T>
-      {signedIn ? <><T>{t('contactNextIn')}</T><Button title={t('myRequests')} tone="main" onPress={() => router.replace('/requests')} /></> : <Button title={t('goBack')} tone="main" onPress={() => router.back()} />}
+      {signedIn ? <><T>{t('contactNextIn')}</T><Button title={t('cpView')} tone="main" onPress={() => router.replace({ pathname: '/request/[number]', params: { number: String(sent.number) } })} /></> : <Button title={t('goBack')} tone="main" onPress={() => router.back()} />}
     </Form>
   );
   const send = () => run(async () => setSent(await api<SupportView>('POST', '/support', { topic, message, email: email.trim(), locale, requestKey, ...(topic === 'job' && jobId ? { jobId } : {}) })));

@@ -1,8 +1,7 @@
 'use client';
 import { formatRwf, type JobView, type MessageKey, type PersonView } from '@pointme/shared';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { FindBox } from '@/components/find-box';
+import { AskRating } from '@/components/rate';
 import { Icon } from '@/components/icon';
 import { Empty, ErrorNote, Person, STATUS, useApi, Waiting } from '@/components/ui';
 import { useT } from '@/lib/i18n';
@@ -11,7 +10,6 @@ import { useMe } from '@/lib/me';
 const RUNNING = ['matched', 'disputed'];
 
 export default function Jobs() {
-  const router = useRouter();
   const { t } = useT();
   const { me } = useMe();
   const { data, error, reload } = useApi<JobView[]>('/jobs/mine', 10_000);
@@ -22,7 +20,7 @@ export default function Jobs() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4"><h1 className="text-4xl">{t('yourJobs')}</h1><div className="flex flex-wrap gap-3">{!me.worker && <Link href="/app/work/profile" className="btn btn-line">{t('offerHelp')}</Link>}<Link href="/app/new" className="btn btn-main">{t('needHelp')}</Link></div></div>
-      <div className="mt-6"><FindBox onSearch={(q) => router.push(`/app/find?${new URLSearchParams({ q })}`)} /></div>
+      <AskRating />
       <div className="mt-6 grid gap-3">
         {data ? <ErrorNote code={error} /> : <Waiting error={error} retry={reload} />}
         {groups.map(([title, list]) => list.length > 0 && <section key={title} className="mb-5 grid gap-3"><h2 className="text-2xl">{t(title)}</h2><ul className="grid gap-3">{list.map(row)}</ul></section>)}

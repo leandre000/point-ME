@@ -1,12 +1,11 @@
-import type { SpokenLanguage } from './schemas.js';
-import type { HoursView } from './types.js';
+import { learn, LOCALES, type Locale, type Texts } from './say.js';
 
 /**
  * Every sentence a person can read, in three languages.
  * Kinyarwanda and French are first drafts: a native speaker must review them before launch (docs/BLOCKERS.md, B6).
  * Order: English, Kinyarwanda, French. {name} marks a value filled in by the caller.
  */
-const text = {
+export const text = {
   // General
   tagline: ['Find a good worker near you.', 'Shaka umukozi mwiza, hafi yawe.', 'Trouvez un bon artisan près de chez vous.'],
   intro: ['Skilled people in your neighbourhood, ready to help at a price you agree together.', 'Abakozi bo mu gace utuyemo biteguye kugufasha, ku giciro mwumvikanyeho.', 'Des artisans de votre quartier, prêts à vous aider à un prix fixé ensemble.'],
@@ -33,8 +32,11 @@ const text = {
   stepWork: ['In progress', 'Birakorwa', 'En cours'],
   stepDone: ['Done', 'Byarangiye', 'Terminé'],
   stepOf: ['Step {n} of 4: {name}', 'Intambwe ya {n} kuri 4: {name}', 'Étape {n} sur 4 : {name}'],
-  appearance: ['Appearance', 'Uko bigaragara', 'Apparence'],
-  appearanceHint: ['Kept on this phone only.', 'Bibikwa kuri iyi telefoni gusa.', 'Gardé sur ce téléphone uniquement.'],
+  accountPrefs: ['Account preferences', 'Ibyo uhitamo kuri konti', 'Préférences du compte'],
+  display: ['Display', 'Uko bigaragara', 'Affichage'],
+  theme: ['Theme', 'Amabara', 'Thème'],
+  themeHint: ['Saved at once, on this device.', 'Bihita bibikwa kuri iki gikoresho.', 'Enregistré aussitôt, sur cet appareil.'],
+  themeDefault: ['default', 'risanzwe', 'par défaut'],
   themeWhite: ['White', 'Umweru', 'Blanc'],
   themeGreen: ['Green', 'Icyatsi', 'Vert'],
   themeDark: ['Dark', 'Umwijima', 'Sombre'],
@@ -44,8 +46,29 @@ const text = {
   sandbox: ['Test site. No real payments. Do not enter real personal details.', 'Urubuga rw’igerageza. Nta mafaranga nyayo yishyurwa. Ntushyiremo amakuru yawe nyayo.', 'Site de test. Aucun paiement réel. N’entrez pas de vraies données personnelles.'],
   // Sign in
   signIn: ['Sign in', 'Injira', 'Se connecter'],
-  signInTitle: ['Sign in or join', 'Injira cyangwa wiyandikishe', 'Se connecter ou s’inscrire'],
-  signInHint: ['No password. We email you a code. New here? The same steps make your account.', 'Nta jambo ry’ibanga. Tukoherereza kode kuri imeyili. Uri mushya? Ni ko konti ifungurwa.', 'Sans mot de passe. Vous recevez un code par e-mail. Nouveau ? Les mêmes étapes créent votre compte.'],
+  signInHint: ['No password yet? Choose "Email me a code".', 'Nta jambobanga ufite? Hitamo "Nyoherereza kode".', 'Pas encore de mot de passe ? Choisissez « M’envoyer un code ».'],
+  password: ['Password', 'Ijambobanga', 'Mot de passe'],
+  newPassword: ['New password', 'Ijambobanga rishya', 'Nouveau mot de passe'],
+  passwordHint: ['At least {n} characters. A few words are easy to remember.', 'Nibura inyuguti {n}. Amagambo make aroroha kwibuka.', 'Au moins {n} caractères. Quelques mots se retiennent bien.'],
+  showPassword: ['Show', 'Erekana', 'Afficher'],
+  hidePassword: ['Hide', 'Hisha', 'Masquer'],
+  showPasswordLabel: ['Show the password', 'Erekana ijambobanga', 'Afficher le mot de passe'],
+  hidePasswordLabel: ['Hide the password', 'Hisha ijambobanga', 'Masquer le mot de passe'],
+  emailCode: ['Email me a code', 'Nyoherereza kode', 'M’envoyer un code'],
+  emailCodeHint: ['We email you a 6-digit code. No password needed.', 'Tukoherereza kode y’imibare 6 kuri imeyili. Nta jambobanga rikenewe.', 'Vous recevez un code à 6 chiffres par e-mail. Sans mot de passe.'],
+  usePassword: ['Use my password', 'Koresha ijambobanga ryanjye', 'Utiliser mon mot de passe'],
+  joinTitle: ['Make an account', 'Fungura konti', 'Créer un compte'],
+  joinHint: ['It is free. We email you a code to check your address.', 'Ni ubuntu. Tukoherereza kode kuri imeyili kugira ngo twemeze aderesi yawe.', 'C’est gratuit. Un code par e-mail confirme votre adresse.'],
+  joinNew: ['New here? Make an account', 'Uri mushya? Fungura konti', 'Nouveau ? Créez un compte'],
+  joinDone: ['Make my account', 'Fungura konti yanjye', 'Créer mon compte'],
+  haveAccount: ['I have an account', 'Nsanganywe konti', 'J’ai déjà un compte'],
+  forgotPassword: ['Forgot password?', 'Wibagiwe ijambobanga?', 'Mot de passe oublié ?'],
+  forgotTitle: ['Choose a new password', 'Hitamo ijambobanga rishya', 'Choisir un nouveau mot de passe'],
+  forgotHint: ['We email you a code. After the change, your other devices are signed out.', 'Tukoherereza kode kuri imeyili. Nyuma yo guhindura, ibindi bikoresho byawe birasohoka.', 'Vous recevez un code par e-mail. Après le changement, vos autres appareils sont déconnectés.'],
+  savePassword: ['Save password', 'Bika ijambobanga', 'Enregistrer le mot de passe'],
+  passwordSaved: ['Password saved. Your other devices are signed out.', 'Ijambobanga ryabitswe. Ibindi bikoresho byawe byasohotse.', 'Mot de passe enregistré. Vos autres appareils sont déconnectés.'],
+  passwordOn: ['Set', 'Ryashyizweho', 'Défini'],
+  passwordNeedsEmail: ['Add an email address first.', 'Banza wongereho aderesi ya imeyili.', 'Ajoutez d’abord une adresse e-mail.'],
   contactNumber: ['Phone number', 'Nimero ya telefone', 'Numéro de téléphone'],
   sendCode: ['Send code', 'Ohereza kode', 'Envoyer le code'],
   enterCode: ['Enter your code', 'Andika kode yawe', 'Entrez votre code'],
@@ -78,6 +101,8 @@ const text = {
   askName: ['What should people call you?', 'Bakwita nde?', 'Comment vous appeler ?'],
   yourName: ['Your name', 'Izina ryawe', 'Votre nom'],
   signOut: ['Sign out', 'Sohoka', 'Se déconnecter'],
+  signOutAsk: ['Sign out of PointMe?', 'Usohoke muri PointMe?', 'Se déconnecter de PointMe ?'],
+  cancel: ['Cancel', 'Reka', 'Annuler'],
   // Home
   needHelp: ['I need help', 'Ndashaka umukozi', 'J’ai besoin d’aide'],
   offerHelp: ['I offer help', 'Ndashaka akazi', 'Je propose mon aide'],
@@ -111,6 +136,20 @@ const text = {
   helpHello: ['Hello, I am Pim. What would you like to know?', 'Muraho, ndi Pim. Wifuza kumenya iki?', 'Bonjour, je suis Pim. Que voulez-vous savoir ?'],
   helpLimits: ['I answer from our Help pages. I cannot see your account or change anything, and your question stays on this device.', 'Nsubiza nifashishije ibisubizo byacu by’ubufasha. Sinshobora kureba konti yawe cyangwa kugira icyo mpindura, kandi ikibazo cyawe kiguma kuri iki gikoresho.', 'Je réponds à partir de nos pages d’aide. Je ne vois pas votre compte, je ne change rien, et votre question reste sur cet appareil.'],
   helpLimitsAi: ['I answer from our Help pages. I cannot see your account or change anything. If I do not know, an outside AI service reads your question, without your name.', 'Nsubiza nifashishije ibisubizo byacu by’ubufasha. Sinshobora kureba konti yawe cyangwa kugira icyo mpindura. Iyo ntabizi, serivisi ya AI yo hanze isoma ikibazo cyawe, hatarimo izina ryawe.', 'Je réponds à partir de nos pages d’aide. Je ne vois pas votre compte et je ne change rien. Si je ne sais pas, un service d’IA externe lit votre question, sans votre nom.'],
+  cpSorry: ['I am sorry this happened. Let us write it down together.', 'Ihangane kubera ibyakubayeho. Reka tubyandike neza.', 'Je suis désolé. Notons cela ensemble.'],
+  cpWhich: ['Which job is it about?', 'Ni akahe kazi?', 'De quel travail s’agit-il ?'],
+  cpOther: ['Something else', 'Ikindi', 'Autre chose'],
+  cpWhat: ['What happened?', 'Byagenze bite?', 'Que s’est-il passé ?'],
+  cpWant: ['What would help you?', 'Ni iki cyagufasha?', 'Qu’est-ce qui vous aiderait ?'],
+  cpFinish: ['The work done properly', 'Akazi gakozwe neza', 'Que le travail soit bien fait'],
+  cpHear: ['PointMe hears both of us', 'PointMe yumve impande zombi', 'Que PointMe nous écoute tous les deux'],
+  cpPay: ['Help with a payment', 'Ubufasha ku kwishyura', 'De l’aide pour un paiement'],
+  cpKnow: ['PointMe knows about it', 'PointMe ibimenye', 'Que PointMe le sache'],
+  cpCheck: ['Shall I send this to our team? They hear both sides before they decide anything.', 'Nohereze ibi ku itsinda rya PointMe? Ryumva impande zombi mbere yo gufata icyemezo.', 'J’envoie cela à notre équipe ? Elle écoute les deux côtés avant de décider.'],
+  cpSend: ['Send to our team', 'Ohereza ku itsinda rya PointMe', 'Envoyer à notre équipe'],
+  cpTell: ['Tell our team', 'Bibwire itsinda rya PointMe', 'Le dire à notre équipe'],
+  cpView: ['View my request', 'Reba ubusabe bwanjye', 'Voir ma demande'],
+  helpNear: ['I am not sure what you mean. Is it one of these?', 'Sinumvise neza. Ni kimwe muri ibi?', 'Je ne suis pas sûr de comprendre. Est-ce une de ces questions ?'],
   helpUnsure: ['I am not sure about that. Try one of these, or write to us.', 'Simbizi neza. Gerageza kimwe muri ibi, cyangwa utwandikire.', 'Je n’en suis pas sûr. Essayez une de ces questions, ou écrivez-nous.'],
   helpDanger: ['If anyone is in danger, move away and call 112 first.', 'Niba hari uri mu kaga, mwigireyo maze ubanze uhamagare 112.', 'Si quelqu’un est en danger, éloignez-vous et appelez d’abord le 112.'],
   helpService: ['That sounds like this kind of work: {service}. Shall we ask people nearby?', 'Ibi birasa n’aka kazi: {service}. Tubaze abantu bari hafi?', 'Cela ressemble à ce travail : {service}. On demande aux personnes proches ?'],
@@ -339,6 +378,32 @@ const text = {
   monthly: ['Monthly', 'Ukwezi kumwe', 'Mensuel'],
   planDays: ['{n} days of unlimited offers. Does not renew by itself.', 'Iminsi {n} yo kohereza ibiciro uko ushaka. Iyo irangiye, ni wowe uhitamo kongera kwishyura.', '{n} jours d’offres illimitées. Sans renouvellement automatique.'],
   planActive: ['Plan active until {date}', 'Ifatabuguzi rirakora kugeza {date}', 'Forfait actif jusqu’au {date}'],
+  gold: ['PointMe Gold', 'PointMe Gold', 'PointMe Gold'],
+  goldMember: ['Gold member', 'Umunyamuryango wa Gold', 'Membre Gold'],
+  goldMeans: ['This person pays for PointMe Gold. It is not an ID check and not a skill level.', 'Uyu muntu yishyura PointMe Gold. Ntibivuze ko indangamuntu ye yarebwe, kandi si urwego rw’ubuhanga.', 'Cette personne paie PointMe Gold. Ce n’est ni une vérification d’identité ni un niveau de compétence.'],
+  goldTitle: ['A little more, if you want it.', 'Inyongera, niba uyishaka.', 'Un peu plus, si vous le voulez.'],
+  goldIntro: ['Gold is optional. Asking for help stays free, and worker plans stay as they are.', 'Gold si itegeko. Gushaka umukozi bikomeza kuba ubuntu, n’ifatabuguzi ry’abakozi ntirihinduka.', 'Gold est facultatif. Demander de l’aide reste gratuit, et les forfaits des artisans ne changent pas.'],
+  goldDays: ['for {n} days', 'mu minsi {n}', 'pour {n} jours'],
+  goldForWorkers: ['If you work', 'Niba ukora', 'Si vous travaillez'],
+  goldForClients: ['If you ask for help', 'Niba ushaka umukozi', 'Si vous demandez de l’aide'],
+  goldPlanIn: ['Everything in the monthly plan: offers without a limit.', 'Ibyo mu ifatabuguzi ry’ukwezi byose: kohereza ibiciro nta mupaka.', 'Tout le forfait mensuel : des offres sans limite.'],
+  goldEarly: ['Alerts for new jobs {n} minutes earlier. Jobs for right now and safety jobs go to everyone at once.', 'Ubutumwa bw’akazi gashya iminota {n} mbere y’abandi. Akazi ko nonaha n’akarebana n’umutekano kagera kuri bose icyarimwe.', 'Les alertes de nouveaux travaux {n} minutes plus tôt. Les travaux immédiats ou liés à la sécurité arrivent à tous en même temps.'],
+  goldSupport: ['Support answers you sooner. Safety problems always come first.', 'Ubufasha bugusubiza vuba. Ibibazo by’umutekano ni byo bibanza buri gihe.', 'L’assistance vous répond plus vite. Les problèmes de sécurité passent toujours en premier.'],
+  goldNewFirst: ['New features reach you first.', 'Ibishya bya PointMe ni wowe bigeraho mbere.', 'Les nouveautés arrivent chez vous en premier.'],
+  goldBadge: ['The Gold badge on your profile. It shows that you pay. It never changes your reviews or your level.', 'Ikirango cya Gold ku mwirondoro wawe. Cyerekana ko wishyura. Ntigihindura ibitekerezo cyangwa urwego rwawe.', 'Le badge Gold sur votre profil. Il montre que vous payez. Il ne change jamais vos avis ni votre niveau.'],
+  goldUntil: ['Gold member until {date}', 'Uri umunyamuryango wa Gold kugeza {date}', 'Membre Gold jusqu’au {date}'],
+  goldAfter: ['If you pay today', 'Niwishyura uyu munsi', 'Si vous payez aujourd’hui'],
+  goldAfterGold: ['Gold until {date}', 'Gold kugeza {date}', 'Gold jusqu’au {date}'],
+  goldAfterPlan: ['You can send offers until {date}', 'Ushobora kohereza ibiciro kugeza {date}', 'Vous pouvez envoyer des offres jusqu’au {date}'],
+  goldDaysKept: ['No paid day is lost. Plan days that wait until Gold ends: {n}.', 'Nta munsi wishyuye utakara. Iminsi y’ifatabuguzi izategereza ko Gold irangira: {n}.', 'Aucun jour payé n’est perdu. Jours de forfait qui attendent la fin de Gold : {n}.'],
+  goldNoRenew: ['You pay for one month at a time. It never renews by itself. When it ends you lose nothing, and your jobs go on.', 'Wishyura ukwezi kumwe kumwe. Ntiyiyongera ubwayo. Iyo irangiye nta cyo utakaza, kandi imirimo yawe irakomeza.', 'Vous payez un mois à la fois. Rien ne se renouvelle tout seul. À la fin vous ne perdez rien, et vos travaux continuent.'],
+  goldOff: ['Gold cannot be bought now. Months already paid for go on.', 'Ubu Gold ntigurishwa. Amezi yamaze kwishyurwa arakomeza.', 'Gold n’est pas en vente pour le moment. Les mois déjà payés continuent.'],
+  goldInvites: ['{percent}% off, because of the people you invited', 'Wagabanyirijwe {percent}%, kubera abantu watumiye', '{percent} % de réduction, grâce aux personnes que vous avez invitées'],
+  goldInvite: ['Invite friends and pay less for Gold', 'Tumira inshuti, wishyure Gold make', 'Invitez des amis et payez Gold moins cher'],
+  goldFull: ['Full price', 'Igiciro cyose', 'Prix plein'],
+  goldFailed: ['The payment did not go through. Nothing was added.', 'Kwishyura ntibyakunze. Nta cyongewe kuri konti yawe.', 'Le paiement n’a pas abouti. Rien n’a été ajouté.'],
+  goldPending: ['Still waiting for Mobile Money. If you approved it, Gold starts as soon as they confirm.', 'Turacyategereje Mobile Money. Niba wabyemeje, Gold izatangira nibabyemeza.', 'En attente de Mobile Money. Si vous avez validé, Gold démarre dès leur confirmation.'],
+  goldThanks: ['Thank you. You are a Gold member until {date}.', 'Murakoze. Uri umunyamuryango wa Gold kugeza {date}.', 'Merci. Vous êtes membre Gold jusqu’au {date}.'],
   planStack: ['Paying again adds more days.', 'Kongera kwishyura byongera iminsi.', 'Payer à nouveau ajoute des jours.'],
   freeLeft: ['Free jobs left: {n}', 'Hasigaye imirimo {n} y’ubuntu', 'Travaux gratuits restants : {n}'],
   planNeeded: ['Choose a plan to send more offers', 'Hitamo ifatabuguzi kugira ngo wohereze ibindi biciro', 'Choisissez un forfait pour envoyer plus d’offres'],
@@ -446,7 +511,7 @@ const text = {
   contactEmail: ['Email for our answer', 'Imeyili tugusubirizaho', 'E-mail pour notre réponse'],
   contactJob: ['Which job?', 'Ni akahe kazi?', 'Quel travail ?'],
   contactNoJob: ['Not about a job', 'Ntibireba akazi', 'Aucun travail en particulier'],
-  contactSent: ['We have your request: {n}', 'Ubusabe bwawe twabubonye: {n}', 'Nous avons votre demande : {n}'],
+  contactSent: ['We received it. Your number: {n}', 'Twabibonye. Nomero yawe: {n}', 'Nous l’avons reçue. Votre numéro : {n}'],
   contactNext: ['Keep this number. We answer by email at {email}.', 'Bika iyi nomero. Tuzagusubiza kuri imeyili {email}.', 'Gardez ce numéro. Nous répondons par e-mail à {email}.'],
   contactNextIn: ['You also find our answer in My requests.', 'Igisubizo uzagisanga no mu busabe bwawe.', 'Vous trouverez aussi notre réponse dans Mes demandes.'],
   topicSignin: ['Signing in', 'Kwinjira', 'Connexion'],
@@ -461,6 +526,18 @@ const text = {
   requestNew: ['Sent', 'Bwoherejwe', 'Envoyée'],
   requestOpen: ['We are working on it', 'Turimo kubikurikirana', 'Nous nous en occupons'],
   requestSolved: ['Solved', 'Byakemutse', 'Résolue'],
+  requestCancelled: ['Cancelled', 'Bwahagaritswe', 'Annulée'],
+  requestAll: ['All', 'Bwose', 'Toutes'],
+  requestFilterOpen: ['Open', 'Buracyafunguye', 'Ouvertes'],
+  requestShow: ['Show', 'Erekana', 'Afficher'],
+  requestFind: ['Search by number', 'Shakisha ukoresheje nomero', 'Chercher par numéro'],
+  requestCount: ['Requests: {n}', 'Ubusabe: {n}', 'Demandes : {n}'],
+  requestNone: ['No request like that.', 'Nta busabe nk’ubwo buhari.', 'Aucune demande de ce type.'],
+  newAnswer: ['New answer', 'Igisubizo gishya', 'Nouvelle réponse'],
+  requestCancel: ['Cancel this request', 'Hagarika ubu busabe', 'Annuler cette demande'],
+  requestCancelAsk: ['Cancel request {n}?', 'Uhagarike ubusabe {n}?', 'Annuler la demande {n} ?'],
+  requestCancelNote: ['We stop working on it. It stays in your list, and you can write again.', 'Tuzahagarika kubikurikirana. Buzaguma ku rutonde rwawe, kandi ushobora kongera kutwandikira.', 'Nous arrêtons de nous en occuper. Elle reste dans votre liste, et vous pouvez écrire à nouveau.'],
+  requestKeep: ['Keep it', 'Bugumeho', 'La garder'],
   writeAgain: ['Write again', 'Ongera utwandikire', 'Écrire à nouveau'],
   searchHelp: ['Search help', 'Shakisha mu bufasha', 'Chercher dans l’aide'],
   searchHelpNone: ['Nothing found. Try another word, or write to us.', 'Nta kibonetse. Gerageza irindi jambo, cyangwa utwandikire.', 'Rien trouvé. Essayez un autre mot, ou écrivez-nous.'],
@@ -477,11 +554,14 @@ const text = {
   alertEndorsed: ['{name} wrote an endorsement for you. Read it, then choose if it appears.', '{name} yanditse ubuhamya bwawe. Busome, uhitemo niba bugaragara.', '{name} a écrit une recommandation pour vous. Lisez-la, puis choisissez de l’afficher ou non.'],
   alertEndorseReport: ['Someone reported an endorsement.', 'Hari uwatanze ikibazo ku buhamya.', 'Une recommandation a été signalée.'],
   alertInviteDone: ['Someone you invited finished a first job. You earned {points} points. Thank you.', 'Umuntu watumiye yarangije akazi ka mbere. Wabonye amanota {points}. Murakoze.', 'Une personne que vous avez invitée a terminé un premier travail. Vous gagnez {points} points. Merci.'],
+  alertInviteCounted: ['Someone you invited finished a first job. Your invite counts. Thank you.', 'Umuntu watumiye yarangije akazi ka mbere. Ubutumire bwawe burabazwe. Murakoze.', 'Une personne que vous avez invitée a terminé un premier travail. Votre invitation compte. Merci.'],
   alertInviteOver: ['Someone you invited finished a first job. It counts for your badge. You reached this month’s limit of points.', 'Umuntu watumiye yarangije akazi ka mbere. Birabarwa ku kirango cyawe. Amanota y’uku kwezi yageze ku ntarengwa.', 'Une personne que vous avez invitée a terminé un premier travail. Cela compte pour votre badge. La limite de points du mois est atteinte.'],
+  alertGoldEnds: ['Your PointMe Gold ends on {date}. When it ends you lose nothing, and your jobs go on.', 'PointMe Gold yawe irangira ku wa {date}. Nirangira nta cyo utakaza, kandi imirimo yawe irakomeza.', 'Votre PointMe Gold se termine le {date}. Vous ne perdez rien, et vos travaux continuent.'],
   alertInviteRefused: ['One of your invites did not count. Contact support if you think this is wrong.', 'Hari ubutumire bwawe butabazwe. Niba ubona atari byo, vugana n’ubufasha.', 'Une de vos invitations n’a pas été comptée. Contactez l’assistance si vous pensez que c’est une erreur.'],
   alertDaysGift: ['Someone who hired you gave you {days} free days. Thank them when you see them.', 'Umuntu wagukoresheje yaguhaye iminsi {days} y’ubuntu. Mushimire nimuhura.', 'Une personne qui vous a engagé vous offre {days} jours gratuits. Remerciez-la à l’occasion.'],
   findTitle: ['Find a service or a worker', 'Shakisha serivisi cyangwa umukozi', 'Trouver un service ou un artisan'],
   search: ['Search', 'Shakisha', 'Chercher'],
+  findShort: ['Search services or people', 'Shakisha serivisi cyangwa umuntu', 'Service ou personne'],
   findHint: ['For example: tap, cleaning, or a name', 'Urugero: robine, isuku, cyangwa izina', 'Par exemple : robinet, ménage ou un nom'],
   findNone: ['Nothing found. Try another word, or say what you need and people nearby will answer.', 'Nta kibonetse. Gerageza irindi jambo, cyangwa uvuge icyo ukeneye abantu bari hafi bagusubize.', 'Rien trouvé. Essayez un autre mot, ou dites ce qu’il vous faut et des personnes proches répondront.'],
   findWorkers: ['Workers near you', 'Abakozi bari hafi yawe', 'Artisans près de vous'],
@@ -536,9 +616,18 @@ const text = {
   ivHow: ['How it works', 'Uko bikora', 'Comment ça marche'],
   ivHow1: ['Send your link to someone who is new on PointMe.', 'Oherereza umurongo umuntu utarakoresha PointMe.', 'Envoyez votre lien à une personne nouvelle sur PointMe.'],
   ivHow2: ['They finish a first job with somebody else, not with you.', 'Arangiza akazi ka mbere n’undi muntu utari wowe.', 'Elle termine un premier travail avec quelqu’un d’autre que vous.'],
-  ivHow3: ['You get {n} points. Signing up alone gives nothing. Up to {max} invites a month give points.', 'Ubona amanota {n}. Kwiyandikisha gusa nta cyo bitanga. Buri kwezi, ubutumire butarenze {max} ni bwo butanga amanota.', 'Vous recevez {n} points. L’inscription seule ne donne rien. Jusqu’à {max} invitations par mois donnent des points.'],
+  ivHow3: ['Your invite counts for 12 months. Signing up alone does not count.', 'Ubutumire bwawe bumara amezi 12 bubarwa. Kwiyandikisha gusa ntibibarwa.', 'Votre invitation compte pendant 12 mois. L’inscription seule ne compte pas.'],
   ivPrivacy: ['You see only their first name and if they finished a first job.', 'Ubona izina rye rya mbere gusa, n’uko yarangije akazi ka mbere.', 'Vous voyez seulement son prénom et si elle a terminé un premier travail.'],
-  ivPoints: ['Points', 'Amanota', 'Points'],
+  ivCount: ['Invites that count', 'Ubutumire bubarwa', 'Invitations comptées'],
+  ivYear: ['In the last 12 months', 'Mu mezi 12 ashize', 'Ces 12 derniers mois'],
+  ivNow: ['You get {percent}% off your next month of PointMe Gold.', 'Ukwezi gukurikira kwa PointMe Gold ugabanyirizwa {percent}%.', 'Vous avez {percent} % de réduction sur votre prochain mois de PointMe Gold.'],
+  ivNext: ['{n} more invites for {percent}% off PointMe Gold', 'Habura ubutumire {n} ngo ugabanyirizwe {percent}% kuri PointMe Gold', 'Encore {n} invitations pour {percent} % de réduction sur PointMe Gold'],
+  ivNextOne: ['1 more invite for {percent}% off PointMe Gold', 'Habura ubutumire 1 ngo ugabanyirizwe {percent}% kuri PointMe Gold', 'Encore 1 invitation pour {percent} % de réduction sur PointMe Gold'],
+  ivTop: ['This is the highest discount. Thank you for bringing so many people.', 'Iri ni igabanywa ryo hejuru. Murakoze kuzana abantu benshi.', 'C’est la réduction la plus haute. Merci d’avoir amené autant de personnes.'],
+  ivSteps: ['All discounts', 'Igabanywa ryose', 'Toutes les réductions'],
+  ivStep: ['{n} invites: {percent}% off', 'Ubutumire {n}: igabanywa rya {percent}%', '{n} invitations : {percent} % de réduction'],
+  ivStepNext: ['Next step: {n} invites', 'Intambwe ikurikira: ubutumire {n}', 'Prochaine étape : {n} invitations'],
+  ivStepTop: ['You reached the last step. Thank you.', 'Wageze ku ntambwe ya nyuma. Murakoze.', 'Vous avez atteint la dernière étape. Merci.'],
   ivList: ['People you invited', 'Abantu watumiye', 'Personnes invitées'],
   ivEmpty: ['Nobody yet. Share your link with one person you trust.', 'Nta we uratumira. Sangiza umurongo umuntu umwe wizeye.', 'Personne pour l’instant. Partagez votre lien avec une personne de confiance.'],
   ivJoined: ['Joined. No finished job yet', 'Yiyandikishije. Nta kazi ararangiza', 'Inscrit. Pas encore de travail terminé'],
@@ -546,22 +635,6 @@ const text = {
   ivDone: ['First job finished', 'Yarangije akazi ka mbere', 'Premier travail terminé'],
   ivOver: ['First job finished. This month’s limit was reached', 'Yarangije akazi ka mbere. Intarengwa y’ukwezi yari yagezweho', 'Premier travail terminé. La limite du mois était atteinte'],
   ivRefused: ['Did not count', 'Ntibwabazwe', 'Non comptée'],
-  ivBadge: ['Invite badge', 'Ikirango cyo gutumira', 'Badge d’invitation'],
-  ivBadgeNone: ['None yet', 'Nta na kimwe', 'Aucun pour l’instant'],
-  ivBadgeNote: ['Only you see this badge. It says thank you for bringing people. It says nothing about work, and does not change your level.', 'Iki kirango ni wowe ukibona wenyine. Kigushimira ko wazanye abantu. Ntikivuga ku kazi, kandi ntigihindura urwego rwawe.', 'Vous seul voyez ce badge. Il vous remercie d’avoir amené des personnes. Il ne dit rien du travail et ne change pas votre niveau.'],
-  ivBadgeNext: ['Next: {badge}. Invites needed: {n}.', 'Igikurikira: {badge}. Ubutumire bukenewe: {n}.', 'Prochain : {badge}. Invitations nécessaires : {n}.'],
-  ivBronze: ['Bronze', 'Umuringa', 'Bronze'],
-  ivSilver: ['Silver', 'Ifeza', 'Argent'],
-  ivGold: ['Gold', 'Zahabu', 'Or'],
-  ivDays: ['Free days', 'Iminsi y’ubuntu', 'Jours gratuits'],
-  ivDaysGot: ['Free days you got: {n}', 'Iminsi y’ubuntu wabonye: {n}', 'Jours gratuits reçus : {n}'],
-  ivDaysHow: ['{points} points give {days} free days. They are added after the days you already have.', 'Amanota {points} atanga iminsi {days} y’ubuntu. Yongerwa ku minsi usanganywe.', '{points} points donnent {days} jours gratuits. Ils s’ajoutent à ceux que vous avez déjà.'],
-  ivDaysTake: ['Use {points} points for me', 'Koresha amanota {points} kuri njye', 'Utiliser {points} points pour moi'],
-  ivGift: ['Give the days to a worker you hired', 'Ha iyo minsi umukozi wakoresheje', 'Offrir les jours à un artisan que vous avez engagé'],
-  ivGiftNone: ['After you finish a job with a worker, you can give them free days.', 'Nurangiza akazi n’umukozi, uzashobora kumuha iminsi y’ubuntu.', 'Après un travail terminé avec un artisan, vous pourrez lui offrir des jours gratuits.'],
-  ivGiftGive: ['Give {days} free days', 'Tanga iminsi {days} y’ubuntu', 'Offrir {days} jours gratuits'],
-  ivGiven: ['Done. The free days are added.', 'Byakunze. Iminsi y’ubuntu yongeweho.', 'C’est fait. Les jours gratuits sont ajoutés.'],
-  ivPlansFree: ['Plans are free for now. Your points wait for you.', 'Ubu ifatabuguzi ni ubuntu. Amanota yawe aragutegereje.', 'Les forfaits sont gratuits pour le moment. Vos points vous attendent.'],
   ivClaim: ['Did someone invite you?', 'Hari uwagutumiye?', 'Quelqu’un vous a invité ?'],
   ivClaimHint: ['Type their code. They will see your first name, and when you finish your first job.', 'Andika kode ye. Azabona izina ryawe rya mbere, n’igihe uzarangiza akazi ka mbere.', 'Entrez son code. Cette personne verra votre prénom et saura quand vous terminez votre premier travail.'],
   ivClaimField: ['Invite code', 'Kode y’ubutumire', 'Code d’invitation'],
@@ -680,6 +753,20 @@ const text = {
   copied: ['Copied. Paste it in a message.', 'Byakopewe. Bishyire mu butumwa.', 'Copié. Collez-le dans un message.'],
   memberSince: ['On PointMe since {when}', 'Kuri PointMe kuva {when}', 'Sur PointMe depuis {when}'],
   help: ['Help', 'Ubufasha', 'Aide'],
+  getMobile: ['Get the mobile app', 'Shyira porogaramu kuri telefone', 'Installer l’app mobile'],
+  shareApp: ['Share the app', 'Sangiza abandi porogaramu', 'Partager l’app'],
+  shareAppText: ['PointMe: find help near you in Kigali. {url}', 'PointMe: bona ugufasha hafi yawe i Kigali. {url}', 'PointMe : trouvez de l’aide près de chez vous à Kigali. {url}'],
+  newVersion: ['Version {v} is ready.', 'Verisiyo {v} yabonetse.', 'La version {v} est prête.'],
+  newVersionGet: ['Get the new version', 'Shyiramo verisiyo nshya', 'Installer la nouvelle version'],
+  rateTitle: ['Rate PointMe', 'Ha PointMe amanota', 'Noter PointMe'],
+  rateAsk: ['How is PointMe working for you?', 'PointMe ikumereye ite?', 'Que pensez-vous de PointMe ?'],
+  rateMine: ['Your rating: {n} of 5', 'Amanota watanze: {n} kuri 5', 'Votre note : {n} sur 5'],
+  rateShare: ['PointMe may show my comment and my first name in public', 'PointMe ishobora kwereka bose igitekerezo cyanjye n’izina ryanjye rya mbere', 'PointMe peut montrer mon avis et mon prénom en public'],
+  rateThanks: ['Thank you. You can change this at any time.', 'Urakoze. Ushobora kubihindura igihe cyose.', 'Merci. Vous pouvez changer cela à tout moment.'],
+  rateLow: ['Sorry that it is not going well. Tell us what happened, and a person will help.', 'Tubabajwe n’uko bitagenda neza. Tubwire uko byagenze, umuntu agufashe.', 'Désolés que cela se passe mal. Dites-nous ce qui s’est passé, une personne vous aidera.'],
+  ratePublic: ['What people say', 'Icyo abantu bavuga', 'Ce que disent les gens'],
+  ratePublicAll: ['{n} of 5. Ratings: {m}', '{n} kuri 5. Abatanze amanota: {m}', '{n} sur 5. Avis : {m}'],
+  notNow: ['Not now', 'Ikindi gihe', 'Plus tard'],
   getApp: ['Get the app', 'Shyiramo porogaramu', 'Installer l’application'],
   menu: ['Menu', 'Ibikubiyemo', 'Menu'],
   // Errors, by server code
@@ -697,6 +784,23 @@ const text = {
   'error.NOT_FOUND': ['We could not find that.', 'Ntitwabibonye.', 'Introuvable.'],
   'error.SUSPENDED': ['This account is suspended. Contact support.', 'Iyi konti yahagaritswe. Twandikire.', 'Ce compte est suspendu. Contactez l’assistance.'],
   'error.OTP_TOO_SOON': ['A code was just sent. Wait one minute before asking for another.', 'Kode imaze koherezwa. Tegereza umunota umwe mbere yo gusaba indi.', 'Un code vient d’être envoyé. Attendez une minute.'],
+  'error.PASSWORD_SHORT': ['Use at least 10 characters. A few words are easy to remember.', 'Koresha nibura inyuguti 10. Amagambo make aroroha kwibuka.', 'Au moins 10 caractères. Quelques mots se retiennent bien.'],
+  'error.PASSWORD_SHORT_STAFF': ['A super admin needs at least 14 characters.', 'Umuyobozi mukuru akenera nibura inyuguti 14.', 'Un super admin a besoin d’au moins 14 caractères.'],
+  'error.PASSWORD_LONG': ['That password is too long. Use up to 200 characters.', 'Iri jambobanga ni rirerire cyane. Ntirenze inyuguti 200.', 'Ce mot de passe est trop long. 200 caractères au plus.'],
+  'error.PASSWORD_COMMON': ['That password is easy to guess. Choose another one.', 'Iri jambobanga ryoroshye gutahurwa. Hitamo irindi.', 'Ce mot de passe est facile à deviner. Choisissez-en un autre.'],
+  'error.PASSWORD_WRONG': ['The email address or the password is not right.', 'Imeyili cyangwa ijambobanga si byo.', 'L’adresse e-mail ou le mot de passe n’est pas correct.'],
+  'error.PASSWORD_TRIES': ['Too many tries. Wait 15 minutes, or sign in with a code by email.', 'Wagerageje kenshi. Tegereza iminota 15, cyangwa winjire ukoresheje kode yo kuri imeyili.', 'Trop d’essais. Attendez 15 minutes, ou connectez-vous avec un code par e-mail.'],
+  'error.BUSY': ['Many people are signing in. Try again in a moment.', 'Abantu benshi barimo kwinjira. Ongera ugerageze mu kanya.', 'Beaucoup de personnes se connectent. Réessayez dans un instant.'],
+  'error.STAFF_LOCKED': ['Open the staff pages with your password first.', 'Banza ufungure impapuro z’itsinda rya PointMe ukoresheje ijambobanga ryawe.', 'Ouvrez d’abord les pages du personnel avec votre mot de passe.'],
+  'error.STAFF_PASSWORD_NEEDED': ['Set a password of at least 14 characters first.', 'Banza ushyireho ijambobanga ry’inyuguti nibura 14.', 'Choisissez d’abord un mot de passe d’au moins 14 caractères.'],
+  mailPasswordSubject: ['Your PointMe password was changed', 'Ijambobanga ryawe rya PointMe ryahindutse', 'Votre mot de passe PointMe a changé'],
+  mailPasswordText: ['The password of your PointMe account was set on {when}, Kigali time. If this was you, there is nothing to do.\n\nIf it was not you, open {url}, press "Forgot password?" and choose a new one. Then sign out every other device in Settings, and write to us.', 'Ijambobanga rya konti yawe ya PointMe ryashyizweho ku wa {when}, ku isaha y’i Kigali. Niba ari wowe, nta kindi ukora.\n\nNiba atari wowe, fungura {url}, ukande "Wibagiwe ijambobanga?" uhitemo irishya. Hanyuma usohoke ku bindi bikoresho byose mu Igenamiterere, unatwandikire.', 'Le mot de passe de votre compte PointMe a été défini le {when}, heure de Kigali. Si c’était vous, il n’y a rien à faire.\n\nSi ce n’était pas vous, ouvrez {url}, appuyez sur « Mot de passe oublié ? » et choisissez-en un nouveau. Déconnectez ensuite tous les autres appareils dans les Réglages, et écrivez-nous.'],
+  mailGoldSubject: ['Your PointMe Gold receipt', 'Inyemezabwishyu ya PointMe Gold', 'Votre reçu PointMe Gold'],
+  mailGoldText: ['We received {amount} for one month of PointMe Gold. You are a Gold member until {date}. It does not renew by itself.\n\nReference: {id}', 'Twakiriye {amount} y’ukwezi kumwe kwa PointMe Gold. Uri umunyamuryango wa Gold kugeza {date}. Ntiyiyongera ubwayo.\n\nNimero yo kwishyura: {id}', 'Nous avons reçu {amount} pour un mois de PointMe Gold. Vous êtes membre Gold jusqu’au {date}. Rien ne se renouvelle tout seul.\n\nRéférence : {id}'],
+  mailGoldEndsSubject: ['Your PointMe Gold ends soon', 'PointMe Gold yawe igiye kurangira', 'Votre PointMe Gold se termine bientôt'],
+  mailGoldEndsText: ['Your PointMe Gold ends on {date}. It does not renew by itself, and we take no money without you.\n\nWhen it ends you lose nothing, and your jobs go on. If you want another month, open {url}.', 'PointMe Gold yawe irangira ku wa {date}. Ntiyiyongera ubwayo, kandi nta mafaranga dufata utabyemeje.\n\nNirangira nta cyo utakaza, kandi imirimo yawe irakomeza. Niba ushaka ukundi kwezi, fungura {url}.', 'Votre PointMe Gold se termine le {date}. Rien ne se renouvelle tout seul, et nous ne prenons rien sans vous.\n\nÀ la fin vous ne perdez rien, et vos travaux continuent. Pour un autre mois, ouvrez {url}.'],
+  mailDeviceSubject: ['The PointMe staff pages were opened on a new device', 'Impapuro z’itsinda rya PointMe zafunguwe ku gikoresho gishya', 'Les pages du personnel PointMe ont été ouvertes sur un nouvel appareil'],
+  mailDeviceText: ['Your super admin account opened the staff pages on {device}, on {when}, Kigali time. If this was you, there is nothing to do.\n\nIf it was not you, open {url}, press "Forgot password?" and choose a new one at once. That signs out every device.', 'Konti yawe y’umuyobozi mukuru yafunguye impapuro z’itsinda rya PointMe kuri {device}, ku wa {when}, ku isaha y’i Kigali. Niba ari wowe, nta kindi ukora.\n\nNiba atari wowe, fungura {url}, ukande "Wibagiwe ijambobanga?" uhite uhitamo irishya. Bisohora konti ku bikoresho byose.', 'Votre compte super admin a ouvert les pages du personnel sur {device}, le {when}, heure de Kigali. Si c’était vous, il n’y a rien à faire.\n\nSi ce n’était pas vous, ouvrez {url}, appuyez sur « Mot de passe oublié ? » et choisissez-en un nouveau tout de suite. Cela déconnecte tous les appareils.'],
   'error.OTP_INVALID': ['That code is wrong or has expired.', 'Iyo kode si yo cyangwa yarengeje igihe.', 'Ce code est incorrect ou expiré.'],
   'error.SMS_OFF': ['Sign in with your email address or Google.', 'Injira ukoresheje imeyili cyangwa Google.', 'Connectez-vous avec votre e-mail ou Google.'],
   'error.EMAIL_FAILED': ['We could not send the email. Please try again.', 'Ntitwashoboye kohereza imeyili. Ongera ugerageze.', 'Envoi de l’e-mail impossible. Réessayez.'],
@@ -731,12 +835,14 @@ const text = {
   'error.INVITE_SELF': ['You cannot invite yourself.', 'Ntushobora kwitumira.', 'Vous ne pouvez pas vous inviter vous-même.'],
   'error.INVITE_TWICE': ['You already said who invited you.', 'Wamaze kuvuga uwagutumiye.', 'Vous avez déjà indiqué qui vous a invité.'],
   'error.INVITE_LATE': ['A code only works for someone new, before their first job.', 'Kode ikora gusa ku muntu mushya, mbere y’akazi ke ka mbere.', 'Un code ne marche que pour une personne nouvelle, avant son premier travail.'],
-  'error.POINTS_SHORT': ['You do not have enough points yet.', 'Nturagira amanota ahagije.', 'Vous n’avez pas encore assez de points.'],
   'error.WORKER_ONLY': ['Make a worker profile first.', 'Banza ukore umwirondoro w’umukozi.', 'Créez d’abord un profil d’artisan.'],
   'error.ALREADY_CHECKED': ['Everything is already checked.', 'Byose byamaze kurebwa.', 'Tout est déjà vérifié.'],
   'error.LICENCE_REQUIRED': ['This kind of job needs a licence that PointMe staff have seen. Meet us to show yours.', 'Aka kazi gasaba uruhushya rwarebwe n’itsinda rya PointMe. Hura natwe urwerekane.', 'Ce travail exige une licence vue par l’équipe PointMe. Rencontrez-nous pour la montrer.'],
+  'error.GOLD_OFF': ['PointMe Gold cannot be bought now.', 'Ubu PointMe Gold ntigurishwa.', 'PointMe Gold n’est pas en vente pour le moment.'],
+  'error.GOLD_PRICE': ['The price has just changed. Look at the new price, then pay.', 'Igiciro kimaze guhinduka. Banza urebe igishya, ubone kwishyura.', 'Le prix vient de changer. Regardez le nouveau prix avant de payer.'],
   'error.PLANS_FREE': ['Plans are free for now. You do not need to pay.', 'Ubu ifatabuguzi ni ubuntu. Ntukeneye kwishyura.', 'Les forfaits sont gratuits pour le moment. Vous n’avez rien à payer.'],
   'error.PLAN_REQUIRED': ['You have finished your two free jobs, so new offers are paused.', 'Warangije imirimo ibiri y’ubuntu. Ubu ntushobora kohereza ibiciro bishya.', 'Vos deux travaux gratuits sont terminés : les nouvelles offres sont en pause.'],
+  'error.REQUEST_CLOSED': ['This request is already closed.', 'Ubu busabe bwamaze gufungwa.', 'Cette demande est déjà fermée.'],
   'error.BAD_STATE': ['That is not possible for this job right now.', 'Ibyo ntibishoboka kuri aka kazi ubu.', 'Ce n’est pas possible pour cette demande.'],
   'error.ALREADY_REVIEWED': ['You already reviewed this job.', 'Wamaze gutanga igitekerezo kuri aka kazi.', 'Vous avez déjà évalué ce travail.'],
   'error.CHAT_CLOSED': ['This chat is closed.', 'Iki kiganiro cyarangiye.', 'Cette discussion est fermée.'],
@@ -748,66 +854,9 @@ const text = {
   'error.TOO_MANY_PHOTOS': ['A job can have up to 3 photos.', 'Akazi kagira amafoto atarenze 3.', 'Une demande peut avoir 3 photos au maximum.'],
 } as const satisfies Record<string, readonly [string, string, string]>;
 
-export const LOCALES = ['rw', 'en', 'fr'] as const;
-export type Locale = (typeof LOCALES)[number];
-export const LOCALE_NAMES: Record<Locale, string> = { rw: 'Ikinyarwanda', en: 'English', fr: 'Français' };
-/** Languages a person can say they speak. */
-export const SPOKEN_NAMES: Record<SpokenLanguage, string> = { ...LOCALE_NAMES, sw: 'Kiswahili' };
 export type MessageKey = keyof typeof text;
 export const MESSAGE_KEYS = Object.keys(text) as MessageKey[];
 
 const COLUMN: Record<Locale, 0 | 1 | 2> = { en: 0, rw: 1, fr: 2 };
-export type Values = Record<string, string | number>;
-
-export function t(locale: Locale, key: MessageKey, values: Values = {}): string {
-  return text[key][COLUMN[locale]].replace(/\{(\w+)\}/g, (whole, name: string) => String(values[name] ?? whole));
-}
-
-/** The server sends a code and an English sentence. People read the sentence in their own language. */
-export function errorText(locale: Locale, code: string): string {
-  const key = `error.${code}`;
-  return t(locale, key in text ? (key as MessageKey) : 'error.UNKNOWN');
-}
-
-export function etaText(locale: Locale, minutes: number): string {
-  if (minutes < 120) return t(locale, 'minutes', { n: minutes });
-  return t(locale, 'hours', { n: Math.round(minutes / 60) });
-}
-
-/** The privacy screens of both apps: what, and who sees it. */
-export const WHO_SEES: ReadonlyArray<readonly [MessageKey, MessageKey]> = [['seesProfile', 'seesProfileWho'], ['seesPlace', 'seesPlaceWho'], ['seesFiles', 'seesFilesWho'], ['seesOffers', 'seesOffersWho'], ['seesMessages', 'seesMessagesWho']];
-
-const DAYS: Record<Locale, readonly string[]> = {
-  en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-  rw: ['Ku wa mbere', 'Ku wa kabiri', 'Ku wa gatatu', 'Ku wa kane', 'Ku wa gatanu', 'Ku wa gatandatu', 'Ku cyumweru'],
-  fr: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
-};
-/** 1 is Monday. Low-cost phones often lack Kinyarwanda day names, so we carry our own. */
-export const dayName = (locale: Locale, day: number): string => DAYS[locale][day - 1] ?? '';
-/** Such as "Monday to Friday, Sunday. 08:00 to 17:00". Three days or more in a row become a range. */
-export function hoursText(locale: Locale, h: HoursView): string {
-  const runs: number[][] = [];
-  for (const d of h.days) { const last = runs.at(-1); if (last && last.at(-1) === d - 1) last.push(d); else runs.push([d]); }
-  const range = (from: string, to: string) => t(locale, 'dayRange', { from, to });
-  // Only English writes day names with a capital inside a sentence.
-  const name = (d: number) => locale === 'en' ? dayName(locale, d) : dayName(locale, d).toLowerCase();
-  const days = runs.flatMap((r) => r.length > 2 ? [range(name(r[0]!), name(r.at(-1)!))] : r.map(name)).join(', ');
-  return `${days.slice(0, 1).toUpperCase()}${days.slice(1)}. ${range(h.opensAt, h.closesAt)}`;
-}
-
-export const MONTHS: Record<Locale, readonly string[]> = {
-  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-  rw: ['Mutarama', 'Gashyantare', 'Werurwe', 'Mata', 'Gicurasi', 'Kamena', 'Nyakanga', 'Kanama', 'Nzeri', 'Ukwakira', 'Ugushyingo', 'Ukuboza'],
-  fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
-};
-/** Kigali is UTC+2 all year, so the date and time there are these. */
-const kigali = (iso: string) => new Date(new Date(iso).getTime() + 2 * 3_600_000);
-/** Browsers and low-cost phones have no Kinyarwanda dates, and quietly show English ones. */
-export const dateText = (locale: Locale, iso: string): string => { const d = kigali(iso); return `${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`; };
-/** A chosen day and time, always in Kigali time. */
-export const momentText = (locale: Locale, iso: string): string => { const d = kigali(iso); const day = dayName(locale, d.getUTCDay() || 7); return `${locale === 'en' ? day : day.toLowerCase()} ${dateText(locale, iso)}, ${d.toISOString().slice(11, 16)}`; };
-export const monthText = (locale: Locale, month: string): string => `${MONTHS[locale][Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
-/** The name of one bar: a day, or a month when all time is shown. */
-export const barText = (locale: Locale, from: string, period: 'week' | 'month' | 'all'): string => period === 'all' ? monthText(locale, from.slice(0, 7)) : dateText(locale, `${from}T10:00:00Z`);
-/** A day and time that reads the same in every language, for alerts: 29/12, 10:00. */
-export const momentShort = (at: Date | string): string => { const s = kigali(new Date(at).toISOString()).toISOString(); return `${s.slice(8, 10)}/${s.slice(5, 7)}, ${s.slice(11, 16)}`; };
+export const textsOf = (locale: Locale): Texts => Object.fromEntries(Object.entries(text).map(([key, all]) => [key, all[COLUMN[locale]]]));
+for (const l of LOCALES) learn(l, textsOf(l));

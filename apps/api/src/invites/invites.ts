@@ -1,19 +1,23 @@
-import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
+import { Controller, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { cleanCode, findInvitesSchema, STAFF_PAGE, type FindInvites, INVITE_CLAIM_DAYS, INVITE_LETTERS, INVITE_RULES, inviteCodeSchema, inviteRulesSchema, isInviteCode, reasonSchema, spendPointsSchema, type InviteDoubt, type InviteRules, type InviteRulesInput, type InviteState, type InvitesView, type SpendPoints, type StaffInviteView } from '@pointme/shared';
+import { cleanCode, findInvitesSchema, STAFF_PAGE, type FindInvites, INVITE_CLAIM_DAYS, INVITE_LETTERS, inviteCodeSchema, inviteDiscount, inviteRulesSchema, isInviteCode, reasonSchema, type InviteDoubt, type InviteRules, type InviteRulesInput, type InviteState, type InvitesView, type StaffInviteView } from '@pointme/shared';
+import type { Request } from 'express';
 import { randomInt } from 'node:crypto';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
-import { addDays } from '../billing/billing.js';
 import { CurrentUser, Needs, Public, MembersOnly } from '../common/auth.js';
+import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
+import { inviteRules, invitesCounted } from '../common/invites.js';
 import { like } from '../common/sql.js';
 import { roleOf } from '../common/roles.js';
-import { config } from '../config.js';
 import { AuditLog, Invite, InviteRule, Job, PointEntry, User } from '../db/entities.js';
 
-const COUNTED: InviteState[] = ['done', 'over'];
+/** Installed apps from before the discount would promise points. For them invites are closed. */
+const knowsDiscount = (req: Request) => catalogOf(req) >= 9;
+/** What the columns about points hold. Nothing reads them but the release before this one. */
+const OLD_VALUES = { pointsPerInvite: 100, pointsForDays: 300, freeDays: 7 };
 /** Less than this between agreeing and finishing is hardly a real job. */
 const FAST_MINUTES = 10;
 const off = () => new AppError(409, 'INVITES_OFF', 'Invites are not open yet.');
@@ -27,10 +31,7 @@ const lockAll = async (tx: EntityManager, ids: string[]) => { for (const id of [
 export class InvitesService {
   constructor(private readonly db: DataSource, private readonly alerts: AlertsService) {}
 
-  async rules(tx: EntityManager = this.db.manager): Promise<InviteRules> {
-    const row = await tx.findOneBy(InviteRule, { id: 1 });
-    return row ? { on: row.on, pointsPerInvite: row.pointsPerInvite, pointsForDays: row.pointsForDays, freeDays: row.freeDays, monthlyLimit: row.monthlyLimit } : { ...INVITE_RULES };
-  }
+  rules(tx: EntityManager = this.db.manager): Promise<InviteRules> { return inviteRules(tx); }
   private async open(u: User, tx?: EntityManager): Promise<InviteRules> {
     const rules = await this.rules(tx);
     if (!rules.on) throw off();
@@ -39,22 +40,19 @@ export class InvitesService {
   }
 
   async mine(u: User): Promise<InvitesView> {
-    const { on, ...rules } = await this.rules();
+    const { on, steps } = await this.rules();
     if (!on || roleOf(u) !== 'member') return { on: false };
-    const [code, points, used, rows, days, by, hired, canClaim] = await Promise.all([
-      this.codeOf(u.id), this.balance(this.db.manager, u.id), this.thisMonth(this.db.manager, u.id),
-      this.db.query(`SELECT i.id, i.state, i."createdAt", u.name, coalesce((SELECT sum(p.points) FROM point_entries p WHERE p.once IN ('invite:' || i.id, 'reverse:' || i.id)), 0)::int AS points FROM invites i JOIN users u ON u.id = i."invitedId" WHERE i."inviterId" = $1 ORDER BY i."createdAt" DESC LIMIT 200`, [u.id]) as Promise<Array<{ id: string; state: InviteState; createdAt: Date; name: string; points: number }>>,
-      this.db.query(`SELECT coalesce(sum(days), 0)::int AS n FROM point_entries WHERE "forId" = $1`, [u.id]) as Promise<Array<{ n: number }>>,
+    const [code, counted, rows, by, canClaim] = await Promise.all([
+      this.codeOf(u.id), invitesCounted(this.db.manager, u.id),
+      this.db.query(`SELECT i.id, i.state, i."createdAt", u.name FROM invites i JOIN users u ON u.id = i."invitedId" WHERE i."inviterId" = $1 ORDER BY i."createdAt" DESC LIMIT 200`, [u.id]) as Promise<Array<{ id: string; state: InviteState; createdAt: Date; name: string }>>,
       this.db.getRepository(Invite).findOne({ where: { invitedId: u.id }, relations: { inviter: true } }),
-      this.db.query(`SELECT DISTINCT w.id, w.name FROM jobs j JOIN users w ON w.id = j."workerId" WHERE j."clientId" = $1 AND j.status = 'completed' AND w."deletedAt" IS NULL AND w."suspendedAt" IS NULL ORDER BY w.name LIMIT 50`, [u.id]) as Promise<Array<{ id: string; name: string }>>,
       this.mayClaim(this.db.manager, u),
     ]);
-    const done = await this.db.getRepository(Invite).countBy({ inviterId: u.id, state: In(COUNTED) });
     return {
-      on: true, code, points, rules, leftThisMonth: Math.max(0, rules.monthlyLimit - used), done, days: days[0]?.n ?? 0,
+      on: true, code, counted, discount: inviteDiscount(steps, counted), steps,
       // A first name is enough to know who it is.
-      invites: rows.map((r) => ({ id: r.id, name: firstName(r.name), state: r.state, points: r.points, joinedAt: r.createdAt.toISOString() })),
-      invitedBy: by ? firstName(by.inviter.name) : null, canClaim: !by && canClaim, worker: Boolean(u.worker), plansFree: config().PLANS_FREE, hired,
+      invites: rows.map((r) => ({ id: r.id, name: firstName(r.name), state: r.state, joinedAt: r.createdAt.toISOString() })),
+      invitedBy: by ? firstName(by.inviter.name) : null, canClaim: !by && canClaim,
     };
   }
 
@@ -66,11 +64,7 @@ export class InvitesService {
     }
     throw new AppError(503, 'INTERNAL', 'Please try again.');
   }
-  private async balance(tx: EntityManager, userId: string): Promise<number> {
-    const [row] = await tx.query(`SELECT coalesce(sum(points), 0)::int AS n FROM point_entries WHERE "userId" = $1`, [userId]) as Array<{ n: number }>;
-    return row?.n ?? 0;
-  }
-  /** A month in Kigali. A reversed invite gives its turn back. */
+  /** A month in Kigali. A refused invite gives its turn back. */
   private async thisMonth(tx: EntityManager, inviterId: string): Promise<number> {
     const [row] = await tx.query(`SELECT count(*)::int AS n FROM invites WHERE "inviterId" = $1 AND state = 'done' AND date_trunc('month', "decidedAt" AT TIME ZONE 'Africa/Kigali') = date_trunc('month', now() AT TIME ZONE 'Africa/Kigali')`, [inviterId]) as Array<{ n: number }>;
     return row?.n ?? 0;
@@ -112,15 +106,16 @@ export class InvitesService {
     let settled = 0;
     for (const w of waiting) {
       const result = await this.db.transaction(async (tx) => {
-        await lockAll(tx, [w.inviterId]); // Two finished jobs at once must not both take the last turn of the month.
+        await lockAll(tx, [w.inviterId]); // Two finished jobs at once must not both take the last place of the month.
         const invite = await tx.findOneBy(Invite, { id: w.id, state: 'joined' });
-        if (!invite) return null;
-        const { otherId, doubt } = await this.look(tx, invite);
-        if (doubt) { await tx.update(Invite, invite.id, { state: 'checking', doubt, otherId }); return null; }
-        await tx.update(Invite, invite.id, { otherId });
-        return this.reward(tx, invite);
+        if (!invite) return false;
+        const { otherId, doubt: strange } = await this.look(tx, invite);
+        const doubt = strange ?? (await this.thisMonth(tx, invite.inviterId) >= (await this.rules(tx)).monthlyLimit ? 'many' : null);
+        if (doubt) { await tx.update(Invite, invite.id, { state: 'checking', doubt, otherId }); return false; }
+        await tx.update(Invite, invite.id, { otherId, state: 'done', decidedAt: new Date() });
+        return true;
       });
-      if (result !== null) { settled++; await this.tellDone(w.inviterId, result); }
+      if (result) { settled++; await this.tellCounted(w.inviterId); }
     }
     return settled;
   }
@@ -135,40 +130,7 @@ export class InvitesService {
     return { otherId: r!.other, doubt: (['contact', 'circle', 'repeat', 'fast'] as const).find((k) => r![k]) ?? null };
   }
 
-  /** The caller holds the lock on the inviter. Answers with the points given. */
-  private async reward(tx: EntityManager, i: Invite): Promise<number> {
-    const rules = await this.rules(tx);
-    const full = await this.thisMonth(tx, i.inviterId) >= rules.monthlyLimit;
-    await tx.update(Invite, i.id, { state: full ? 'over' : 'done', decidedAt: new Date() });
-    if (full) return 0;
-    await tx.insert(PointEntry, { userId: i.inviterId, points: rules.pointsPerInvite, kind: 'invite', once: `invite:${i.id}` });
-    return rules.pointsPerInvite;
-  }
-  private tellDone(inviterId: string, points: number) { return this.alerts.tell([inviterId], points ? 'alertInviteDone' : 'alertInviteOver', { points: String(points) }, null); }
-
-  /** Turns points into free days, for yourself as a worker or for a worker you hired. */
-  async spend(u: User, b: SpendPoints): Promise<InvitesView> {
-    await this.open(u);
-    const forId = b.workerId ?? u.id;
-    if (config().PLANS_FREE) throw new AppError(409, 'PLANS_FREE', 'Plans are free for now. Keep your points.');
-    if (forId === u.id && !u.worker) throw new AppError(409, 'WORKER_ONLY', 'Free days are for people who offer services.');
-    const gift = await this.db.transaction(async (tx) => {
-      await lockAll(tx, [u.id, forId]);
-      const again = await tx.findOneBy(PointEntry, { id: b.id });
-      if (again) { if (again.userId !== u.id) throw new AppError(409, 'BAD_STATE', 'Please try again.'); return null; }
-      const rules = await this.open(u, tx);
-      if (forId !== u.id) {
-        const worker = await tx.findOne(User, { where: { id: forId, deletedAt: IsNull(), suspendedAt: IsNull() }, relations: { worker: true } });
-        if (!worker?.worker || !await tx.existsBy(Job, { clientId: u.id, workerId: forId, status: 'completed' })) throw new AppError(404, 'NOT_FOUND', 'We could not find that worker.');
-      }
-      if (await this.balance(tx, u.id) < rules.pointsForDays) throw new AppError(409, 'POINTS_SHORT', 'You do not have enough points yet.');
-      await tx.insert(PointEntry, { id: b.id, userId: u.id, points: -rules.pointsForDays, kind: 'days', once: `days:${b.id}`, days: rules.freeDays, forId });
-      await addDays(tx, forId, 'weekly', rules.freeDays, b.id);
-      return forId === u.id ? null : rules.freeDays;
-    });
-    if (gift) await this.alerts.tell([forId], 'alertDaysGift', { days: String(gift) }, null);
-    return this.mine(u);
-  }
+  private tellCounted(inviterId: string) { return this.alerts.tell([inviterId], 'alertInviteCounted', {}, null); }
 
   // Staff
 
@@ -178,13 +140,10 @@ export class InvitesService {
       .orderBy(`(i.state = 'checking')`, 'DESC').addOrderBy('i.createdAt', f.sort === 'old' ? 'ASC' : 'DESC').addOrderBy('i.id').limit(STAFF_PAGE).offset((f.page - 1) * STAFF_PAGE);
     if (f.state) find.andWhere('i.state = :state', { state: f.state });
     if (f.q) find.andWhere('(a.name ILIKE :q OR b.name ILIKE :q)', { q: like(f.q) });
-    const all = await find.getMany();
-    const points = await this.db.query(`SELECT split_part(once, ':', 2) AS id, sum(points)::int AS n FROM point_entries WHERE kind IN ('invite', 'reverse') AND split_part(once, ':', 2) = ANY($1) GROUP BY 1`, [all.map((r) => r.id)]) as Array<{ id: string; n: number }>;
-    const of = new Map(points.map((p) => [p.id, p.n]));
-    return all.map((r) => ({ id: r.id, inviter: { id: r.inviterId, name: r.inviter.name }, invited: { id: r.invitedId, name: r.invited.name }, state: r.state, doubt: r.doubt, points: of.get(r.id) ?? 0, joinedAt: r.createdAt.toISOString(), decidedAt: r.decidedAt?.toISOString() ?? null }));
+    return (await find.getMany()).map((r) => ({ id: r.id, inviter: { id: r.inviterId, name: r.inviter.name }, invited: { id: r.invitedId, name: r.invited.name }, state: r.state, doubt: r.doubt, joinedAt: r.createdAt.toISOString(), decidedAt: r.decidedAt?.toISOString() ?? null }));
   }
 
-  private async decide<T>(staff: User, id: string, action: string, reason: string, from: InviteState[], work: (tx: EntityManager, invite: Invite) => Promise<T>): Promise<{ invite: Invite; result: T }> {
+  private async decide(staff: User, id: string, action: string, reason: string, from: InviteState[], work: (tx: EntityManager, invite: Invite) => Promise<unknown>): Promise<Invite> {
     return this.db.transaction(async (tx) => {
       const known = await tx.findOneBy(Invite, { id });
       if (!known) throw new AppError(404, 'NOT_FOUND', 'We could not find that invite.');
@@ -192,18 +151,18 @@ export class InvitesService {
       await lockAll(tx, [known.inviterId]);
       const invite = await tx.findOneBy(Invite, { id, state: In(from) });
       if (!invite) throw new AppError(409, 'BAD_STATE', 'This was already decided.');
-      const result = await work(tx, invite);
+      await work(tx, invite);
       await tx.insert(AuditLog, { actorId: staff.id, action, targetId: invite.inviterId, data: { note: reason, invite: id } });
-      return { invite, result };
+      return invite;
     });
   }
   async approve(staff: User, id: string, reason: string): Promise<void> {
-    const { invite, result } = await this.decide(staff, id, 'invite.approved', reason, ['checking'], (tx, i) => this.reward(tx, i));
-    await this.tellDone(invite.inviterId, result);
+    const invite = await this.decide(staff, id, 'invite.approved', reason, ['checking'], (tx, i) => tx.update(Invite, i.id, { state: 'done', decidedAt: new Date() }));
+    await this.tellCounted(invite.inviterId);
   }
-  /** Takes the points back with a new row. Free days already given stay, so the balance can go below zero. */
+  /** Points from before are taken back with a new row. A month of Gold already paid for stays as it was. */
   async refuse(staff: User, id: string, reason: string): Promise<void> {
-    const { invite } = await this.decide(staff, id, 'invite.refused', reason, ['joined', 'checking', 'done', 'over'], async (tx, i) => {
+    const invite = await this.decide(staff, id, 'invite.refused', reason, ['joined', 'checking', 'done', 'over'], async (tx, i) => {
       await tx.update(Invite, i.id, { state: 'refused', decidedAt: new Date() });
       const given = await tx.findOneBy(PointEntry, { once: `invite:${i.id}` });
       if (given) await tx.insert(PointEntry, { userId: i.inviterId, points: -given.points, kind: 'reverse', once: `reverse:${i.id}` });
@@ -214,7 +173,7 @@ export class InvitesService {
   async saveRules(staff: User, { reason, ...rules }: InviteRulesInput): Promise<InviteRules> {
     await this.db.transaction(async (tx) => {
       const before = await this.rules(tx);
-      await tx.save(InviteRule, { id: 1, ...rules });
+      await tx.save(InviteRule, { ...(await tx.existsBy(InviteRule, { id: 1 }) ? {} : OLD_VALUES), id: 1, ...rules });
       await tx.insert(AuditLog, { actorId: staff.id, action: 'invites.rules', targetId: 'invites', data: { note: reason, before, after: rules } });
     });
     return this.rules();
@@ -224,9 +183,8 @@ export class InvitesService {
 @MembersOnly() @ApiTags('invites') @ApiBearerAuth() @Controller('me/invites')
 export class InvitesController {
   constructor(private readonly svc: InvitesService) {}
-  @Get() mine(@CurrentUser() u: User) { return this.svc.mine(u); }
+  @Get() mine(@CurrentUser() u: User, @Req() req: Request) { return knowsDiscount(req) ? this.svc.mine(u) : { on: false }; }
   @Post('claim') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) claim(@CurrentUser() u: User, @ZBody(inviteCodeSchema) b: { code: string }) { return this.svc.claim(u, b.code); }
-  @Post('days') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) days(@CurrentUser() u: User, @ZBody(spendPointsSchema) b: SpendPoints) { return this.svc.spend(u, b); }
 }
 
 @ApiTags('invites') @Public() @Controller('public/invites')

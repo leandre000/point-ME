@@ -1,16 +1,17 @@
-import { Controller, Delete, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Injectable, Logger, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, askHelpSchema, canTransition, checkNeeded, createJobSchema, createOfferSchema, distanceKm, draftSchema, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, type CategoryId, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
+import { approximate, askHelpSchema, canTransition, checkNeeded, createJobSchema, createOfferSchema, distanceKm, draftSchema, GOLD_MINUTES, inServiceArea, JOB_LIFETIME_HOURS, MAX_OPEN_JOBS, messageSchema, MIN_PRICES, nearbySchema, reportSchema, reviewSchema, tellAllAtOnce, type CategoryId, type CreateJob, type CreateOffer, type JobDraft, type JobStatus, type JobView, type MessageView } from '@pointme/shared';
 import { DataSource, EntityManager, In, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { InvitesService } from '../invites/invites.js';
 import { callable, CurrentUser, needsContact, MembersOnly } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
+import { safeError } from '../common/safe-error.js';
 import { MEMBER_SQL } from '../common/roles.js';
-import { Block, Job, Message, Offer, Report, Review, SavedJob, SavedWorker, User, WorkerProfile } from '../db/entities.js';
+import { Alert, Block, Job, Message, Offer, Report, Review, SavedJob, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { AiService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
 import { apart } from '../users/blocks.js';
@@ -21,6 +22,7 @@ const notFound = () => new AppError(404, 'NOT_FOUND', 'Job not found.');
 
 @Injectable()
 export class JobsService {
+  private readonly log = new Logger('Jobs');
   constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly invites: InvitesService, private readonly alerts: AlertsService, private readonly live: RealtimeGateway, @InjectRepository(Job) private readonly jobs: Repository<Job>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>, @InjectRepository(Message) private readonly messages: Repository<Message>, @InjectRepository(Review) private readonly reviews: Repository<Review>) {}
 
   private view(job: Job, viewer: User, from: { lat: number; lng: number } | null = null, reviewed = false, saved = false): JobView {
@@ -79,12 +81,39 @@ export class JobsService {
       return { job: await tx.save(Job, { ...input, clientId: user.id, status: 'open' as const, expiresAt: input.startsAt ? new Date(input.startsAt) : new Date(Date.now() + JOB_LIFETIME_HOURS[input.urgency] * 3_600_000) }), repeated: false };
     });
     if (repeated) return this.get(job.id, user);
-    const near = await this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id').where(boxSql('w')).andWhere(`${distanceSql('w')} <= w."radiusKm"`).andWhere('w."isAvailable" AND :category = ANY(w.skills) AND w."userId" <> :me AND u."suspendedAt" IS NULL').andWhere(MEMBER_SQL).andWhere(apart(':me', 'w."userId"'))
-      .setParameters({ lat: input.lat, lng: input.lng, r: 20, category: input.category, me: user.id }).limit(200).getRawMany<{ id: string }>();
+    const near = await this.workersFor(job);
     const asked = input.askedWorkerId;
     if (asked) await this.alerts.tell([asked], 'alertAsked', { name: user.name, title: job.title }, job.id);
-    await this.alerts.tell(near.map((n) => n.id).filter((id) => id !== asked), 'alertNewJob', { area: job.area, title: job.title }, job.id);
+    const others = near.filter((n) => n.id !== asked);
+    const gold = tellAllAtOnce(job) ? [] : others.filter((n) => n.gold);
+    // Nobody waits when there is no Gold member to go first.
+    const first = gold.length ? gold : others;
+    if (first.length < others.length) {
+      await this.jobs.update(job.id, { tellLaterAt: new Date(Date.now() + GOLD_MINUTES * 60_000) });
+      setTimeout(() => void this.tellOthers().catch((e: unknown) => this.log.error(JSON.stringify({ step: 'jobAlerts', error: safeError(e) }))), GOLD_MINUTES * 60_000 + 500).unref();
+    }
+    await this.alerts.tell(first.map((n) => n.id), 'alertNewJob', { area: job.area, title: job.title }, job.id);
     return this.get(job.id, user);
+  }
+
+  /** Workers near a job who do that work and take jobs now. */
+  private workersFor(job: Pick<Job, 'lat' | 'lng' | 'category' | 'clientId'>): Promise<Array<{ id: string; gold: boolean }>> {
+    return this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id').addSelect('coalesce(u."goldEndsAt" > now(), false)', 'gold').where(boxSql('w')).andWhere(`${distanceSql('w')} <= w."radiusKm"`).andWhere('w."isAvailable" AND :category = ANY(w.skills) AND w."userId" <> :me AND u."suspendedAt" IS NULL').andWhere(MEMBER_SQL).andWhere(apart(':me', 'w."userId"'))
+      .setParameters({ lat: job.lat, lng: job.lng, r: 20, category: job.category, me: job.clientId }).limit(200).getRawMany<{ id: string; gold: boolean }>();
+  }
+  /** Five minutes after Gold members, everyone else. Also run with the housekeeping, in case the server slept in between. */
+  async tellOthers(): Promise<number> {
+    const [rows] = await this.db.query(`UPDATE jobs SET "tellLaterAt" = NULL WHERE "tellLaterAt" <= now() RETURNING id, status, "expiresAt"`) as [Array<{ id: string; status: JobStatus; expiresAt: Date }>, number];
+    let told = 0;
+    for (const r of rows) {
+      if (r.status !== 'open' || r.expiresAt <= new Date()) continue;
+      const job = await this.jobs.findOneByOrFail({ id: r.id });
+      const knows = new Set((await this.db.getRepository(Alert).find({ where: { jobId: r.id, key: In(['alertNewJob', 'alertAsked']) }, select: { id: true, userId: true } })).map((a) => a.userId));
+      const others = (await this.workersFor(job)).map((n) => n.id).filter((id) => !knows.has(id));
+      await this.alerts.tell(others, 'alertNewJob', { area: job.area, title: job.title }, job.id);
+      told += others.length;
+    }
+    return told;
   }
 
   /** You can ask for someone you saved or worked with, so nobody can send alerts to strangers one by one. */

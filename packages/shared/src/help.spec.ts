@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { answerHelp, conversationText, FIRST_TOPICS, PLACE_LABEL, relatedTo, suggestFor, supportTopicOf, TOPICS, topic, topicsFor } from './help.js';
+import { complaintRequest, isComplaint, WISHES } from './help.js';
+import { RULES } from './help-rules.js';
 import { t } from './index.js';
+import { QUESTIONS } from '../test/pim-questions.js';
 
 const found = (q: string) => { const a = answerHelp(q); return a.topic?.id ?? a.service ?? null; };
 
@@ -21,13 +24,29 @@ describe('help assistant', () => {
   it.each([['Hello', 'hello'], ['Mwaramutse', 'hello'], ['merci beaucoup', 'thanks'], ['are you a robot?', 'who'], ['uri nde', 'who'], ['I want to talk to a person', 'person'], ['je veux parler à quelqu’un', 'person'], ['ndashaka kuvugana n’umuntu', 'person']])('answers small talk: "%s"', (q, talk) => expect(answerHelp(q)).toMatchObject({ talk, topic: null, service: null }));
   it('suggests three questions for every page, then two more of the same kind', () => {
     for (const page of ['client', 'findWork', 'work', 'new', 'job', 'offer', 'workerProfile', 'alerts', 'account', 'settings', 'privacy', 'person', 'requests'] as const) expect(new Set(suggestFor(page).map((x) => x.id)).size, page).toBe(3);
-    expect(relatedTo(topic('post')!, ['price']).map((x) => x.id)).toEqual(['free', 'address']);
+    expect(relatedTo(topic('post')!, ['price']).map((x) => x.id)).toEqual(['free']);
   });
   it('writes the conversation down for our team, and always fits in a request', () => {
     const turn = (asked: string) => ({ asked, answer: answerHelp(asked) });
     expect(conversationText('en', [turn('I lost my phone'), turn('zzzz')])).toBe('- I lost my phone\n  Pim: I lost my phone\n- zzzz\n  Pim: ?');
     const long = conversationText('rw', Array.from({ length: 40 }, () => turn('x'.repeat(200)))); expect(long.length).toBeLessThanOrEqual(1200); expect(long.startsWith('- ')).toBe(true);
     expect([supportTopicOf([turn('the code did not come')]), supportTopicOf([turn('the worker did not come')]), supportTopicOf([turn('hello')]), supportTopicOf([turn('gaz'), turn('hello')])]).toEqual(['signin', 'job', 'other', 'safety']);
+  });
+  it.each(['en', 'rw', 'fr'] as const)('answers the questions people really type: %s', (l) => {
+    expect(QUESTIONS[l].length).toBeGreaterThanOrEqual(60);
+    const wrong = QUESTIONS[l].flatMap(([want, line]) => { const [, after, q] = /^(?:(\w+)>)?(.*)$/.exec(line)!; const a = answerHelp(q!, after ? topic(after) : null); const got = a.danger ? 'danger' : a.talk ?? a.topic?.id ?? a.service ?? '?'; return want.split('/').includes(got) ? [] : [`${q}: ${got}, not ${want}`]; });
+    expect(wrong).toEqual([]);
+  });
+  it('knows every answer its rules lead to, and offers close questions when unsure', () => {
+    for (const id of Object.keys(RULES)) expect(topic(id), id).toBeDefined();
+    const a = answerHelp('is there an offer'); expect(a.topic).toBeNull(); expect(a.near?.map((x) => x.id)).toContain('offer');
+  });
+  it('writes a complaint down without a promise', () => {
+    expect(isComplaint('wrong') && isComplaint('refund')).toBe(true); expect(isComplaint('price')).toBe(false);
+    const r = complaintRequest('en', { about: 'wrong', jobId: 'j1', what: ' He broke my sink. ', want: 'cpHear' });
+    expect(r).toEqual({ topic: 'job', jobId: 'j1', message: 'What happened?\nHe broke my sink.\n\nWhat would help you?\nPointMe hears both of us' });
+    expect(complaintRequest('fr', { about: 'payFail', jobId: null, what: 'xx', want: 'cpPay' }).topic).toBe('payment');
+    for (const w of WISHES) for (const l of ['en', 'rw', 'fr'] as const) expect(t(l, w)).not.toMatch(/refund|rembours|money back/i);
   });
   it('says it does not know instead of guessing', () => { for (const q of ['what is the capital of France', 'xyz', '', 'ni bangahe', 'who won the match']) expect(found(q), q).toBeNull(); });
   it('puts danger first, also when it knows an answer', () => {
