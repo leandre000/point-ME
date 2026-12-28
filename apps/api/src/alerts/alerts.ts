@@ -27,7 +27,7 @@ export class AlertsService {
     for (const id of userIds) this.live.toUser(id, 'alert', { jobId });
     const devices = await this.tokens.find({ where: { userId: In(userIds) }, relations: { user: true } });
     // Enough to open the right page and mark this alert as read. Older apps only look at the job.
-    const data: Record<string, string> = { key, ...(jobId ? { jobId } : {}), ...(values['kind'] ? { kind: values['kind'] } : {}) };
+    const data: Record<string, string> = { key, ...(jobId ? { jobId } : {}), ...(values['kind'] ? { kind: values['kind'] } : {}), ...(key === 'alertSupport' && values['n'] ? { n: values['n'] } : {}) };
     // A silenced kind still waits in the app. Only the phone stays quiet.
     const type = TYPE[key];
     const loud = devices.filter((d) => !type || !d.user.mutedAlerts.includes(type));

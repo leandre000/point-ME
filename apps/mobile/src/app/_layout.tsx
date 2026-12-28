@@ -46,7 +46,7 @@ function Screens() {
     done.current = tapped.notification.date;
     const text = (name: string) => { const v = tapped.notification.request.content.data?.[name]; return typeof v === 'string' ? v : ''; };
     if (text('alertId')) void api('POST', `/alerts/${text('alertId')}/read`, {}).then(reload).catch(() => undefined);
-    openAlert({ key: text('key'), jobId: text('jobId') || null, values: { kind: text('kind') } }, (to) => router.push(to));
+    openAlert({ key: text('key'), jobId: text('jobId') || null, values: { kind: text('kind'), n: text('n') } }, (to) => router.push(to));
   }, [show, signedIn, tapped, router, reload]);
   if (!show) return fonts && slow ? <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }} live>{t('waking')}</T></View> : null;
   if (start === 'offline') return <View style={{ flex: 1, justifyContent: 'center', padding: space.lg, gap: space.lg, backgroundColor: c.background }}><Pim /><T v="h2" style={{ textAlign: 'center' }}>{t('error.NETWORK')}</T><Button title={t('retry')} tone="main" onPress={() => void begin()} /></View>;
@@ -55,7 +55,7 @@ function Screens() {
       {/* Without redirectTo the router picks the first open screen by its own order, and that was Help. */}
       <Stack.Protected guard={!signedIn} redirectTo="(tabs)"><Stack.Screen name="login" options={{ headerShown: false }} /></Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="login">
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="display" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="job/[id]" /><Stack.Screen name="person/[id]" /><Stack.Screen name="edit" /><Stack.Screen name="settings" /><Stack.Screen name="display" /><Stack.Screen name="privacy" /><Stack.Screen name="requests" /><Stack.Screen name="request/[number]" />
       </Stack.Protected>
       {/* What people do for themselves. The server refuses staff accounts here too. */}
       <Stack.Protected guard={signedIn && !isStaff(me)} redirectTo="(tabs)"><Stack.Screen name="new" /><Stack.Screen name="worker" /><Stack.Screen name="verify" /><Stack.Screen name="details" /><Stack.Screen name="invite" /><Stack.Screen name="find" /></Stack.Protected>

@@ -230,9 +230,9 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   await chat.getByRole('checkbox', { name: 'Send this conversation too' }).check();
   await look(p, 'ask-pim-person');
   await chat.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(chat.getByText(/We have your request: PM-\d{4}/)).toBeVisible();
+  await expect(chat.getByText(/We received it. Your number: PM-\d{4}/)).toBeVisible();
   expect(JSON.parse(sent)).toMatchObject({ topic: 'safety', message: expect.stringContaining('- I lost my phone') as unknown });
-  await chat.getByRole('link', { name: 'My requests' }).click();
+  await chat.getByRole('link', { name: 'View my request' }).click();
   await expect(p.getByText('Please help me sign out everywhere.')).toBeVisible();
 
   // A complaint: a kind word, three questions, and a number. No promise of money.
@@ -244,7 +244,7 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   await expect(chat.getByText('They hear both sides before they decide anything', { exact: false })).toBeVisible();
   await look(p, 'ask-pim-complaint');
   await chat.getByRole('button', { name: 'Send to our team' }).click();
-  await expect(chat.getByText(/We have your request: PM-\d{4}/)).toBeVisible();
+  await expect(chat.getByText(/We received it. Your number: PM-\d{4}/)).toBeVisible();
   expect(JSON.parse(sent)).toMatchObject({ message: expect.stringContaining('nobody came all day') as unknown });
   await chat.getByRole('link', { name: 'View my request' }).click(); await expect(p).toHaveURL(/requests/);
 });
@@ -626,7 +626,7 @@ test('get verified: a worker asks for a time, staff agree a place, and the check
 });
 
 test('support: a visitor writes without an account, staff answer, and a member finds the answer', async ({ browser, page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.setViewportSize(PHONE);
   await page.goto('/help?lang=en');
   await page.getByLabel('Search help').fill('Mobile Money');
@@ -650,7 +650,7 @@ test('support: a visitor writes without an account, staff answer, and a member f
   await look(page, 'contact-offline');
   await page.unroute('**/api/support');
   await page.getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByRole('heading', { name: /We have your request: PM-\d{4}/ })).toBeFocused();
+  await expect(page.getByRole('heading', { name: /We received it. Your number: PM-\d{4}/ })).toBeFocused();
   await look(page, 'contact-sent');
 
   const member = await person(browser, '+250788300006', 'Mia Member');
@@ -660,8 +660,10 @@ test('support: a visitor writes without an account, staff answer, and a member f
   await member.getByRole('main').getByRole('link', { name: 'Contact support' }).click();
   await expect(member.getByLabel('Email for our answer')).toHaveValue(mail('6'));
   await write(member, 'How do I change my name?', mail('6'));
-  await member.getByRole('link', { name: 'My requests' }).click();
+  await member.getByRole('link', { name: 'View my request' }).click();
+  await expect(member).toHaveURL(/\/requests\/\d+$/);
   await expect(member.getByText('How do I change my name?')).toBeVisible();
+  await look(member, 'request');
 
   const staff = await person(browser, '+250788300007', 'Sam Staff', DESK);
   await staff.goto('/admin/support');
@@ -690,18 +692,54 @@ test('support: a visitor writes without an account, staff answer, and a member f
   await box.getByLabel('Reason, for the permanent record').fill('Answered');
   await box.getByRole('button', { name: 'Mark as solved' }).click();
   await expect(staff.getByRole('button', { name: 'Open again' })).toBeVisible();
-  sql(`UPDATE users SET "isAdmin" = false WHERE "loginEmail" = '${mail('7')}'`);
 
+  // The list tells one request from another, and keeps what was written to itself.
+  await member.goto('/app/account/requests');
+  await expect(member.getByText('New answer')).toBeVisible();
+  await expect(member.getByText('How do I change my name?')).toHaveCount(0);
+  await look(member, 'requests');
+  const number = (await member.getByRole('main').getByText(/^PM-\d+$/).innerText()).slice(3);
+  await member.getByRole('searchbox', { name: 'Search by number' }).fill('99999999');
+  await expect(member.getByText('No request like that.')).toBeVisible();
+  await member.getByRole('searchbox', { name: 'Search by number' }).fill(`pm ${Number(number)}`);
+  await expect(member.getByRole('link', { name: new RegExp(`PM-${number}`) })).toBeVisible();
   await member.goto('/app/alerts');
   await member.getByRole('link', { name: /PointMe answered your request PM-/ }).click();
+  await expect(member).toHaveURL(new RegExp(`/requests/${Number(number)}$`));
   await expect(member.getByText('Open Account, then Edit profile.')).toBeVisible();
   await expect(member.getByText('Checked the account.')).toHaveCount(0);
   await expect(member.getByText('Solved')).toBeVisible();
   await member.getByRole('button', { name: 'Write again' }).click();
-  await look(member, 'requests');
   await member.getByLabel('Your message').fill('Thank you, it worked.');
   await member.getByRole('button', { name: 'Send' }).click();
   await expect(member.getByText('We are working on it')).toBeVisible();
+  // Asks first, then it is cancelled for both sides. The number stays.
+  await member.getByRole('button', { name: 'Cancel this request' }).click();
+  const ask = member.getByRole('dialog');
+  await look(member, 'request-cancel');
+  await ask.getByRole('button', { name: 'Keep it' }).click();
+  await expect(member.getByText('We are working on it')).toBeVisible();
+  await member.getByRole('button', { name: 'Cancel this request' }).click();
+  await ask.getByRole('button', { name: 'Cancel this request' }).click();
+  await expect(member.getByText('Cancelled', { exact: true })).toBeVisible();
+  await expect(member.getByRole('button', { name: 'Cancel this request' })).toHaveCount(0);
+  await member.getByRole('link', { name: 'My requests' }).first().click();
+  await expect(member.getByText('New answer')).toHaveCount(0);
+  await member.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(member.getByText('No request like that.')).toBeVisible();
+  await member.getByRole('button', { name: 'Cancelled' }).click();
+  await expect(member.getByRole('link', { name: new RegExp(`PM-${number}`) })).toBeVisible();
+  await staff.goto('/admin/support');
+  await staff.getByRole('button', { name: 'Cancelled' }).click();
+  await staff.getByRole('button', { name: /Thank you, it worked/ }).click();
+  await expect(staff.getByText('The person cancelled this request.', { exact: false })).toBeVisible();
+  await look(staff, 'support-cancelled');
+  // Somebody else's number looks like one that does not exist.
+  const other = await person(browser, '+250788300005', 'Olga Other');
+  await other.goto(`/app/account/requests/${Number(number)}`);
+  await expect(other.getByRole('main').getByRole('alert')).toContainText('We could not find that.');
+  await expect(other.getByText('How do I change my name?')).toHaveCount(0);
+  sql(`UPDATE users SET "isAdmin" = false WHERE "loginEmail" = '${mail('7')}'`);
 });
 
 const role = (phone: string, to: string) => sql(`UPDATE users SET role = '${to}', "isAdmin" = ${to === 'admin' || to === 'super'} WHERE "loginEmail" = '${mail(phone)}'`);

@@ -33,7 +33,7 @@ function TalkToPerson({ turns, onBack }: { turns: Turn[]; onBack: () => void }) 
   const [sent, setSent] = useState<SupportView | null>(null);
   const [requestKey] = useState(() => Crypto.randomUUID());
   const pad = { padding: space.lg, gap: space.md, paddingBottom: 60 };
-  if (sent) return <Form contentContainerStyle={pad}><Pim mood="happy" /><T v="title" live style={{ textAlign: 'center' }}>{t('contactSent', { n: ticketName(sent.number) })}</T><T style={{ textAlign: 'center' }}>{t('contactNextIn')}</T><Button title={t('myRequests')} tone="main" onPress={() => router.replace('/requests')} /></Form>;
+  if (sent) return <Form contentContainerStyle={pad}><Pim mood="happy" /><T v="title" live style={{ textAlign: 'center' }}>{t('contactSent', { n: ticketName(sent.number) })}</T><T style={{ textAlign: 'center' }}>{t('contactNextIn')}</T><Button title={t('cpView')} tone="main" onPress={() => router.replace({ pathname: '/request/[number]', params: { number: String(sent.number) } })} /></Form>;
   const send = () => run(async () => {
     const talk = attach && turns.length ? `\n\n${t('attachedChat')}:\n${conversationText(locale, turns, 1900 - message.trim().length)}` : '';
     setSent(await api<SupportView>('POST', '/support', { topic: supportTopicOf(turns), message: message.trim() + talk, email: email.trim(), locale, requestKey }));

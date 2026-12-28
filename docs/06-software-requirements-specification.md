@@ -210,6 +210,7 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-137 | A theme (White, Dark, Green) is chosen under Settings, Display, and changes the colours at once, without the server, in every open page | Must | Tested offline and on a slow line |
 | FR-138 | Every page after signing in belongs to one marked tab, has a title and a way back, and signing out asks first | Must | Every page and link tested at five widths and with double text |
 | FR-139 | A complaint to Pim gets a kind reply and three questions: which job, what happened, what would help. It goes to our team only when the person agrees, and gives a request number. Pim never promises money back or takes sides | Must | Tested |
+| FR-140 | My requests shows number, topic, status, date and "New answer", never the messages. Each request has its own page by number, only for its owner. People search by number, filter, and cancel an open request after confirming. Staff see it as cancelled and cannot open it again | Must | Tested |
 
 ## 4. Quality requirements
 

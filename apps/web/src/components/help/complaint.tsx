@@ -26,7 +26,7 @@ export function Complaint({ about, me, onClose }: { about: string; me: MeView; o
   // Without the list, for example offline, the question about the job is left out.
   useEffect(() => { if (forJob) void api<JobView[]>('GET', '/jobs/mine').then((all) => { setJobs(all.slice(0, 5)); if (!all.length) setJob(null); }, () => { setJobs([]); setJob(null); }); }, [forJob]);
   useEffect(() => { if (job !== undefined || told) end.current?.scrollIntoView({ block: 'nearest' }); }, [job, told, want, sent]);
-  if (sent) return <div className="grid gap-3" role="status"><p className="font-semibold">{t('contactSent', { n: ticketName(sent.number) })}</p><p>{t('contactNextIn')}</p><Link href="/app/account/requests" onClick={onClose} className="btn btn-main justify-self-start">{t('cpView')}</Link></div>;
+  if (sent) return <div className="grid gap-3" role="status"><p className="font-semibold">{t('contactSent', { n: ticketName(sent.number) })}</p><p>{t('contactNextIn')}</p><Link href={`/app/account/requests/${sent.number}`} onClick={onClose} className="btn btn-main justify-self-start">{t('cpView')}</Link></div>;
   const send = () => run(async () => {
     key.current ||= crypto.randomUUID();
     setSent(await api<SupportView>('POST', '/support', { ...complaintRequest(locale, { about, jobId: job?.id ?? null, what, want: want! }), email: me.loginEmail ?? me.email ?? '', locale, requestKey: key.current }));

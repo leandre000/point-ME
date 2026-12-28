@@ -16,6 +16,7 @@ const QUIET = ['/new', '/worker', '/edit', '/contact', '/help', '/login', '/goog
 function pageOf(path: string, worker: boolean): HelpPage {
   if (path.startsWith('/job/')) return worker ? 'offer' : 'job';
   if (path.startsWith('/person/')) return 'person';
+  if (path.startsWith('/request/')) return 'requests';
   const rest: Record<string, HelpPage> = { '/': worker ? 'work' : 'client', '/alerts': 'alerts', '/profile': 'account', '/settings': 'settings', '/privacy': 'privacy', '/requests': 'requests', '/worker': 'workerProfile' };
   return rest[path] ?? 'client';
 }

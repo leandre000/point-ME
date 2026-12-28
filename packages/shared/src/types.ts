@@ -69,8 +69,10 @@ export interface Tokens { accessToken: string; refreshToken: string }
 export interface ApiError { code: string; message: string; requestId?: string; details?: unknown }
 
 export interface SupportMessageView { id: string; from: 'person' | 'staff'; body: string; createdAt: string }
-export interface SupportView { id: string; number: number; topic: SupportTopic; status: SupportStatus; createdAt: string; messages: SupportMessageView[] }
-export interface AdminTicketRow { id: string; number: number; topic: SupportTopic; status: SupportStatus; name: string; email: string; createdAt: string; assignee: { id: string; name: string } | null; preview: string }
+/** One line in My requests. The messages stay on the page of the request. */
+export interface RequestRow { id: string; number: number; topic: SupportTopic; status: SupportStatus; cancelled: boolean; /** Our team wrote since the person last opened it. */ newAnswer: boolean; createdAt: string }
+export interface SupportView extends RequestRow { messages: SupportMessageView[] }
+export interface AdminTicketRow { id: string; number: number; topic: SupportTopic; status: SupportStatus; cancelled: boolean; name: string; email: string; createdAt: string; assignee: { id: string; name: string } | null; preview: string }
 export interface AdminTicketView extends AdminTicketRow { locale: Locale; job: { id: string; title: string; status: JobStatus } | null; messages: Array<SupportMessageView & { name: string; private: boolean; emailed: boolean }> }
 
 export interface StaffPersonRow { id: string; name: string; email: string; role: Role; worker: boolean; suspended: boolean; deleted: boolean; joined: string }

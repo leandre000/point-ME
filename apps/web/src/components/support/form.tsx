@@ -35,10 +35,10 @@ export function ContactForm() {
   if (sent) return (
     <section className="card mt-10 grid max-w-xl gap-4"><h2 ref={done} tabIndex={-1} className="text-3xl outline-none">{t('contactSent', { n: ticketName(sent.number) })}</h2>
       <p>{t('contactNext', { email })}</p>{signedIn && <p>{t('contactNextIn')}</p>}
-      {signedIn ? <Link href="/app/account/requests" className="btn btn-main justify-self-start">{t('myRequests')}</Link> : <Link href="/" className="btn btn-main justify-self-start">{t('home')}</Link>}
+      {signedIn ? <Link href={`/app/account/requests/${sent.number}`} className="btn btn-main justify-self-start">{t('cpView')}</Link> : <Link href="/" className="btn btn-main justify-self-start">{t('home')}</Link>}
     </section>
   );
-  const send = () => run(async () => { key.current ||= crypto.randomUUID(); setSent(await api<SupportView>('POST', '/support', { topic, message, email, locale, requestKey: key.current, ...(jobId ? { jobId } : {}) }, { quiet: true })); });
+  const send = () => run(async () => { key.current ||= crypto.randomUUID(); setSent(await api<SupportView>('POST', '/support', { topic, message, email, locale, requestKey: key.current, ...(jobId ? { jobId } : {}) }, { quiet: true })); setMessage(''); });
   return (
     <div className="mt-10 grid max-w-xl gap-8">
       <div className="grid gap-3 rounded-2xl bg-urgent-soft p-4 text-urgent"><p className="font-semibold">{t('helpDanger')}</p><a href="tel:112" className="btn justify-self-start bg-urgent text-surface"><Icon name="phone" />{t('call112')}</a></div>

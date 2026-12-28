@@ -382,6 +382,10 @@ export class SupportTicket {
   @Column({ type: 'int', default: 0 }) mailTries: number;
   @Column({ type: TZ, default: () => 'now()' }) mailAfter: Date;
   @Column({ type: TZ, nullable: true }) solvedAt: Date | null;
+  /** When its owner last opened it. A later answer is a new one. */
+  @Column({ type: TZ, nullable: true }) seenAt: Date | null;
+  /** Cancelled by its owner. The status is then "solved", which older releases understand. */
+  @Column({ type: TZ, nullable: true }) cancelledAt: Date | null;
   @CreateDateColumn({ type: TZ }) createdAt: Date;
   @UpdateDateColumn({ type: TZ }) updatedAt: Date;
   @OneToMany('SupportMessage', 'ticket') messages: SupportMessage[];

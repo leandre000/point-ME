@@ -12,6 +12,7 @@ export function openAlert(a: Parameters<typeof alertPlace>[0], go: (to: Href) =>
   const place = alertPlace(a);
   if (place.to === 'job') go({ pathname: '/job/[id]', params: { id: place.id, ...(place.part ? { part: place.part } : {}) } });
   else if (place.to === 'service') go({ pathname: '/new', params: { kind: place.kind } });
+  else if (place.to === 'request') go({ pathname: '/request/[number]', params: { number: String(place.number) } });
   else if (place.to === 'staffPeople' || place.to === 'staffEndorsements' || place.to === 'staffSystem') openStaffPage(STAFF[place.to]);
   else go(SCREEN[place.to]);
 }

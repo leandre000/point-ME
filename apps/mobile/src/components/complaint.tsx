@@ -25,7 +25,7 @@ export function Complaint({ about }: { about: string }) {
   const [requestKey] = useState(() => Crypto.randomUUID());
   // Without the list, for example offline, the question about the job is left out.
   useEffect(() => { if (forJob) void api<JobView[]>('GET', '/jobs/mine').then((all) => { setJobs(all.slice(0, 5)); if (!all.length) setJob(null); }, () => { setJobs([]); setJob(null); }); }, [forJob]);
-  if (sent) return <><T v="strong" live>{t('contactSent', { n: ticketName(sent.number) })}</T><T>{t('contactNextIn')}</T><Button title={t('cpView')} tone="main" onPress={() => router.replace('/requests')} /></>;
+  if (sent) return <><T v="strong" live>{t('contactSent', { n: ticketName(sent.number) })}</T><T>{t('contactNextIn')}</T><Button title={t('cpView')} tone="main" onPress={() => router.replace({ pathname: '/request/[number]', params: { number: String(sent.number) } })} /></>;
   const send = () => run(async () => setSent(await api<SupportView>('POST', '/support', { ...complaintRequest(locale, { about, jobId: job?.id ?? null, what, want: want! }), email: me?.loginEmail ?? me?.email ?? '', locale, requestKey })));
   const pick = (title: string, on: boolean, go: () => void) => <Button key={title} title={title} tone={on ? 'dark' : 'line'} onPress={go} />;
   return (

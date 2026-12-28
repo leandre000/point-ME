@@ -6,5 +6,6 @@ export function alertHref(a: AlertView): string | null {
   const place = alertPlace(a);
   if (place.to === 'job') return `/app/jobs/${place.id}${place.part ? `#${place.part}` : ''}`;
   if (place.to === 'service') return `/app/new?kind=${place.kind}`;
+  if (place.to === 'request') return `/app/account/requests/${place.number}`;
   return PAGE[place.to];
 }

@@ -10,6 +10,7 @@ function pageOf(path: string, worker: boolean): HelpPage {
   if (path === '/app/new') return 'new';
   if (path.startsWith('/app/jobs/')) return worker ? 'offer' : 'job';
   if (path === '/app/work') return worker ? 'work' : 'findWork';
+  if (path.startsWith('/app/account/requests/')) return 'requests';
   const rest: Record<string, HelpPage> = { '/app/work/profile': 'workerProfile', '/app/alerts': 'alerts', '/app/account': 'account', '/app/account/settings': 'settings', '/app/account/privacy': 'privacy', '/app/account/requests': 'requests' };
   return rest[path] ?? (path.startsWith('/app/people/') ? 'person' : 'client');
 }
