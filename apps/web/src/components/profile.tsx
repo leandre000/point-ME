@@ -69,7 +69,7 @@ export function Report({ id }: { id: string }) {
   if (sent) return <div className="mt-2"><Notice tone="info">{t('pfReported')}</Notice></div>;
   return (
     <details><summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-quiet underline underline-offset-4">{t('pfReport')}</summary>
-      <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/endorsements/${id}/report`, { details }); setSent(true); }); }}>
+      <form method="post" className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', `/endorsements/${id}/report`, { details }); setSent(true); }); }}>
         <label className="grid gap-2 font-medium">{t('pfReportWhy')}<textarea className="field" value={details} onChange={(e) => setDetails(e.target.value)} minLength={5} maxLength={500} required /></label>
         <ErrorNote code={error} /><button className="btn btn-line justify-self-start" disabled={busy}>{t('send')}</button></form></details>
   );

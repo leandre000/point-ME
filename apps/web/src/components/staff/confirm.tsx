@@ -17,7 +17,7 @@ export function Confirm({ label, title, effect, action, onDone, children, calm =
   return <>
     <button type="button" className={`btn justify-self-start ${calm ? 'btn-dark' : 'btn-line text-urgent'}`} onClick={() => box.current?.showModal()}>{label}</button>
     <dialog ref={box} aria-label={title} className="m-auto w-[min(440px,calc(100vw-2rem))] rounded-3xl bg-surface p-6 text-ink backdrop:bg-black/60">
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await action(reason); box.current?.close(); setReason(''); await onDone(); }); }}>
+      <form method="post" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await action(reason); box.current?.close(); setReason(''); await onDone(); }); }}>
         <h2 className="text-2xl">{title}</h2><p>{effect}</p>{children}
         <label className="grid gap-2 font-medium">Reason, for the permanent record<textarea className="field" value={reason} onChange={(e) => setReason(e.target.value)} minLength={5} maxLength={500} required /></label>
         <ErrorNote code={error} />{error === 'SIGN_IN_AGAIN' && <SignInAgain />}
