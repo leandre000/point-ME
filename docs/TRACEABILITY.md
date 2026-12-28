@@ -145,3 +145,5 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-102 | Must | Done | `shared/src/alerts.ts`, `api/src/alerts/alerts.ts`, `web/src/lib/alert-link.ts`, `mobile/src/lib/alert-open.ts` | Shared: where an alert leads. API: marks one alert as read. Browser: client, worker and staff |
 | FR-103 | Should | Done | `web/src/components/help/ask-pim.tsx`, `mobile/src/components/ask-pim.tsx`, `mobile/src/lib/pim.ts` | Browser: ask Pim. Phone: `signin.yaml` |
 | FR-104 | Should | Done | `shared/src/help.ts`, `web/src/components/help/person.tsx`, `mobile/src/app/help.tsx` | Shared: help assistant. Browser: ask Pim. Phone: `signin.yaml` |
+| FR-105 | Should | Done | `api/src/users/earnings.ts`, `web/src/components/progress.tsx`, `mobile/src/components/progress.tsx` | API: earnings. Browser: earnings and level. Phone: `worker.yaml` |
+| FR-106 | Should | Done | `shared/src/domain.ts` `levelSteps`, `firstStep`, the same two components | Shared: levels. Browser: earnings and level. Phone: `worker.yaml` |

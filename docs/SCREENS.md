@@ -26,6 +26,7 @@ Every screen of the website app and the phone app, checked for five states. A st
 | Plan | `/plan` | Status only (FR-46) | Yes | Cannot happen | Yes | "Plan active until" |
 | Google return | `/login/google/done` | `google` | Spinner | Cannot happen | Says it did not finish | Opens the app |
 | Ask Pim | Floating button after signing in, and "Ask a question" on the Help page | `help` | Its code loads on the first tap | Greeting and three questions that fit the page | Opens the Help page | An answer with one button and two more questions |
+| Earned and Your level | Jobs near you on the website, Account in the app | `earnings`, `earnings-start` | Grey shapes | One next step before the first finished job. "No finished job in this time" for an empty period | The reason and Try again | Amount, bars, list and checklist |
 | Talk to a person | Inside Ask Pim | Inside `help` | The button waits | An empty message, the box to send the conversation is off | The text stays, with the reason | The request number and "My requests" |
 | Contact support | `/contact` | `contact` | The form is there at once | Cannot happen | Under the form, with our email address. What was typed stays | "We have your request: PM-0042" and what happens next |
 | My requests | `/app/account/requests` | `requests` | Yes | "You have not written to us yet." | Yes | The new message in the list |

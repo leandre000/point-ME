@@ -206,6 +206,35 @@ test('ask Pim: one button after sign-in, away from forms, fitting questions, and
   await expect(p.getByText('Please help me sign out everywhere.')).toBeVisible();
 });
 
+test('earnings and level: one next step at first, then the money by day, the jobs behind it and a checklist', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const w = await person(browser, '+250788300008', 'Tom Target');
+  await becomeWorker(w);
+  await expect(w.getByRole('heading', { name: 'Your first job starts here' })).toBeVisible();
+  await expect(w.getByText('RWF 0')).toHaveCount(0);
+  await expect(w.getByRole('link', { name: 'Add a photo' })).toHaveAttribute('href', '/app/account/profile');
+  await look(w, 'earnings-start');
+  const me = `(SELECT id FROM users WHERE "loginEmail" = '${mail('8')}')`;
+  const done = (title: string, price: number, days: number) => sql(`INSERT INTO jobs ("clientId", "workerId", category, title, "suggestedPrice", "agreedPrice", urgency, status, area, lat, lng, "completedAt", "expiresAt") VALUES (${me}, ${me}, 'plumbing', '${title}', ${price}, ${price}, 'today', 'completed', 'Kimironko', -1.93781, 30.12624, now() - interval '${days} days', now())`);
+  done('Fix the kitchen tap', 9000, 0); done('Change a shower', 15_000, 3); done('New water tank', 40_000, 20);
+  sql(`UPDATE worker_profiles SET "jobsCompleted" = 3, "ratingSum" = 9, "ratingCount" = 2 WHERE "userId" = ${me}`);
+  try {
+    await w.reload();
+    const card = w.getByRole('region', { name: 'Earned' });
+    await expect(card.getByText('RWF 24,000', { exact: true })).toBeVisible();
+    await expect(card.getByText('Paid to you directly by clients', { exact: false })).toBeVisible();
+    await card.getByRole('button', { name: '30 days' }).click();
+    await expect(card.getByText('RWF 64,000', { exact: true })).toBeVisible();
+    await card.getByRole('button', { name: 'Finished jobs: 3' }).click();
+    await expect(card.getByRole('link', { name: /New water tank/ })).toBeVisible();
+    const level = w.getByRole('region', { name: 'Your level' });
+    await expect(level.getByText('Finished jobs: 3 of 3')).toBeVisible();
+    await expect(level.getByRole('link', { name: 'ID check' })).toBeVisible(); // Still open, so it leads on.
+    await expect(level.getByRole('link', { name: /Rating/ })).toHaveCount(0); // 4.5: done.
+    await look(w, 'earnings');
+  } finally { sql(`DELETE FROM jobs WHERE "workerId" = ${me} AND "clientId" = ${me}`); sql(`DELETE FROM worker_profiles WHERE "userId" = ${me}`); }
+});
+
 test('support: a visitor writes without an account, staff answer, and a member finds the answer', async ({ browser, page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(PHONE);

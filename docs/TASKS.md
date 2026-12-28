@@ -51,8 +51,8 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 1 | No "Ask a question" before signing in. "Contact support" stays | Built |
 | 2 | One floating button "Ask Pim", never in the way | Built |
 | 2 | Panel with greeting, suggestions for the page, and "Talk to a person" | Built |
-| 3 | Card "Earned" with days, periods and the list of finished jobs | Open |
-| 3 | Card "Your level" with a checklist, and one next step when all is zero | Open |
+| 3 | Card "Earned" with days, periods and the list of finished jobs | Built |
+| 3 | Card "Your level" with a checklist, and one next step when all is zero | Built |
 | 4 | "Get verified" page and booking a time and place | Open |
 | 4 | Staff confirm, both are reminded, meeting places set by the super admin | Open |
 | 5 | Profile order, experience, skills, certificates | Open |

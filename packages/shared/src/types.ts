@@ -1,7 +1,7 @@
 import type { CategoryId, PlanId } from './catalog.js';
 import type { JobStatus, TrustLevel } from './domain.js';
 import type { Locale, MessageKey } from './i18n.js';
-import type { AlertType, SpokenLanguage, SupportStatus, SupportTopic } from './schemas.js';
+import type { AlertType, EarningPeriod, SpokenLanguage, SupportStatus, SupportTopic } from './schemas.js';
 import type { Role } from './roles.js';
 import type { VoiceType } from './voice.js';
 
@@ -28,6 +28,8 @@ export interface JobView {
 export interface MessageView { id: string; jobId: string; senderId: string; body: string; createdAt: string }
 /** `phone` was proven by SMS in an earlier version. `contactPhone` is what the person typed for others to call. */
 export interface MeView { photo: string | null; area: string | null; languages: SpokenLanguage[]; mutedAlerts: AlertType[]; id: string; phone: string | null; contactPhone: string | null; loginEmail: string | null; google: boolean; name: string; email: string | null; locale: 'rw' | 'en' | 'fr'; isAdmin: boolean; role?: Role; worker: (PersonView & { skills: CategoryId[]; licences: CategoryId[]; hours: HoursView | null; lat: number; lng: number; radiusKm: number; isAvailable: boolean }) | null; plan: { id: PlanId; endsAt: string } | null; freeJobsLeft: number; needsPlan: boolean; /** Nobody pays for now. Older servers do not send it. */ plansFree?: boolean; week: { jobs: number; earned: number }; unreadAlerts: number }
+/** Money clients paid the worker directly. `bars` are days, or months for "all"; `from` is the first day of each, in Kigali. */
+export interface EarningsView { period: EarningPeriod; earned: number; jobs: number; bars: Array<{ from: string; earned: number }>; list: Array<{ id: string; title: string; category: CategoryId; price: number; finishedAt: string }> }
 export interface AlertView { id: string; key: MessageKey; values: Record<string, string>; jobId: string | null; createdAt: string; read: boolean }
 export interface WorkerNearView extends PersonView { skills: CategoryId[]; lat: number; lng: number }
 export interface ReviewView { id: string; stars: number; comment: string; createdAt: string }

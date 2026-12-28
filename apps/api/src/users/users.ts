@@ -1,10 +1,11 @@
 import { Controller, Delete, Get, HttpCode, Injectable, Param, ParseUUIDPipe, Patch, Post, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
-import { approximate, atLeast, FREE_WORKER_JOBS, getCategory, inServiceArea, knownTo, MAX_SKILLS, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type AdminMatchView, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
+import { approximate, atLeast, earningsSchema, type EarningPeriod, type EarningsView, FREE_WORKER_JOBS, getCategory, inServiceArea, knownTo, MAX_SKILLS, nearbySchema, needsPlan, pushTokenSchema, trustLevel, updateMeSchema, workerProfileSchema, type AdminMatchView, type CategoryId, type MeView, type PersonView, type ProfileView, type WorkerNearView, type WorkerProfileInput } from '@pointme/shared';
 import type { Request } from 'express';
 import { DataSource, In, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
+import { earningsOf } from './earnings.js';
 import { BillingService } from '../billing/billing.js';
 import { callable, CurrentUser, needsContact, SessionId } from '../common/auth.js';
 import { catalogOf } from '../common/catalog.js';
@@ -39,15 +40,17 @@ export class UsersService {
     const sub = await this.billing.active(id);
     const w = u.worker;
     const done = w?.jobsCompleted ?? 0;
-    const week = w ? await this.db.getRepository(Job).createQueryBuilder('j').select('count(*)::int', 'jobs').addSelect('coalesce(sum(j."agreedPrice"), 0)::int', 'earned').where(`j."workerId" = :id AND j.status = 'completed' AND j."completedAt" > now() - interval '7 days'`, { id }).getRawOne<{ jobs: number; earned: number }>() : null;
+    const week = w ? await earningsOf(this.db, id, 'week') : null;
     return {
       id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: atLeast(roleOf(u), 'admin'), role: roleOf(u),
       worker: w ? { ...personView(u), skills: w.skills, licences: w.licences, hours: w.hours, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
       freeJobsLeft: config().PLANS_FREE ? FREE_WORKER_JOBS : Math.max(0, FREE_WORKER_JOBS - done), needsPlan: !config().PLANS_FREE && Boolean(w) && needsPlan(done, sub?.endsAt ?? null), plansFree: config().PLANS_FREE,
-      week: week ?? { jobs: 0, earned: 0 }, unreadAlerts: await this.alerts.unread(id),
+      week: { jobs: week?.jobs ?? 0, earned: week?.earned ?? 0 }, unreadAlerts: await this.alerts.unread(id),
     };
   }
+
+  earnings(id: string, period: EarningPeriod): Promise<EarningsView> { return earningsOf(this.db, id, period); }
 
   async update(user: User, b: Partial<User>): Promise<MeView> {
     if (Object.keys(b).length) await this.users.update(user.id, b);
@@ -165,6 +168,7 @@ export class UsersController {
   constructor(private readonly svc: UsersService, @InjectRepository(PushToken) private readonly tokens: Repository<PushToken>) {}
   @Get('me') me(@CurrentUser() u: User) { return this.svc.me(u.id); }
   @Patch('me') update(@CurrentUser() u: User, @ZBody(updateMeSchema) b: Partial<User>) { return this.svc.update(u, b); }
+  @Get('me/earnings') earnings(@CurrentUser() u: User, @ZQuery(earningsSchema) q: { period: EarningPeriod }) { return this.svc.earnings(u.id, q.period); }
   @Get('me/export') export(@CurrentUser() u: User) { return this.svc.exportData(u.id); }
   @Delete('me') @HttpCode(204) erase(@CurrentUser() u: User) { return this.svc.erase(u); }
   @Put('me/worker') worker(@CurrentUser() u: User, @ZBody(workerProfileSchema) b: WorkerProfileInput, @Req() req: Request) { return this.svc.upsertWorker(u, b, catalogOf(req)); }
