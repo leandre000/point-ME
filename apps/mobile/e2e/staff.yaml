@@ -36,9 +36,7 @@ appId: rw.pointme.app
 - waitForAnimationToEnd
 - tapOn: { below: "Why it is solved, for the record" }
 - inputText: "Phone journey"
-# The keyboard can push the name of the field off the screen. Pressing it closes the keyboard.
-- scrollUntilVisible: { element: "Why it is solved, for the record", direction: UP, visibilityPercentage: 60 }
-- tapOn: "Why it is solved, for the record"
+- pressKey: Enter # Closes the keyboard. Looking for the name of the field did not work: the keyboard pushes it off the screen, and a swipe can pass it.
 - waitForAnimationToEnd
 - scrollUntilVisible: { element: "Mark as solved" }
 - tapOn: "Mark as solved"
