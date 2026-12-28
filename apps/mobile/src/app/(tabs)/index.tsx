@@ -9,7 +9,7 @@ import { JobFilters, type Filters } from '@/components/job-filters';
 import { NearMap, type Around } from '@/components/near-map';
 import { OfferBox } from '@/components/offer-box';
 import { SaveJob } from '@/components/save-job';
-import { Today } from '@/components/today';
+import { Today } from '@/components/staff/today';
 import { Button, Card, Empty, ErrorNote, Heading, JobCard, Notice, Person, PhotoStrip, ServiceTile, Switcher, T, URGENCY, Waiting } from '@/components/ui';
 import { JobVoice } from '@/components/voice';
 import { locate } from '@/lib/device';

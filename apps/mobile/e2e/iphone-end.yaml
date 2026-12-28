@@ -1,7 +1,7 @@
 # iPhone simulator: an alert from outside opens the right page although the app is closed. Then the account is deleted.
 appId: rw.pointme.app
 ---
-- launchApp: { clearState: true, permissions: { all: allow } }
+- launchApp: { clearState: true, clearKeychain: true, permissions: { all: allow } }
 - extendedWaitUntil: { visible: "English", timeout: 120000 }
 - tapOn: "English"
 - extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
