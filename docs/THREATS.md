@@ -63,6 +63,8 @@ Short on purpose. Each row names a real way to harm people or PointMe, what stop
 
 Looked at on 28 December 2026. This is our own look, not the word of an outside expert: the [brief](SECURITY-BRIEF.md) is ready for one.
 
+The first ZAP scan ran the same day. The attack on a copy of the API found nothing of medium risk or higher. The look at the test site found two things, both fixed: a form sent before the script had loaded put the words in the address, and unknown server pages were written by the web framework with weaker rules.
+
 | OWASP Top 10 (2025) | What we do | How it is tested |
 |---|---|---|
 | A01 Broken access control | Every query asks who is calling. A role for every staff route. Staff cannot act as members | A stranger tries every route with an ID, and a new route without that rule fails the build |

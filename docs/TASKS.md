@@ -70,4 +70,7 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 10 | iPhone simulator: the full journey with its own server | Built. A real iPhone is still not tested |
 | 10 | Real phones: lab run prepared, `PHONE-TEST.md` | **Owner**: key for the lab, and 15 minutes with your phone (B7) |
 | 10 | OWASP lists, ZAP scan, page to report a problem, brief for an expert | Built. An outside expert has not looked yet |
-| 11 | Payment cases, Dependabot, full journey, documents, "go" or "not yet" | Open |
+| 11 | Ten payment cases against a stand-in for MTN, and MTN's test numbers by hand | Built |
+| 11 | Dependabot: four of five updates taken, one refused because of its licence (D135) | Built |
+| 11 | Full journey as client, worker, endorser and staff, in three languages and three themes | Built |
+| 11 | Documents, and "go" or "not yet" | Built. The answer is "not yet": see `LAUNCH.md` |
