@@ -19,8 +19,8 @@ What would make PointMe stronger, in the order I would do it. The first table is
 | Idea | What it takes | Cost |
 |---|---|---|
 | Real email codes | Done, with Brevo | Free up to 300 a day |
-| MTN MoMo for worker plans | Merchant account (B2) | MTN's fees |
-| Push alerts while the app is closed | Free Expo and Firebase accounts (B4) | Free |
+| MTN MoMo for worker plans | Built and tested in MTN's sandbox. Real money needs a merchant account (B2) | MTN's fees |
+| Push alerts while the app is closed | Built. Needs your free Expo and Firebase keys (B4) | Free |
 | A Kinyarwanda speaker reads every text | A few evenings with `docs/kinyarwanda-review.csv` (B6) | Free or small |
 | 20 checked workers in one neighbourhood first | Meeting them, checking IDs | Time |
 
@@ -34,7 +34,7 @@ The last one matters most. An app with nobody nearby loses people on the first t
 | Before and after photos on a worker's page, with the client's consent | Shows real work better than words | Medium |
 | 7-day promise: the worker returns free if the same problem comes back | Answers the main fear about informal work. Needs clear rules first. | Medium, plus terms |
 | Business accounts for landlords, hotels and offices | They have repairs every week | Large |
-| Invite a friend, get a free week of the worker plan | Cheap growth on the worker side | Small |
+| Invite a friend, earn points for free plan days | Built, and off until you approve the cost (Staff, Invites) | Switch it on |
 | WhatsApp alerts | Most people in Kigali read WhatsApp first. Meta charges for messages. | Medium |
 | A worker's own calendar | Stops double bookings | Medium |
 

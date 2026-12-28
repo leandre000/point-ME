@@ -3,19 +3,19 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, AppState, Linking, Switch, View } from 'react-native';
-import { Appearance } from '@/components/appearance';
+import { THEME_NAME } from './display';
 import { WaysIn } from '@/components/sign-in';
-import { Button, Card, Chip, ErrorNote, Form, Notice, T, Waiting } from '@/components/ui';
+import { Button, Card, Chip, ErrorNote, Form, Notice, Row, T, Waiting } from '@/components/ui';
 import { api } from '@/lib/api';
 import { enablePush, pushState } from '@/lib/device';
 import { useAction, useApi } from '@/lib/hooks';
-import { useColors } from '@/lib/look';
+import { useColors, useLook } from '@/lib/look';
 import { useSession } from '@/lib/session';
 
 const LABEL: Record<AlertType, MessageKey> = { jobs: 'alertsJobs', offers: 'alertsOffers', messages: 'alertsMessages', reminders: 'alertsReminders' };
 
 export default function Settings() {
-  const c = useColors();
+  const { c, theme } = useLook();
   const router = useRouter();
   const { me, setMe, t, locale, setLocale } = useSession();
   const { busy, error, run } = useAction();
@@ -23,8 +23,7 @@ export default function Settings() {
   const muted = me.mutedAlerts ?? [];
   return (
     <Form contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 60 }}><T v="title">{t('settings')}</T><ErrorNote code={error} />
-      <Card style={{ gap: 12 }}><T v="h2">{t('language')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{LOCALES.map((l) => <Chip key={l} label={LOCALE_NAMES[l]} on={locale === l} onPress={() => void run(async () => { setMe(await api<MeView>('PATCH', '/me', { locale: l })); setLocale(l); })} />)}</View></Card>
-      <Appearance />
+      <Card style={{ gap: 12 }}><T v="h2">{t('accountPrefs')}</T><T v="strong">{t('language')}</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{LOCALES.map((l) => <Chip key={l} label={LOCALE_NAMES[l]} on={locale === l} onPress={() => void run(async () => { setMe(await api<MeView>('PATCH', '/me', { locale: l })); setLocale(l); })} />)}</View><View style={{ marginHorizontal: -space.md, marginBottom: -space.md }}><Row icon="design" label={t('display')} hint={t(THEME_NAME[theme])} onPress={() => router.push('/display')} /></View></Card>
       <Card style={{ gap: space.sm }}><T v="h2">{t('phoneAlerts')}</T><T v="small">{t('phoneAlertsHint')}</T><AlertsHere />
         {ALERT_TYPES.map((a) => <View key={a} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.md }}><T style={{ flex: 1 }}>{t(LABEL[a])}</T><Switch accessibilityLabel={t(LABEL[a])} value={!muted.includes(a)} disabled={busy} trackColor={{ false: c.edge, true: c.accent }} thumbColor={c.surface} onValueChange={(on) => void run(async () => setMe(await api<MeView>('PATCH', '/me', { mutedAlerts: on ? muted.filter((x) => x !== a) : [...muted, a] })))} /></View>)}</Card>
       <WaysIn me={me} />

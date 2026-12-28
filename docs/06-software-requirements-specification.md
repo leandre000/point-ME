@@ -204,6 +204,17 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-131 | A tap on an alert opens the right page with the app open, behind, closed and on a locked phone | Must | Tested on an Android emulator with alerts the phone shows itself. The way through Firebase needs the owner (B4) |
 | FR-132 | The app asks for permission only after posting a job, becoming a worker or pressing "Turn on alerts" | Must | Built. Seen in the code, needs a real phone (B4) |
 | FR-133 | A public page and `/.well-known/security.txt` say how to report a security problem | Must | Tested |
+| FR-134 | Every payment case (refused, cancelled, slow, silent, twice, app closed, early, plan ended, free days) ends in the right state, and a plan starts only when the provider says paid | Must | Tested against a stand-in for MTN. The approved case also in MTN's sandbox |
+| FR-135 | A worker who lacks a needed check sees which one and where to go, before writing an offer | Must | Tested |
+| FR-136 | What is typed in a form never goes into the web address | Must | Tested without scripts |
+| FR-137 | A theme (White, Dark, Green) is chosen under Settings, Display, and changes the colours at once, without the server, in every open page | Must | Tested offline and on a slow line |
+| FR-138 | Every page after signing in belongs to one marked tab, has a title and a way back, and signing out asks first | Must | Every page and link tested at five widths and with double text |
+| FR-139 | A complaint to Pim gets a kind reply and three questions: which job, what happened, what would help. It goes to our team only when the person agrees, and gives a request number. Pim never promises money back or takes sides | Must | Tested |
+| FR-140 | My requests shows number, topic, status, date and "New answer", never the messages. Each request has its own page by number, only for its owner. People search by number, filter, and cancel an open request after confirming. Staff see it as cancelled and cannot open it again | Must | Tested |
+| FR-141 | People join with Google, or with email, a password and a code. They sign in with a password, Google or a code, choose a new password when they forget it, and add or change one in Settings. A changed password signs out other devices and sends an email. A super admin also gives a password of at least 14 characters to open the staff pages, and a code on a new device | Must | Tested |
+| FR-142 | PointMe Gold is optional: RWF 10,000 for 30 days, one month at a time, paid with Mobile Money on the website only, never renewed by itself. It shows the exact result before paying and loses no paid day of a plan. A reminder comes 3 days before the end | Must | Tested |
+| FR-143 | Gold gives a badge that says it is paid, quicker support after safety problems, and for workers a plan and job alerts 5 minutes earlier. Jobs for right now and safety jobs reach everyone at once. It never changes ratings, levels or the ID check | Must | Tested |
+| FR-144 | The super admin sees members and income, sets the price for new payments and switches Gold on or off, with a reason that is recorded. Nobody can mark a payment as paid | Must | Tested |
 
 ## 4. Quality requirements
 

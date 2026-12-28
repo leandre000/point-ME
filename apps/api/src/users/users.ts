@@ -13,7 +13,9 @@ import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
 import { ADMINS, asRole, keepOneSuperAdmin, roleOf, MEMBER_SQL } from '../common/roles.js';
 import { config } from '../config.js';
-import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PointEntry, PushToken, RefreshToken, Review, SavedJob, SavedWorker, ServiceWait, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
+import { goldUntil } from '../common/gold.js';
+import { GoldService } from '../billing/gold.js';
+import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, GoldMonth, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Password, Payment, PointEntry, PushToken, RefreshToken, Review, SavedJob, SavedWorker, ServiceWait, StaffDevice, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
 import { partsOf } from '../profiles/parts.js';
 import { apart } from './blocks.js';
@@ -23,7 +25,7 @@ export function personView(u: User): PersonView {
   const w = u.worker;
   const ratingAvg = w?.ratingCount ? Math.round((w.ratingSum / w.ratingCount) * 10) / 10 : 0;
   const base = { ratingAvg, ratingCount: w?.ratingCount ?? 0, jobsCompleted: w?.jobsCompleted ?? 0, idVerified: Boolean(w?.idVerifiedAt) };
-  return { id: u.id, photo: u.photoId, name: u.name || 'New member', headline: w?.headline ?? null, ...base, trustLevel: trustLevel(base) };
+  return { id: u.id, photo: u.photoId, name: u.name || 'New member', gold: goldUntil(u) !== null, headline: w?.headline ?? null, ...base, trustLevel: trustLevel(base) };
 }
 
 /** Straight-line distance in km. Swap for PostGIS when one query scans more than about 50,000 rows. */
@@ -38,7 +40,7 @@ const SEARCH_KM = 15;
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly alerts: AlertsService, private readonly storage: StorageService, private readonly waits: WaitsService, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>) {}
+  constructor(private readonly db: DataSource, private readonly billing: BillingService, private readonly gold: GoldService, private readonly alerts: AlertsService, private readonly storage: StorageService, private readonly waits: WaitsService, @InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(WorkerProfile) private readonly workers: Repository<WorkerProfile>) {}
 
   async me(id: string): Promise<MeView> {
     const u = await this.users.findOneOrFail({ where: { id }, relations: { worker: true } });
@@ -47,9 +49,10 @@ export class UsersService {
     const done = w?.jobsCompleted ?? 0;
     const week = w ? await earningsOf(this.db, id, 'week') : null;
     return {
-      id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, name: u.name, email: u.email, locale: u.locale, isAdmin: atLeast(roleOf(u), 'admin'), role: roleOf(u),
+      id, photo: u.photoId, area: u.area, languages: u.languages, mutedAlerts: u.mutedAlerts, phone: u.phone, contactPhone: callable(u), loginEmail: u.loginEmail, google: u.googleId !== null, hasPassword: await this.db.getRepository(Password).existsBy({ userId: id }), name: u.name, email: u.email, locale: u.locale, isAdmin: atLeast(roleOf(u), 'admin'), role: roleOf(u),
       invites: roleOf(u) === 'member' && await this.db.getRepository(InviteRule).existsBy({ on: true }),
       worker: w ? { ...personView(u), skills: w.skills, licences: w.licences, hours: w.hours, lat: w.lat, lng: w.lng, radiusKm: w.radiusKm, isAvailable: w.isAvailable } : null,
+      gold: goldUntil(u) && { endsAt: u.goldEndsAt!.toISOString() }, goldOpen: roleOf(u) === 'member' && (await this.gold.rules()).on,
       plan: sub ? { id: sub.plan, endsAt: sub.endsAt.toISOString() } : null,
       freeJobsLeft: config().PLANS_FREE ? FREE_WORKER_JOBS : Math.max(0, FREE_WORKER_JOBS - done), needsPlan: !config().PLANS_FREE && Boolean(w) && needsPlan(done, sub?.endsAt ?? null), plansFree: config().PLANS_FREE,
       week: { jobs: week?.jobs ?? 0, earned: week?.earned ?? 0 }, unreadAlerts: await this.alerts.unread(id),
@@ -135,13 +138,13 @@ export class UsersService {
 
   /** Data access right: everything we hold that the person gave us. */
   async exportData(id: string) {
-    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers, blocked, requests, idChecks, parts, written, invites, points, keptJobs] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
+    const [me, jobs, work, offers, messages, reviews, payments, savedWorkers, blocked, requests, idChecks, parts, written, invites, points, keptJobs, goldMonths] = await Promise.all([this.me(id), this.db.getRepository(Job).findBy({ clientId: id }),
       // The client's exact place belongs to the client, so a worker's copy leaves it out.
       this.db.getRepository(Job).find({ where: { workerId: id }, select: { id: true, title: true, category: true, area: true, status: true, agreedPrice: true, createdAt: true, completedAt: true } }), this.db.getRepository(Offer).findBy({ workerId: id }), this.db.getRepository(Message).findBy({ senderId: id }), this.db.getRepository(Review).findBy({ authorId: id }), this.db.getRepository(Payment).findBy({ userId: id }), this.saved(id), this.db.getRepository(Block).find({ where: { blockerId: id }, relations: { blocked: true } }), this.db.getRepository(SupportTicket).find({ where: { userId: id }, relations: { messages: true }, order: { createdAt: 'ASC', messages: { createdAt: 'ASC' } } }), this.db.getRepository(IdCheck).find({ where: { userId: id }, select: { status: true, wantedAt: true, wish: true, place: true, meetAt: true, createdAt: true }, order: { createdAt: 'ASC' } }), partsOf(this.db, id, true), this.db.getRepository(Endorsement).find({ where: { authorId: id }, select: { relation: true, skills: true, note: true, createdAt: true } }),
       // How many and how far, not who: a name belongs to that person.
       this.db.getRepository(Invite).find({ where: { inviterId: id }, select: { state: true, createdAt: true, decidedAt: true } }), this.db.getRepository(PointEntry).find({ where: { userId: id }, select: { points: true, kind: true, days: true, createdAt: true } }),
-      this.db.getRepository(SavedJob).find({ where: { userId: id }, relations: { job: true } })]);
-    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, savedWorkers: savedWorkers.map((p) => p.name), savedJobs: keptJobs.map((k) => k.job.title), blocked: blocked.map((b) => b.blocked.name), idChecks, profile: parts, endorsementsWritten: written, invites, points, requests: requests.map((x) => ({ number: x.number, topic: x.topic, email: x.email, status: x.status, createdAt: x.createdAt, messages: x.messages.filter((m) => !m.private).map((m) => ({ from: m.staffId ? 'PointMe' : 'me', body: m.body, createdAt: m.createdAt })) })) };
+      this.db.getRepository(SavedJob).find({ where: { userId: id }, relations: { job: true } }), this.db.getRepository(GoldMonth).find({ where: { userId: id }, order: { createdAt: 'ASC' } })]);
+    return { exportedAt: new Date(), me, jobs, work, offers, messages, reviews, payments, goldMonths, savedWorkers: savedWorkers.map((p) => p.name), savedJobs: keptJobs.map((k) => k.job.title), blocked: blocked.map((b) => b.blocked.name), idChecks, profile: parts, endorsementsWritten: written, invites, points, requests: requests.map((x) => ({ number: x.number, topic: x.topic, email: x.email, status: x.status, createdAt: x.createdAt, messages: x.messages.filter((m) => !m.private).map((m) => ({ from: m.staffId ? 'PointMe' : 'me', body: m.body, createdAt: m.createdAt })) })) };
   }
 
   /** Erasure right: identity is removed; job and payment records stay without a name for accounting and safety. */
@@ -188,10 +191,12 @@ export class UsersService {
       if (faces.length) await tx.delete(UserPhoto, faces.map((f) => f.id));
       await this.storage.remove(tx, faces, 'faces');
       await tx.delete(RefreshToken, { userId: user.id });
+      await tx.delete(Password, { userId: user.id });
+      await tx.delete(StaffDevice, { userId: user.id });
       await tx.delete(PushToken, { userId: user.id });
       await tx.delete(WorkerProfile, { userId: user.id });
       await tx.delete(OtpCode, { phone: In([user.phone, user.loginEmail].filter((v) => v !== null)) });
-      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, area: null, languages: [], photoId: null, email: null, loginEmail: null, googleId: null, inviteCode: null, ...asRole('member'), deletedAt: new Date() });
+      await tx.update(User, user.id, { phone: `x${user.id.slice(0, 18)}`, name: 'Deleted member', contactPhone: null, area: null, languages: [], photoId: null, email: null, loginEmail: null, googleId: null, inviteCode: null, goldEndsAt: null, ...asRole('member'), deletedAt: new Date() });
       await tx.insert(AuditLog, { actorId: user.id, action: 'account.erased', targetId: user.id, data: {} });
     });
     this.storage.sweepSoon();

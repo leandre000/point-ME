@@ -1,12 +1,12 @@
 import type { AlertView, PlaceView, StaffCheckView, VerificationView } from '@pointme/shared';
 import { describe, expect, it } from 'vitest';
 import { ChecksService } from '../src/checks/checks.js';
-import { api, app, as, db, login, pushed, useServer, worker, type Actor } from './kit.js';
+import { api, app, as, db, login, openStaffPages, pushed, useServer, worker, type Actor } from './kit.js';
 
 useServer();
 
 const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
-const withRole = async (role: 'admin' | 'super', name: string) => { const p = await login(name); await db.query(`UPDATE users SET role = $2, "isAdmin" = true WHERE id = $1`, [p.id, role]); return p; };
+const withRole = async (role: 'admin' | 'super', name: string) => { const p = await login(name); await db.query(`UPDATE users SET role = $2, "isAdmin" = true WHERE id = $1`, [p.id, role]); await openStaffPages(p.id); return p; };
 const mine = async (w: Actor) => (await w.get('/me/verification').expect(200)).body as VerificationView;
 const alertsOf = async (p: Actor) => ((await p.get('/alerts').expect(200)).body as AlertView[]).map((a) => a.key);
 const why = { reason: 'A new place' };

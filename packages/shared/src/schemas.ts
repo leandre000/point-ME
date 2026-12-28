@@ -1,3 +1,4 @@
+import { PASSWORD_MAX } from './password.js';
 import { GIVEN_ROLES } from './roles.js';
 import { z } from 'zod';
 import { CATEGORY_IDS, MAX_SKILLS } from './catalog.js';
@@ -19,6 +20,19 @@ const contact = { phone: phoneSchema.optional(), email: emailSchema.optional() }
 const one = (c: { phone?: string; email?: string }) => (c.phone === undefined) !== (c.email === undefined);
 const locale = z.enum(['rw', 'en', 'fr']).optional();
 export const requestOtpSchema = z.object({ ...contact, /** The language of the email. */ locale }).refine(one, { path: ['phone'], message: 'Give a phone number or an email address' });
+/** Checked by `passwordProblem` when it is new. When signing in, any text is only right or wrong. */
+const anyPassword = z.string().min(1).max(PASSWORD_MAX);
+const sixDigits = z.string().regex(/^\d{6}$/);
+export const passwordSignInSchema = z.object({ email: emailSchema, password: anyPassword });
+export type PasswordSignIn = z.infer<typeof passwordSignInSchema>;
+/** A new account and a forgotten password take the same road: the code proves the address, then the password is kept. */
+export const passwordSetSchema = z.object({ email: emailSchema, code: sixDigits, password: anyPassword });
+export type PasswordSet = z.infer<typeof passwordSetSchema>;
+export const myPasswordSchema = z.object({ code: sixDigits, password: anyPassword });
+export type MyPassword = z.infer<typeof myPasswordSchema>;
+/** `device` is what the server gave this phone or browser the first time. */
+export const staffDoorSchema = z.object({ password: anyPassword, /** Choose this password, new or instead of a forgotten one. The code proves the address. */ set: z.boolean().optional(), code: sixDigits.optional(), device: z.string().max(100).optional() });
+export type StaffDoorInput = z.infer<typeof staffDoorSchema>;
 export const verifyOtpSchema = z.object({ ...contact, code: z.string().regex(/^\d{6}$/) }).refine(one, { path: ['phone'], message: 'Give a phone number or an email address' });
 /** The app or website keeps the verifier and sends only its fingerprint first, so a stolen code is useless. */
 export const googleStartSchema = z.object({ challenge: z.string().regex(/^[\w-]{43}$/), to: z.enum(['web', 'app']) });
@@ -117,6 +131,10 @@ export const reviewSchema = z.object({ stars: z.number().int().min(1).max(5), co
 export const REPORT_REASONS = ['safety', 'identity', 'no_show', 'price', 'other'] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export const reportSchema = z.object({ jobId: z.uuid(), reason: z.enum(REPORT_REASONS), details: z.string().trim().max(1000).default('') });
+/** The amount the person saw. The server refuses when it is not today's price. */
+export const goldCheckoutSchema = z.object({ amount: z.number().int().positive() });
+export const goldRulesSchema = z.object({ on: z.boolean(), price: z.number().int().min(1000).max(200_000), reason: plainText(500, 5) });
+export type GoldRulesInput = z.infer<typeof goldRulesSchema>;
 export const checkoutSchema = z.object({ plan: z.enum(['weekly', 'monthly']) });
 /** Words, a kind of work, or both. Someone who records a voice note may only choose the kind of work. */
 export const askHelpSchema = z.object({ text: z.string().trim().min(3).max(200) });
@@ -155,9 +173,11 @@ export const findJobsSchema = z.object({ ...table(['new', 'old', 'price']), stat
 export type FindJobs = z.infer<typeof findJobsSchema>;
 export const findPaymentsSchema = z.object({ ...table(['new', 'old', 'amount']), status: z.enum(['pending', 'paid', 'failed']).optional() });
 export type FindPayments = z.infer<typeof findPaymentsSchema>;
+export const findGoldSchema = z.object({ ...table(['new', 'old', 'ends']), state: z.enum(['now', 'pending', 'paid', 'failed']).optional() });
+export type FindGold = z.infer<typeof findGoldSchema>;
 export const findInvitesSchema = z.object({ ...table(['new', 'old']), state: z.enum(['joined', 'checking', 'done', 'over', 'refused']).optional() });
 export type FindInvites = z.infer<typeof findInvitesSchema>;
-export const findTicketsSchema = z.object({ ...table(['new']), status: z.enum(SUPPORT_STATUSES).default('new') });
+export const findTicketsSchema = z.object({ ...table(['new']), status: z.enum([...SUPPORT_STATUSES, 'cancelled']).default('new') });
 export type FindTickets = z.infer<typeof findTicketsSchema>;
 export const findAuditSchema = z.object({ ...table(['new', 'old']), /** Used by the page of the release before. */ before: z.iso.datetime().optional() });
 export type FindAudit = z.infer<typeof findAuditSchema>;

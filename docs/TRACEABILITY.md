@@ -174,3 +174,14 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-131 | Must | Partly | `mobile/src/app/_layout.tsx`, `alert-open.ts` | Phone: `alerts.yaml`, `iphone-end.yaml`. Not on a real phone (B4) |
 | FR-132 | Must | Built | `mobile/src/lib/device.ts`, `settings.tsx` | Needs a real phone (B4) |
 | FR-133 | Must | Done | `web/src/app/security`, `web/src/app/.well-known` | Browser: public pages |
+| FR-134 | Must | Done | `api/src/billing/billing.ts`, `PaymentGateway` in `integrations.ts` | API: payments |
+| FR-135 | Must | Done | `web/src/components/offer-form.tsx`, `mobile/src/components/offer-box.tsx` | Browser: get verified |
+| FR-136 | Must | Done | Every `<form>` in `apps/web` | Browser: public pages |
+| FR-137 | Must | Done | `web/src/lib/theme.tsx`, `web/src/components/theme-list.tsx`, `mobile/src/app/display.tsx`, `shared/src/themes.ts` | Unit: contrast of every pair. Browser: "theme". Phone: `signin.yaml` |
+| FR-138 | Must | Done | `web/src/components/top-bar.tsx`, `web/src/lib/tabs.ts`, `web/src/components/leave.tsx`, `mobile/src/components/tab-bar.tsx` | Browser: "navigation". Phone: `worker.yaml`, `iphone-worker.yaml` |
+| FR-139 | Must | Done | `shared/src/complaint.ts`, `shared/src/help-rules.ts`, `web/src/components/help/complaint.tsx`, `mobile/src/components/complaint.tsx` | Shared: help assistant, `test/pim-questions.ts`. Browser: ask Pim |
+| FR-140 | Must | Done | `api/src/support/support.ts`, `shared/src/support.ts`, `web/src/app/app/account/requests/`, `mobile/src/app/requests.tsx`, `mobile/src/app/request/[number].tsx` | API: shows a request by its number to its owner only. Shared: my requests. Browser: support |
+| FR-141 | Must | Done | `api/src/auth/passwords.ts`, `api/src/auth/staff-door.ts`, `shared/src/password.ts`, `web/src/components/password.tsx`, `web/src/components/staff/door.tsx`, `mobile/src/components/password.tsx`, `mobile/src/components/staff/door.tsx` | API: passwords. Shared: passwords. Browser: passwords, staff actions |
+| FR-142 | Must | Done | `api/src/billing/gold.ts`, `web/src/app/gold`, `mobile/src/app/(tabs)/profile.tsx` | API: gold. Browser: Gold |
+| FR-143 | Must | Done | `tellOthers` in `api/src/jobs/jobs.ts`, `shared/src/gold.ts`, `GoldBadge` in both `components/ui.tsx`, `api/src/support/support.ts` | API: gold. Shared: gold, themes |
+| FR-144 | Must | Done | `api/src/billing/gold.ts`, `web/src/app/admin/gold` | API: gold, roles. Browser: Gold |

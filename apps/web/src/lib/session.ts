@@ -15,6 +15,10 @@ export async function saveSession(t: Tokens) {
 export const visitor = (h: Headers) => ({ 'user-agent': h.get('user-agent') ?? '', 'x-pm-client-ip': h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '', 'x-pm-proxy': process.env.WEB_PROXY_SECRET ?? '' });
 export const post = (path: string, body: unknown, h: Headers) => fetch(`${API_URL}/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...visitor(h) }, body: JSON.stringify(body), cache: 'no-store' });
 
+/** What the server knows a super admin's browser by. It stays after signing out, and opens nothing without the password. */
+export const STAFF_COOKIE = 'pm_staff';
+export const staffCookie = { ...base, sameSite: 'strict', path: '/api', maxAge: 180 * 24 * 3600 } as const;
+
 /** Lives while someone is on Google's page. Only the browser that started can finish. */
 export const GOOGLE_COOKIE = 'pm_google';
 export const googleCookie = { ...base, maxAge: 600 };

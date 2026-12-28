@@ -12,10 +12,16 @@ import { Payment, Subscription, User } from '../db/entities.js';
 import { EmailBudget } from '../integrations/email-budget.js';
 import { EmailService, PaymentGateway } from '../integrations/integrations.js';
 
+/** When this person can no longer send offers without paying again. Gold holds a plan, so its months count too. Null: no plan now. */
+export async function planEnd(tx: EntityManager, userId: string): Promise<Date | null> {
+  const sub = await tx.findOne(Subscription, { where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } });
+  const gold = (await tx.findOneOrFail(User, { where: { id: userId }, select: { id: true, goldEndsAt: true } })).goldEndsAt;
+  const ends = [sub?.endsAt, gold].filter((d) => d && d > new Date()) as Date[];
+  return ends.toSorted((a, b) => b.getTime() - a.getTime())[0] ?? null;
+}
 /** Adds days behind the ones that are left: paying early adds time, it never wastes it. The caller holds the lock on the person. */
 export async function addDays(tx: EntityManager, userId: string, plan: PlanId, days: number, sourceId: string): Promise<Date> {
-  const current = await tx.findOne(Subscription, { where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } });
-  const startsAt = current?.endsAt ?? new Date();
+  const startsAt = await planEnd(tx, userId) ?? new Date();
   const endsAt = new Date(startsAt.getTime() + days * 86_400_000);
   await tx.insert(Subscription, { userId, plan, paymentId: sourceId, startsAt, endsAt });
   return endsAt;
@@ -25,8 +31,10 @@ export async function addDays(tx: EntityManager, userId: string, plan: PlanId, d
 export class BillingService {
   constructor(private readonly db: DataSource, private readonly gateway: PaymentGateway, private readonly email: EmailService, private readonly budget: EmailBudget, @InjectRepository(Subscription) private readonly subs: Repository<Subscription>, @InjectRepository(Payment) private readonly payments: Repository<Payment>) {}
 
-  active(userId: string): Promise<Subscription | null> {
-    return this.subs.findOne({ where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } });
+  /** The plan that ends last. For older apps a month of Gold is a monthly plan. */
+  async active(userId: string): Promise<{ plan: PlanId; endsAt: Date } | null> {
+    const [sub, endsAt] = await Promise.all([this.subs.findOne({ where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } }), planEnd(this.db.manager, userId)]);
+    return endsAt && { plan: sub?.plan ?? 'monthly', endsAt };
   }
 
   /** Asked before a NEW offer only. Jobs already matched can always be finished. */
@@ -63,10 +71,10 @@ export class BillingService {
       // Lock the person, not just the payment, so two different payments still stack instead of overlapping.
       await tx.findOneOrFail(User, { where: { id: userId }, lock: { mode: 'pessimistic_write' } });
       const payment = await tx.findOneByOrFail(Payment, { id });
-      const current = await tx.findOne(Subscription, { where: { userId, endsAt: MoreThan(new Date()) }, order: { endsAt: 'DESC' } });
-      if (payment.status !== 'pending' || state === 'pending') return { status: payment.status, endsAt: current?.endsAt ?? null };
+      const current = await planEnd(tx, userId);
+      if (payment.status !== 'pending' || state === 'pending') return { status: payment.status, endsAt: current };
       await tx.update(Payment, id, { status: state });
-      if (state === 'failed') return { status: 'failed', endsAt: current?.endsAt ?? null };
+      if (state === 'failed') return { status: 'failed', endsAt: current };
       return { status: 'paid', endsAt: await addDays(tx, userId, payment.plan, PLANS[payment.plan].days, id), granted: true };
     });
     if ('granted' in result && email) void this.budget.count().then(() => this.email.send(email, 'Your PointMe receipt', `We received ${formatRwf(known.amount)} for your ${PLANS[known.plan].name} plan. It is active until ${result.endsAt?.toDateString()}. Reference: ${id}`)).catch(() => undefined);

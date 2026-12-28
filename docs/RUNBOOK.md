@@ -75,6 +75,19 @@ From then on that account only does staff work. It cannot post jobs, send offers
 
 The super admin is the address in `SUPER_ADMIN_EMAIL` on the server. It gets the role the next time it signs in by email code or Google. If you change the setting, the old super admin keeps the role until the new one takes it away.
 
+## The super admin's password
+
+Opening the staff pages asks for a password of at least 14 characters, also after Google. It stays open for 8 hours. A new phone or browser also needs a code by email, and an email reports it.
+
+| What happened | What to do |
+|---|---|
+| Forgot the password | On the door of the staff pages press **Forgot password?**, choose a new one and enter the code from your email. Every other device is signed out |
+| An email reports a device that was not you | Do the same at once. Then change the password of your mailbox, and read Admin, Activity log for `staff.device` |
+| Lost the mailbox | Set `SUPER_ADMIN_EMAIL` in Render to an address you own and restart. Sign in with it once: it becomes super admin. Then take the role away from the old account under People |
+| Codes do not arrive | Check Brevo, see "We could not send the email" below. A known browser needs only the password |
+
+Never put a password in the database by hand, and never send one in a chat or an email.
+
 ## Common failures
 
 | What you see | Cause | Fix |

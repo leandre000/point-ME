@@ -13,7 +13,7 @@ import { RealtimeGateway } from '../realtime/realtime.js';
 
 const TYPE: Partial<Record<MessageKey, AlertType>> = { alertNewJob: 'jobs', alertServiceHere: 'jobs', alertNewOffer: 'offers', alertMessage: 'messages', alertReminder: 'reminders' };
 /** Alerts that came after an app version. An app that has no text for an alert would stop on it. */
-const tooNew = (version: number): MessageKey[] => [...(version < 2 ? ['alertServiceHere', 'alertLicence'] as const : []), ...(version < 3 ? ['alertReminder'] as const : []), ...(version < 4 ? ['alertSupport'] as const : []), ...(version < 5 ? ['alertCheckAsked', 'alertCheckBooked', 'alertCheckCancelled', 'alertCheckDropped', 'alertCheckSoon', 'alertCheckSoonStaff'] as const : []), ...(version < 6 ? ['alertEndorsed', 'alertEndorseReport'] as const : []), ...(version < 7 ? ['alertInviteDone', 'alertInviteOver', 'alertInviteRefused', 'alertDaysGift'] as const : [])];
+const tooNew = (version: number): MessageKey[] => [...(version < 2 ? ['alertServiceHere', 'alertLicence'] as const : []), ...(version < 3 ? ['alertReminder'] as const : []), ...(version < 4 ? ['alertSupport'] as const : []), ...(version < 5 ? ['alertCheckAsked', 'alertCheckBooked', 'alertCheckCancelled', 'alertCheckDropped', 'alertCheckSoon', 'alertCheckSoonStaff'] as const : []), ...(version < 6 ? ['alertEndorsed', 'alertEndorseReport'] as const : []), ...(version < 7 ? ['alertInviteDone', 'alertInviteOver', 'alertInviteRefused', 'alertDaysGift'] as const : []), ...(version < 8 ? ['alertGoldEnds'] as const : [])];
 
 /** Stored first, then sent. A phone that misses the push still finds the alert in the app. */
 @Injectable()
@@ -27,7 +27,7 @@ export class AlertsService {
     for (const id of userIds) this.live.toUser(id, 'alert', { jobId });
     const devices = await this.tokens.find({ where: { userId: In(userIds) }, relations: { user: true } });
     // Enough to open the right page and mark this alert as read. Older apps only look at the job.
-    const data: Record<string, string> = { key, ...(jobId ? { jobId } : {}), ...(values['kind'] ? { kind: values['kind'] } : {}) };
+    const data: Record<string, string> = { key, ...(jobId ? { jobId } : {}), ...(values['kind'] ? { kind: values['kind'] } : {}), ...(key === 'alertSupport' && values['n'] ? { n: values['n'] } : {}) };
     // A silenced kind still waits in the app. Only the phone stays quiet.
     const type = TYPE[key];
     const loud = devices.filter((d) => !type || !d.user.mutedAlerts.includes(type));

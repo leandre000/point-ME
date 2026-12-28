@@ -40,18 +40,18 @@ export const GROUPS: ReadonlyArray<{ id: GroupId; label: Label }> = [
 ];
 
 /** Apps send the version they know. An older app gets "Something else" for a service that came later. */
-export const CATALOG_VERSION = 7; // 3 to 7 add no service, only new alerts: the reminder, support, ID checks, endorsements and invites.
+export const CATALOG_VERSION = 8; // 3 to 8 add no service, only new alerts: the reminder, support, ID checks, endorsements, invites and the end of Gold.
 export const CATALOG_HEADER = 'x-pm-catalog';
 
 export const CATEGORIES: readonly Category[] = [
-  { id: 'plumbing', group: 'repairs', needs: 'id', common: true, since: 1, label: { en: 'Plumbing', rw: 'Gusana amazi', fr: 'Plomberie' }, keywords: ['pipe', 'leak', 'tap', 'toilet', 'sink', 'drain', 'water', 'shower', 'plumber', 'amazi', 'robine', 'umuyoboro', 'fuite', 'robinet', 'tuyau', 'plombier'] },
+  { id: 'plumbing', group: 'repairs', needs: 'id', common: true, since: 1, label: { en: 'Plumbing', rw: 'Gusana amazi', fr: 'Plomberie' }, keywords: ['pipe', 'leak', 'tap', 'toilet', 'sink', 'drain', 'water', 'shower', 'plumber', 'amazi', 'robine', 'umuyoboro', 'umusarane', 'ubwiherero', 'fuite', 'robinet', 'tuyau', 'plombier'] },
   { id: 'electrical', group: 'repairs', needs: 'licence', common: true, since: 1, label: { en: 'Electrical', rw: 'Gukora amashanyarazi', fr: 'Électricité' }, keywords: ['socket', 'light', 'wire', 'wiring', 'power', 'switch', 'breaker', 'electric', 'electrician', 'amashanyarazi', 'umuriro', 'itara', 'prise', 'lampe', 'courant', 'électricien'] },
   { id: 'painting', group: 'repairs', needs: 'open', common: true, since: 1, label: { en: 'Painting', rw: 'Gusiga irangi', fr: 'Peinture' }, keywords: ['paint', 'painting', 'painter', 'irangi', 'gusiga', 'peindre', 'peinture'] },
   { id: 'carpentry', group: 'repairs', needs: 'open', common: true, since: 1, label: { en: 'Carpentry', rw: 'Ububaji', fr: 'Menuiserie' }, keywords: ['door', 'hinge', 'wood', 'shelf', 'furniture', 'cupboard', 'bed', 'carpenter', 'urugi', 'ububaji', 'igitanda', 'akabati', 'porte', 'meuble', 'menuisier'] },
   { id: 'appliance', group: 'repairs', needs: 'open', common: true, since: 1, label: { en: 'Appliance repair', rw: 'Gusana ibikoresho', fr: 'Réparation d’appareils' }, keywords: ['fridge', 'freezer', 'oven', 'cooker', 'washing machine', 'television', 'tv', 'microwave', 'frigo', 'firigo', 'televiziyo', 'micro-ondes', 'machine à laver'] },
   { id: 'welding', group: 'repairs', needs: 'open', common: false, since: 2, label: { en: 'Welding', rw: 'Gusudira', fr: 'Soudure' }, keywords: ['weld', 'metal', 'gate', 'railing', 'gusudira', 'icyuma', 'soud', 'portail', 'métal'] },
   { id: 'masonry', group: 'repairs', needs: 'open', common: false, since: 2, label: { en: 'Building and masonry', rw: 'Ubwubatsi', fr: 'Maçonnerie' }, keywords: ['brick', 'cement', 'plaster', 'tile', 'mason', 'builder', 'wall', 'ubwubatsi', 'kubaka', 'umufundi', 'sima', 'amatafari', 'urukuta', 'maçon', 'brique', 'ciment', 'carrelage', 'mur'] },
-  { id: 'cleaning', group: 'cleaning', needs: 'id', common: true, since: 1, label: { en: 'Cleaning', rw: 'Gukora isuku', fr: 'Nettoyage' }, keywords: ['clean', 'cleaning', 'sweep', 'mop', 'isuku', 'gukubura', 'koza', 'nettoyer', 'nettoyage', 'ménage'] },
+  { id: 'cleaning', group: 'cleaning', needs: 'id', common: true, since: 1, label: { en: 'Cleaning', rw: 'Gukora isuku', fr: 'Nettoyage' }, keywords: ['clean', 'cleaning', 'sweep', 'mop', 'isuku', 'gukubura', 'gusukura', 'usukura', 'nsukurira', 'koza', 'nettoyer', 'nettoyage', 'ménage'] },
   { id: 'laundry', group: 'cleaning', needs: 'id', common: true, since: 2, label: { en: 'Laundry and ironing', rw: 'Kumesa no gutera ipasi', fr: 'Lessive et repassage' }, keywords: ['laundry', 'wash clothes', 'ironing', 'kumesa', 'imyenda', 'ipasi', 'lessive', 'repass', 'linge'] },
   { id: 'moving', group: 'moving', needs: 'open', common: true, since: 1, label: { en: 'Moving and lifting', rw: 'Kwimuka no guterura', fr: 'Déménagement' }, keywords: ['move', 'moving', 'lift', 'carry', 'load', 'kwimuka', 'gutwara', 'guterura', 'déménager', 'porter'] },
   { id: 'errands', group: 'moving', needs: 'id', common: false, since: 2, label: { en: 'Errands and shopping', rw: 'Gutumwa no guhaha', fr: 'Courses' }, keywords: ['errand', 'shopping', 'groceries', 'market', 'deliver', 'queue', 'gutumwa', 'guhaha', 'isoko', 'courses', 'marché', 'livr'] },
@@ -105,5 +105,5 @@ export const PLANS = {
 } as const;
 export type PlanId = keyof typeof PLANS;
 
-/** Completed jobs a worker gets before a plan is needed to send NEW offers. Clients never pay. */
+/** Completed jobs a worker gets before a plan is needed to send NEW offers. Asking for help is always free. */
 export const FREE_WORKER_JOBS = 2;
