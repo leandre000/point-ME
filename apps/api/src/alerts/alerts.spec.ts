@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lockText } from './alerts.js';
+import { lockText } from '@pointme/shared';
 import { PushService, pushMessage } from '../integrations/integrations.js';
 
 const job = { category: 'plumbing', lat: -1.9426, lng: 30.12 };

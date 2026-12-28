@@ -1,5 +1,7 @@
-import { CATEGORIES, isCategory, type CategoryId } from './catalog.js';
-import type { MessageKey } from './i18n.js';
+import { nearestArea } from './areas.js';
+import { CATEGORIES, getCategory, isCategory, type CategoryId } from './catalog.js';
+import { t, type Locale, type MessageKey } from './i18n.js';
+import { withoutContact } from './profile.js';
 
 /**
  * Where an alert leads. One answer for the website, the app and a tap on a locked phone.
@@ -29,3 +31,15 @@ export function alertPlace(a: { key: string; jobId?: string | null; values?: Rec
 const day = (at: Date) => new Date(at.getTime() + 2 * 3_600_000).toISOString().slice(0, 10); // Kigali is UTC+2 all year.
 /** Today in Kigali, whatever the clock of the device is set to. */
 export const isToday = (iso: string, now = new Date()): boolean => day(new Date(iso)) === day(now);
+
+/**
+ * What a locked phone may show. Anyone holding the phone can read it, and people type addresses and numbers into titles and names.
+ * So the service stands in for the title, and a known neighbourhood for the area that was typed.
+ */
+export function lockText(locale: Locale, key: MessageKey, values: Record<string, string>, job: { category: string; lat: number; lng: number } | null): string {
+  const safe = { ...values };
+  if ('title' in safe) safe['title'] = job ? getCategory(job.category).label[locale] : 'PointMe';
+  if ('area' in safe) safe['area'] = (job && nearestArea(job)) ?? 'Kigali';
+  if (safe['name']) safe['name'] = withoutContact(safe['name']);
+  return t(locale, key, safe);
+}
