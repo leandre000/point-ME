@@ -1,6 +1,7 @@
 import { nearestArea } from './areas.js';
 import { CATEGORIES, getCategory, isCategory, type CategoryId } from './catalog.js';
-import { t, type Locale, type MessageKey } from './i18n.js';
+import type { MessageKey } from './i18n.js';
+import { t, type Locale } from './say.js';
 import { withoutContact } from './profile.js';
 
 /**

@@ -1,12 +1,11 @@
-import type { SpokenLanguage } from './schemas.js';
-import type { HoursView } from './types.js';
+import { learn, LOCALES, type Locale, type Texts } from './say.js';
 
 /**
  * Every sentence a person can read, in three languages.
  * Kinyarwanda and French are first drafts: a native speaker must review them before launch (docs/BLOCKERS.md, B6).
  * Order: English, Kinyarwanda, French. {name} marks a value filled in by the caller.
  */
-const text = {
+export const text = {
   // General
   tagline: ['Find a good worker near you.', 'Shaka umukozi mwiza, hafi yawe.', 'Trouvez un bon artisan près de chez vous.'],
   intro: ['Skilled people in your neighbourhood, ready to help at a price you agree together.', 'Abakozi bo mu gace utuyemo biteguye kugufasha, ku giciro mwumvikanyeho.', 'Des artisans de votre quartier, prêts à vous aider à un prix fixé ensemble.'],
@@ -815,66 +814,9 @@ const text = {
   'error.TOO_MANY_PHOTOS': ['A job can have up to 3 photos.', 'Akazi kagira amafoto atarenze 3.', 'Une demande peut avoir 3 photos au maximum.'],
 } as const satisfies Record<string, readonly [string, string, string]>;
 
-export const LOCALES = ['rw', 'en', 'fr'] as const;
-export type Locale = (typeof LOCALES)[number];
-export const LOCALE_NAMES: Record<Locale, string> = { rw: 'Ikinyarwanda', en: 'English', fr: 'Français' };
-/** Languages a person can say they speak. */
-export const SPOKEN_NAMES: Record<SpokenLanguage, string> = { ...LOCALE_NAMES, sw: 'Kiswahili' };
 export type MessageKey = keyof typeof text;
 export const MESSAGE_KEYS = Object.keys(text) as MessageKey[];
 
 const COLUMN: Record<Locale, 0 | 1 | 2> = { en: 0, rw: 1, fr: 2 };
-export type Values = Record<string, string | number>;
-
-export function t(locale: Locale, key: MessageKey, values: Values = {}): string {
-  return text[key][COLUMN[locale]].replace(/\{(\w+)\}/g, (whole, name: string) => String(values[name] ?? whole));
-}
-
-/** The server sends a code and an English sentence. People read the sentence in their own language. */
-export function errorText(locale: Locale, code: string): string {
-  const key = `error.${code}`;
-  return t(locale, key in text ? (key as MessageKey) : 'error.UNKNOWN');
-}
-
-export function etaText(locale: Locale, minutes: number): string {
-  if (minutes < 120) return t(locale, 'minutes', { n: minutes });
-  return t(locale, 'hours', { n: Math.round(minutes / 60) });
-}
-
-/** The privacy screens of both apps: what, and who sees it. */
-export const WHO_SEES: ReadonlyArray<readonly [MessageKey, MessageKey]> = [['seesProfile', 'seesProfileWho'], ['seesPlace', 'seesPlaceWho'], ['seesFiles', 'seesFilesWho'], ['seesOffers', 'seesOffersWho'], ['seesMessages', 'seesMessagesWho']];
-
-const DAYS: Record<Locale, readonly string[]> = {
-  en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-  rw: ['Ku wa mbere', 'Ku wa kabiri', 'Ku wa gatatu', 'Ku wa kane', 'Ku wa gatanu', 'Ku wa gatandatu', 'Ku cyumweru'],
-  fr: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
-};
-/** 1 is Monday. Low-cost phones often lack Kinyarwanda day names, so we carry our own. */
-export const dayName = (locale: Locale, day: number): string => DAYS[locale][day - 1] ?? '';
-/** Such as "Monday to Friday, Sunday. 08:00 to 17:00". Three days or more in a row become a range. */
-export function hoursText(locale: Locale, h: HoursView): string {
-  const runs: number[][] = [];
-  for (const d of h.days) { const last = runs.at(-1); if (last && last.at(-1) === d - 1) last.push(d); else runs.push([d]); }
-  const range = (from: string, to: string) => t(locale, 'dayRange', { from, to });
-  // Only English writes day names with a capital inside a sentence.
-  const name = (d: number) => locale === 'en' ? dayName(locale, d) : dayName(locale, d).toLowerCase();
-  const days = runs.flatMap((r) => r.length > 2 ? [range(name(r[0]!), name(r.at(-1)!))] : r.map(name)).join(', ');
-  return `${days.slice(0, 1).toUpperCase()}${days.slice(1)}. ${range(h.opensAt, h.closesAt)}`;
-}
-
-export const MONTHS: Record<Locale, readonly string[]> = {
-  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-  rw: ['Mutarama', 'Gashyantare', 'Werurwe', 'Mata', 'Gicurasi', 'Kamena', 'Nyakanga', 'Kanama', 'Nzeri', 'Ukwakira', 'Ugushyingo', 'Ukuboza'],
-  fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
-};
-/** Kigali is UTC+2 all year, so the date and time there are these. */
-const kigali = (iso: string) => new Date(new Date(iso).getTime() + 2 * 3_600_000);
-/** Browsers and low-cost phones have no Kinyarwanda dates, and quietly show English ones. */
-export const dateText = (locale: Locale, iso: string): string => { const d = kigali(iso); return `${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`; };
-/** A chosen day and time, always in Kigali time. */
-export const momentText = (locale: Locale, iso: string): string => { const d = kigali(iso); const day = dayName(locale, d.getUTCDay() || 7); return `${locale === 'en' ? day : day.toLowerCase()} ${dateText(locale, iso)}, ${d.toISOString().slice(11, 16)}`; };
-export const monthText = (locale: Locale, month: string): string => `${MONTHS[locale][Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
-/** The name of one bar: a day, or a month when all time is shown. */
-export const barText = (locale: Locale, from: string, period: 'week' | 'month' | 'all'): string => period === 'all' ? monthText(locale, from.slice(0, 7)) : dateText(locale, `${from}T10:00:00Z`);
-/** A day and time that reads the same in every language, for alerts: 29/12, 10:00. */
-export const momentShort = (at: Date | string): string => { const s = kigali(new Date(at).toISOString()).toISOString(); return `${s.slice(8, 10)}/${s.slice(5, 7)}, ${s.slice(11, 16)}`; };
+export const textsOf = (locale: Locale): Texts => Object.fromEntries(Object.entries(text).map(([key, all]) => [key, all[COLUMN[locale]]]));
+for (const l of LOCALES) learn(l, textsOf(l));

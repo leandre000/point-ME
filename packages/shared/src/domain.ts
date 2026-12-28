@@ -1,5 +1,5 @@
 import { CATEGORIES, FREE_WORKER_JOBS, getCategory, type CategoryId } from './catalog.js';
-import { t } from './i18n.js';
+import { t } from './say.js';
 
 export const JOB_STATUSES = ['open', 'matched', 'completed', 'cancelled', 'expired', 'disputed'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];

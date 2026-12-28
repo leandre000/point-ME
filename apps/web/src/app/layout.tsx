@@ -6,6 +6,7 @@ import { ProblemWatch } from '@/components/problem-watch';
 import { LanguageProvider } from '@/lib/i18n';
 import { pageLocale } from '@/lib/language';
 import { lookCss, pageTheme } from '@/lib/look';
+import { textsUrl } from '@/lib/texts';
 import { ThemeProvider } from '@/lib/theme';
 import { themes } from '@pointme/shared';
 
@@ -16,4 +17,4 @@ export const metadata: Metadata = {
   openGraph: { siteName: 'PointMe', type: 'website', images: ['/share/en.png'] },
 };
 export const generateViewport = async (): Promise<Viewport> => ({ themeColor: themes[await pageTheme()].bar });
-export default async function RootLayout({ children }: { children: React.ReactNode }) { const [locale, theme] = await Promise.all([pageLocale(), pageTheme()]); return <html lang={locale} data-theme={theme}><head><style dangerouslySetInnerHTML={{ __html: lookCss }} /></head><body><ProblemWatch /><ThemeProvider initial={theme}><LanguageProvider initial={locale}>{children}</LanguageProvider></ThemeProvider></body></html>; }
+export default async function RootLayout({ children }: { children: React.ReactNode }) { const [locale, theme] = await Promise.all([pageLocale(), pageTheme()]); return <html lang={locale} data-theme={theme}><head><script async src={textsUrl(locale)} /><style dangerouslySetInnerHTML={{ __html: lookCss }} /></head><body><ProblemWatch /><ThemeProvider initial={theme}><LanguageProvider initial={locale}>{children}</LanguageProvider></ThemeProvider></body></html>; }
