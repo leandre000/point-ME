@@ -71,6 +71,8 @@ DATABASE_URL=... BACKUP_PASSPHRASE=... sh scripts/backup.sh backup.dump.gpg
 1. They sign in once with their own email address or Google.
 2. The super admin opens Admin, then People, finds them and presses **Change role**.
 
+From then on that account only does staff work. It cannot post jobs, send offers or be found as a worker, and its work profile is hidden. Someone on the staff who also wants to use PointMe privately makes a second account with another email address.
+
 The super admin is the address in `SUPER_ADMIN_EMAIL` on the server. It gets the role the next time it signs in by email code or Google. If you change the setting, the old super admin keeps the role until the new one takes it away.
 
 ## Common failures

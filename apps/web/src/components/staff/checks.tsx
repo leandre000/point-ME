@@ -18,7 +18,8 @@ function Booking({ c, places, reload, seen }: { c: StaffCheckView; places: Place
   const [at, setAt] = useState(toKigali(new Date(c.meetAt ?? c.wantedAt)));
   const [placeId, setPlaceId] = useState(c.wantedPlace?.active ? c.wantedPlace.id : '');
   const [place, setPlace] = useState(c.place || c.wish);
-  const book = () => run(async () => { await api('POST', `/admin/checks/${c.id}/book`, { meetAt: fromKigali(at), ...(placeId ? { placeId } : { place }) }); setOpen(false); await reload(); });
+  const [reason, setReason] = useState('');
+  const book = () => run(async () => { await api('POST', `/admin/checks/${c.id}/book`, { reason, meetAt: fromKigali(at), ...(placeId ? { placeId } : { place }) }); setOpen(false); await reload(); });
   return (
     <li className="card grid gap-3"><div><p className="font-semibold">{c.person.name}{c.person.phone && <>, <a className="inline-block py-2 underline" href={`tel:${c.person.phone}`}>{c.person.phone}</a></>}</p>
       <p className="text-sm text-quiet">{c.skills.map((s) => getCategory(s).label.en).join(', ')}</p>
@@ -27,6 +28,7 @@ function Booking({ c, places, reload, seen }: { c: StaffCheckView; places: Place
         <label className="grid gap-2 font-medium">Time in Kigali<input className="field" type="datetime-local" required value={at} onChange={(e) => setAt(e.target.value)} min={toKigali(new Date())} max={toKigali(new Date(Date.now() + MAX_CHECK_DAYS * 86_400_000))} /></label>
         {places.length > 0 && <label className="grid gap-2 font-medium">Place<select className="field" value={placeId} onChange={(e) => setPlaceId(e.target.value)}>{places.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.area}</option>)}<option value="">Another place</option></select></label>}
         {!placeId && <label className="grid gap-2 font-medium">The place you agreed<input className="field" required minLength={3} maxLength={160} value={place} onChange={(e) => setPlace(e.target.value)} /></label>}
+        <label className="grid gap-2 font-medium">Reason, for the permanent record<input className="field" value={reason} onChange={(e) => setReason(e.target.value)} minLength={5} maxLength={500} required /></label>
         <ErrorNote code={error} /><div className="flex flex-wrap gap-3"><button className="btn btn-dark" disabled={busy}>Confirm and tell the worker</button><button type="button" className="btn btn-line" onClick={() => setOpen(false)}>Go back</button></div>
       </form> : <div className="flex flex-wrap gap-2"><button className={`btn ${c.status === 'booked' ? 'btn-line' : 'btn-dark'}`} onClick={() => setOpen(true)}>{c.status === 'booked' ? 'Change the time' : 'Confirm a time'}</button>{seen}
         <Confirm label="Cancel" title={`Cancel the check of ${c.person.name}?`} effect="The worker is told, and can ask for another time." action={(reason) => api('POST', `/admin/checks/${c.id}/cancel`, { reason })} onDone={reload} /></div>}
@@ -53,14 +55,16 @@ export function Places({ list }: { list: ReturnType<typeof useApi<PlaceView[]>> 
 function PlaceForm({ id, from, onDone, onClose }: { id: string | null; from: Draft; onDone: () => Promise<void>; onClose: () => void }) {
   const [p, setP] = useState<Draft>({ name: from.name, area: from.area, directions: from.directions, days: from.days, opensAt: from.opensAt, closesAt: from.closesAt, active: from.active });
   const { busy, error, run } = useAction();
+  const [reason, setReason] = useState('');
   const set = (more: Partial<Draft>) => setP({ ...p, ...more });
   const box = (label: string, key: 'name' | 'area' | 'directions', max: number) => <label className="grid gap-2 font-medium">{label}<input className="field" value={p[key]} onChange={(e) => set({ [key]: e.target.value })} maxLength={max} required={key !== 'directions'} /></label>;
   return (
-    <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', id ? `/admin/places/${id}` : '/admin/places', p); await onDone(); }); }}>
+    <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('POST', id ? `/admin/places/${id}` : '/admin/places', { ...p, reason }); await onDone(); }); }}>
       {box('Name of the place', 'name', 80)}{box('Neighbourhood', 'area', 80)}{box('How to find it (optional)', 'directions', 200)}
       <fieldset className="flex flex-wrap gap-x-4"><legend className="mb-1 font-medium">Days</legend>{[1, 2, 3, 4, 5, 6, 7].map((d) => <label key={d} className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-5 accent-accent" checked={p.days.includes(d)} onChange={() => set({ days: p.days.includes(d) ? p.days.filter((x) => x !== d) : [...p.days, d] })} />{dayName('en', d)}</label>)}</fieldset>
       <div className="grid grid-cols-2 gap-3"><label className="grid gap-2 font-medium">Opens<input className="field" type="time" required value={p.opensAt} onChange={(e) => set({ opensAt: e.target.value })} /></label><label className="grid gap-2 font-medium">Closes<input className="field" type="time" required value={p.closesAt} onChange={(e) => set({ closesAt: e.target.value })} /></label></div>
       {id && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 accent-accent" checked={p.active} onChange={(e) => set({ active: e.target.checked })} />Workers can choose this place</label>}
+      <label className="grid gap-2 font-medium">Reason, for the permanent record<input className="field" value={reason} onChange={(e) => setReason(e.target.value)} minLength={5} maxLength={500} required /></label>
       <ErrorNote code={error} /><div className="flex flex-wrap gap-3"><button className="btn btn-dark" disabled={busy || !p.days.length || p.opensAt >= p.closesAt}>Save</button><button type="button" className="btn btn-line" onClick={onClose}>Go back</button></div>
     </form>
   );

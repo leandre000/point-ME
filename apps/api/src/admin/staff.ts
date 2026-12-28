@@ -1,10 +1,13 @@
 import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { atLeast, CATEGORIES, findJobsSchema, findPeopleSchema, reasonSchema, roleSchema, type AuditView, type JobStatus, type PEOPLE_FILTERS, type Role, type StaffHealthView, type StaffJobRow, type StaffPaymentRow, type StaffPersonRow, type StaffPersonView, type StaffServiceRow } from '@pointme/shared';
-import { DataSource, In, type SelectQueryBuilder } from 'typeorm';
+import { atLeast, CATEGORIES, EXPORTS, findJobsSchema, findPaymentsSchema, findPeopleSchema, reasonSchema, roleSchema, STAFF_PAGE, type AuditView, type ExportView, type FindJobs, type FindPayments, type FindPeople, type Role, type StaffHealthView, type StaffJobRow, type StaffPaymentRow, type StaffPersonRow, type StaffPersonView, type StaffServiceRow } from '@pointme/shared';
+import { z } from 'zod';
+import { csv } from './csv.js';
+import { DataSource, In, type ObjectLiteral, type SelectQueryBuilder } from 'typeorm';
 import { BillingService } from '../billing/billing.js';
 import { callable, CurrentUser, Fresh, Needs } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
+import { like } from '../common/sql.js';
 import { asRole, keepOneSuperAdmin, maySuspend, roleOf } from '../common/roles.js';
 import { config, VERSION } from '../config.js';
 import { ProblemsService } from '../problems/problems.js';
@@ -12,9 +15,18 @@ import { AuditLog, Job, Payment, RefreshToken, Report, User } from '../db/entiti
 import { EmailBudget } from '../integrations/email-budget.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
 
+const EXPORT_ROWS = 10_000;
+const exportSchema = z.object({ ...reasonSchema.shape, find: z.record(z.string(), z.string().max(100)).default({}) });
+/** The same search as on the page, from its first row. */
+const searchOf = <T extends z.ZodType>(schema: T, find: Record<string, string>): z.output<T> => {
+  const r = schema.safeParse({ ...find, page: 1 });
+  if (!r.success) throw new AppError(422, 'VALIDATION', 'This search is not valid.');
+  return r.data;
+};
 const startedAt = new Date().toISOString();
-/** What was typed is searched as it is: % and _ mean themselves. */
-const like = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+type Order = Record<string, [string, 'ASC' | 'DESC']>;
+/** The id comes last, so a page never repeats or skips someone who shares a date or a name. */
+const sorted = <T extends ObjectLiteral>(find: SelectQueryBuilder<T>, order: Order, sort: string, page: number, take: number) => find.orderBy(...order[sort]!).addOrderBy(`${find.alias}.id`).limit(take).offset((page - 1) * take);
 const row = (u: User): StaffPersonRow => ({ id: u.id, name: u.name, email: u.loginEmail ?? '', role: roleOf(u), worker: Boolean(u.worker), suspended: Boolean(u.suspendedAt), deleted: Boolean(u.deletedAt), joined: u.createdAt.toISOString() });
 
 /** What staff see and may change. Private chats, exact places and codes are never part of an answer here, for any role. */
@@ -23,13 +35,14 @@ export class StaffController {
   constructor(private readonly db: DataSource, private readonly live: RealtimeGateway, private readonly billing: BillingService, private readonly budget: EmailBudget, private readonly problems: ProblemsService) {}
 
   @Get('people')
-  async people(@CurrentUser() me: User, @ZQuery(findPeopleSchema) f: { q: string; show: (typeof PEOPLE_FILTERS)[number] }): Promise<StaffPersonRow[]> {
-    const find: SelectQueryBuilder<User> = this.db.getRepository(User).createQueryBuilder('u').leftJoinAndSelect('u.worker', 'w').where('u."deletedAt" IS NULL').orderBy('u.createdAt', 'DESC').take(50);
+  people(@CurrentUser() me: User, @ZQuery(findPeopleSchema) f: FindPeople): Promise<StaffPersonRow[]> { return this.findPeople(me, f); }
+  private async findPeople(me: User, f: FindPeople, take = STAFF_PAGE): Promise<StaffPersonRow[]> {
+    const find: SelectQueryBuilder<User> = this.db.getRepository(User).createQueryBuilder('u').leftJoinAndSelect('u.worker', 'w').where('u."deletedAt" IS NULL');
     if (f.q) find.andWhere(`(u.name ILIKE :q OR u."loginEmail" ILIKE :q${atLeast(roleOf(me), 'admin') ? ' OR u."contactPhone" LIKE :q OR u.phone LIKE :q' : ''})`, { q: like(f.q) });
     if (f.show === 'workers') find.andWhere('w."userId" IS NOT NULL');
     if (f.show === 'staff') find.andWhere(`(u.role <> 'member' OR u."isAdmin")`);
     if (f.show === 'suspended') find.andWhere('u."suspendedAt" IS NOT NULL');
-    return (await find.getMany()).map(row);
+    return (await sorted(find, { new: ['u.createdAt', 'DESC'], old: ['u.createdAt', 'ASC'], name: ['u.name', 'ASC'] }, f.sort, f.page, take).getMany()).map(row);
   }
 
   @Get('people/:id')
@@ -87,18 +100,34 @@ export class StaffController {
 
   /** No description, no chat and no point on the map: only what is needed to find a job and say how it stands. */
   @Get('jobs')
-  async jobs(@ZQuery(findJobsSchema) f: { q: string; status?: JobStatus }): Promise<StaffJobRow[]> {
-    const find = this.db.getRepository(Job).createQueryBuilder('j').innerJoinAndSelect('j.client', 'c').leftJoinAndSelect('j.worker', 'w').orderBy('j.createdAt', 'DESC').take(50);
+  jobs(@ZQuery(findJobsSchema) f: FindJobs): Promise<StaffJobRow[]> { return this.findJobs(f); }
+  private async findJobs(f: FindJobs, take = STAFF_PAGE): Promise<StaffJobRow[]> {
+    const find = this.db.getRepository(Job).createQueryBuilder('j').innerJoinAndSelect('j.client', 'c').leftJoinAndSelect('j.worker', 'w');
     if (f.status) find.andWhere('j.status = :status', { status: f.status });
     if (f.q) find.andWhere('(j.title ILIKE :q OR j.area ILIKE :q OR c.name ILIKE :q OR w.name ILIKE :q)', { q: like(f.q) });
-    return (await find.getMany()).map((j) => ({ id: j.id, title: j.title, category: j.category, status: j.status, area: j.area, client: j.client.name, worker: j.worker?.name ?? null, price: j.agreedPrice ?? j.suggestedPrice, createdAt: j.createdAt.toISOString() }));
+    return (await sorted(find, { new: ['j.createdAt', 'DESC'], old: ['j.createdAt', 'ASC'], price: ['j.suggestedPrice', 'DESC'] }, f.sort, f.page, take).getMany()).map((j) => ({ id: j.id, title: j.title, category: j.category, status: j.status, area: j.area, client: j.client.name, worker: j.worker?.name ?? null, price: j.agreedPrice ?? j.suggestedPrice, createdAt: j.createdAt.toISOString() }));
   }
 
   /** To look at only. A payment is real when the provider says so, never because staff say so. */
   @Needs('admin') @Get('payments')
-  async payments(): Promise<StaffPaymentRow[]> {
-    const rows = await this.db.getRepository(Payment).find({ relations: { user: true }, order: { createdAt: 'DESC' }, take: 100 });
-    return rows.map((p) => ({ id: p.id, name: p.user.name, plan: p.plan, amount: p.amount, provider: p.provider, status: p.status, createdAt: p.createdAt.toISOString() }));
+  payments(@ZQuery(findPaymentsSchema) f: FindPayments): Promise<StaffPaymentRow[]> { return this.findPayments(f); }
+  private async findPayments(f: FindPayments, take = STAFF_PAGE): Promise<StaffPaymentRow[]> {
+    const find = this.db.getRepository(Payment).createQueryBuilder('p').innerJoinAndSelect('p.user', 'u');
+    if (f.status) find.andWhere('p.status = :status', { status: f.status });
+    if (f.q) find.andWhere('u.name ILIKE :q', { q: like(f.q) });
+    return (await sorted(find, { new: ['p.createdAt', 'DESC'], old: ['p.createdAt', 'ASC'], amount: ['p.amount', 'DESC'] }, f.sort, f.page, take).getMany()).map((p) => ({ id: p.id, name: p.user.name, plan: p.plan, amount: p.amount, provider: p.provider, status: p.status, createdAt: p.createdAt.toISOString() }));
+  }
+
+  /** A file of one table, for the super admin only. The reason and the number of rows stay in the record. No phone number, email, chat or exact place is in it. */
+  @Needs('super') @Fresh() @Post('export/:table') @HttpCode(200)
+  async export(@CurrentUser() me: User, @Param('table') table: string, @ZBody(exportSchema) b: z.infer<typeof exportSchema>): Promise<ExportView> {
+    if (!EXPORTS.some((x) => x === table)) throw new AppError(404, 'NOT_FOUND', 'There is no such table.');
+    const f = b.find;
+    const rows: object[] = table === 'people' ? (await this.findPeople(me, searchOf(findPeopleSchema, f), EXPORT_ROWS)).map((p) => ({ id: p.id, name: p.name, role: p.role, worker: p.worker, suspended: p.suspended, joined: p.joined }))
+      : table === 'jobs' ? await this.findJobs(searchOf(findJobsSchema, f), EXPORT_ROWS) : table === 'payments' ? await this.findPayments(searchOf(findPaymentsSchema, f), EXPORT_ROWS)
+      : (await this.db.getRepository(AuditLog).find({ order: { createdAt: 'DESC' }, take: EXPORT_ROWS })).map((a) => ({ id: a.id, action: a.action, by: a.actorId, about: a.targetId, note: (a.data as { note?: unknown }).note ?? '', createdAt: a.createdAt.toISOString() }));
+    await this.db.getRepository(AuditLog).insert({ actorId: me.id, action: 'table.exported', targetId: me.id, data: { note: `${table}, ${rows.length} rows: ${b.reason}` } });
+    return { name: `pointme-${table}-${new Date().toISOString().slice(0, 10)}.csv`, csv: csv(rows), rows: rows.length };
   }
 
   @Get('services')

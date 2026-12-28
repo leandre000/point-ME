@@ -55,7 +55,7 @@ check('the test code opens no other account', (await call(null, 'POST', '/auth/v
 const google = await fetch(WEB_URL ? `${WEB_URL}/login/google` : `${API_URL}/v1/auth/google/start?to=app&challenge=${'c'.repeat(43)}`, { redirect: 'manual' });
 check('Google sign-in starts, or says it is off', WEB_URL ? google.status === 307 : site.google ? google.headers.get('location')?.startsWith('https://accounts.google.com/') : google.status === 503, google.status);
 check('a made-up Google answer is refused', [401, 404].includes((await call(null, 'POST', '/auth/google', { code: 'x'.repeat(43), verifier: 'y'.repeat(43) })).status));
-for (const w of [worker, rival]) { const r = await w.as('PUT', '/me/worker', { headline: 'Pipes and taps (test account)', skills: ['plumbing'], ...place }); check('worker profile saves', r.status === 200, r.body); check('staff confirms ID', (await staff.as('POST', `/admin/workers/${w.id}/verify`)).status === 204); }
+for (const w of [worker, rival]) { const r = await w.as('PUT', '/me/worker', { headline: 'Pipes and taps (test account)', skills: ['plumbing'], ...place }); check('worker profile saves', r.status === 200, r.body); check('staff confirms ID', (await staff.as('POST', `/admin/workers/${w.id}/verify`, { reason: 'Smoke test' })).status === 204); }
 check('client cannot open staff tools', (await client.as('GET', '/admin/reports')).status === 403);
 
 for (const w of [worker, rival]) { const m = (await w.as('GET', '/me')).body; if (m.needsPlan) { const p = await w.as('POST', '/billing/checkout', { plan: 'weekly' }); check('sandbox plan is granted when needed', (await w.as('POST', `/billing/payments/${p.body.id}/confirm`)).body.status === 'paid'); } }

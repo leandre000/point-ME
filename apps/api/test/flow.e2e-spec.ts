@@ -506,7 +506,7 @@ describe('help requests', () => {
     const mail = mails.find((m) => m.to.startsWith('mailbox'))!; expect(mail.text).toContain('Sorry. We called'); expect(mail.text).not.toContain('0788');
     expect((await other.get('/support/mine')).body).toEqual([]);
     await other.post(`/support/${x.id}/messages`, { body: 'Let me in' }).expect(404);
-    await staff.post(`/admin/support/${x.id}/status`, { status: 'solved' }).expect(204);
+    await staff.post(`/admin/support/${x.id}/status`, { status: 'solved', reason: 'Answered by email' }).expect(204);
     expect((await me.post(`/support/${x.id}/messages`, { body: 'It happened again' }).expect(201)).body.status).toBe('open');
     expect(JSON.stringify((await me.get('/me/export')).body.requests)).toMatch(/It happened again/); expect(JSON.stringify((await me.get('/me/export')).body)).not.toContain('angry');
   });
@@ -518,8 +518,8 @@ describe('help requests', () => {
     await api().get('/v1/admin/support').expect(401); await me.get('/admin/support/staff').expect(403);
     expect((await staff.get('/admin/support/staff').expect(200)).body).toContainEqual({ id: staff.id, name: 'Inbox Staff' });
     expect((await staff.get('/admin/support?status=new').expect(200)).body.map((r: { id: string }) => r.id)).toContain(x.id);
-    await staff.post(`/admin/support/${x.id}/assign`, { to: me.id }).expect(422);
-    await staff.post(`/admin/support/${x.id}/assign`, { to: staff.id }).expect(204);
+    await staff.post(`/admin/support/${x.id}/assign`, { to: me.id, reason: 'Knows the case' }).expect(422);
+    await staff.post(`/admin/support/${x.id}/assign`, { to: staff.id, reason: 'Knows the case' }).expect(204);
     await staff.post(`/admin/support/${x.id}/note`, { body: 'secret words' }).expect(204);
     expect((await staff.get(`/admin/support/${x.id}`).expect(200)).body).toMatchObject({ status: 'open', assignee: { name: 'Inbox Staff' }, messages: [{ private: false }, { private: true, name: 'Inbox Staff' }] });
     const rows = await db.query('SELECT action, data FROM audit_logs WHERE "targetId" = $1', [x.id]);
@@ -547,12 +547,13 @@ describe('roles', () => {
     'GET /admin/support': 'support', 'GET /admin/support/staff': 'support', 'GET /admin/support/:id': 'support', 'POST /admin/support/:id/reply': 'support', 'POST /admin/support/:id/note': 'support', 'POST /admin/support/:id/assign': 'support', 'POST /admin/support/:id/status': 'support',
     'GET /admin/workers/pending': 'admin', 'POST /admin/workers/:id/verify': 'admin', 'POST /admin/workers/:id/licences/:service': 'admin', 'GET /admin/reports': 'admin', 'POST /admin/reports/:id/resolve': 'admin', 'GET /admin/matches': 'admin', 'GET /admin/audit': 'admin',
     'POST /admin/people/:id/suspend': 'admin', 'POST /admin/people/:id/restore': 'admin', 'GET /admin/payments': 'admin', 'GET /admin/health': 'admin',
+    'GET /admin/today': 'support', 'POST /admin/export/:table': 'super',
     'GET /admin/staff': 'super', 'POST /admin/people/:id/role': 'super',
     'GET /admin/checks': 'admin', 'POST /admin/checks/:id/book': 'admin', 'POST /admin/checks/:id/cancel': 'admin', 'GET /admin/places': 'admin', 'POST /admin/places': 'super', 'POST /admin/places/:id': 'super',
     'GET /admin/endorsements': 'admin', 'POST /admin/endorsements/:id/remove': 'admin', 'POST /admin/endorsements/:id/keep': 'admin', 'GET /admin/certificates': 'admin', 'POST /admin/certificates/:id/check': 'admin',
     'GET /admin/invites': 'admin', 'POST /admin/invites/:id/approve': 'admin', 'POST /admin/invites/:id/refuse': 'admin', 'GET /admin/invite-rules': 'admin', 'PUT /admin/invite-rules': 'super',
   };
-  const DANGEROUS = ['POST /admin/reports/:id/resolve', 'POST /admin/people/:id/suspend', 'POST /admin/people/:id/restore', 'POST /admin/people/:id/role'];
+  const DANGEROUS = ['POST /admin/reports/:id/resolve', 'POST /admin/people/:id/suspend', 'POST /admin/people/:id/restore', 'POST /admin/people/:id/role', 'POST /admin/export/:table'];
   const ORDER = ['member', 'support', 'admin', 'super'] as const;
   const withRole = async (role: (typeof ORDER)[number], name: string = role) => { const p = await login(name); await db.query('UPDATE users SET role = $2, "isAdmin" = $3 WHERE id = $1', [p.id, role, role === 'admin' || role === 'super']); return p; };
   const roleNow = async (id: string) => (await db.query('SELECT role, "isAdmin" FROM users WHERE id = $1', [id]))[0];
@@ -566,7 +567,7 @@ describe('roles', () => {
     expect(routes.toSorted()).toEqual(Object.keys(RULES).toSorted());
     const people = new Map<string, Actor>(); for (const role of ORDER) people.set(role, await withRole(role));
     for (const [route, needed] of Object.entries(RULES)) {
-      const [method, path] = route.split(' ') as [string, string]; const url = path.replace(':id', NOBODY).replace(':service', 'electrical');
+      const [method, path] = route.split(' ') as [string, string]; const url = path.replace(':id', NOBODY).replace(':service', 'electrical').replace(':table', 'jobs');
       const call = (p?: Actor) => { const how = method.toLowerCase() as 'get' | 'post' | 'put'; return p ? p[how](url, {}) : api()[how](`/v1${url}`); };
       expect((await call()).status, `${route} signed out`).toBe(401);
       for (const role of ORDER) { const { status, body } = await call(people.get(role)); const may = ORDER.indexOf(role) >= ORDER.indexOf(needed); if (may) expect([401, 403, 500], `${route} as ${role}: ${status}`).not.toContain(status); else expect([status, body.code], `${route} as ${role}`).toEqual([403, 'FORBIDDEN']); }
@@ -575,7 +576,7 @@ describe('roles', () => {
   it('asks for a sign-in from the last 30 minutes before anything dangerous, also after the session was renewed', async () => {
     const boss = await withRole('super', 'Old Session'); await older(boss);
     const { body: next } = await api().post('/v1/auth/refresh').send({ refreshToken: boss.tokens.refreshToken }).expect(200); const renewed = as((next as Tokens).accessToken);
-    for (const route of DANGEROUS) expect((await renewed.post(route.split(' ')[1]!.replace(':id', NOBODY), why)).body.code, route).toBe('SIGN_IN_AGAIN');
+    for (const route of DANGEROUS) expect((await renewed.post(route.split(' ')[1]!.replace(':id', NOBODY).replace(':table', 'jobs'), why)).body.code, route).toBe('SIGN_IN_AGAIN');
     await renewed.get('/admin/stats').expect(200);
     await db.query('UPDATE refresh_tokens SET "signedInAt" = NULL WHERE "userId" = $1', [boss.id]); // From before the start was kept.
     expect((await renewed.post(`/admin/people/${NOBODY}/suspend`, why)).body.code).toBe('SIGN_IN_AGAIN');
@@ -948,13 +949,13 @@ describe('any local job', () => {
     const offer = (id: string) => w.post(`/jobs/${id}/offers`, { price: 9000, etaMinutes: 30 });
     await offer(p.id).expect(201);
     expect((await offer(j.id).expect(403)).body.code).toBe('ID_REQUIRED');
-    await s.post(`/admin/workers/${w.id}/verify`).expect(204);
+    await s.post(`/admin/workers/${w.id}/verify`, { reason: 'Seen in person' }).expect(204);
     expect((await offer(j.id).expect(403)).body.code).toBe('LICENCE_REQUIRED');
     expect((await s.get('/admin/workers/pending')).body.find((x: { id: string }) => x.id === w.id)).toMatchObject({ idVerified: true, licencesToCheck: ['electrical'] });
-    await w.post(`/admin/workers/${w.id}/licences/electrical`).expect(403); // Only staff.
-    await s.post(`/admin/workers/${w.id}/licences/painting`).expect(422);
-    await s.post(`/admin/workers/${w.id}/licences/electrical`).expect(204);
-    await s.post(`/admin/workers/${w.id}/licences/electrical`).expect(204); // Twice changes nothing.
+    await w.post(`/admin/workers/${w.id}/licences/electrical`, { reason: 'Seen in person' }).expect(403); // Only staff.
+    await s.post(`/admin/workers/${w.id}/licences/painting`, { reason: 'Seen in person' }).expect(422);
+    await s.post(`/admin/workers/${w.id}/licences/electrical`, { reason: 'Seen in person' }).expect(204);
+    await s.post(`/admin/workers/${w.id}/licences/electrical`, { reason: 'Seen in person' }).expect(204); // Twice changes nothing.
     await offer(j.id).expect(201);
     expect((await c.get(`/people/${w.id}`)).body.licences).toEqual(['electrical']);
     expect((await s.get('/admin/workers/pending')).body.some((x: { id: string }) => x.id === w.id)).toBe(false);
@@ -976,7 +977,7 @@ describe('any local job', () => {
     expect(await got(c)).toHaveLength(0); // They cannot answer before the ID check.
     const count = async () => (await c.get(`/workers/nearby?lat=${KIMIRONKO.lat}&lng=${KIMIRONKO.lng}&category=beauty`)).body.length;
     expect(await count()).toBe(0);
-    await s.post(`/admin/workers/${w.id}/verify`).expect(204);
+    await s.post(`/admin/workers/${w.id}/verify`, { reason: 'Seen in person' }).expect(204);
     expect((await got(c))[0].values).toEqual({ service: getCategory('beauty').label.rw, kind: 'beauty' }); // In the language of the person who waits.
     expect(await count()).toBe(1);
     await w.put('/me/worker', { headline: 'Nails', skills: ['beauty'], ...KIMIRONKO }).expect(200);

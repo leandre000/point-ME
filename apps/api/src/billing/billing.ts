@@ -5,7 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { checkoutSchema, formatRwf, needsPlan, PLANS, type PlanId } from '@pointme/shared';
 import { randomUUID } from 'node:crypto';
 import { Between, DataSource, EntityManager, MoreThan, Repository } from 'typeorm';
-import { callable, CurrentUser, needsContact } from '../common/auth.js';
+import { callable, CurrentUser, needsContact, MembersOnly } from '../common/auth.js';
 import { AppError, ZBody } from '../common/http.js';
 import { config } from '../config.js';
 import { Payment, Subscription, User } from '../db/entities.js';
@@ -86,6 +86,6 @@ export class BillingService {
 export class BillingController {
   constructor(private readonly billing: BillingService) {}
   @Get('plans') plans() { return Object.values(PLANS); }
-  @Post('checkout') @Throttle({ default: { limit: 5, ttl: 60_000 } }) async checkout(@CurrentUser() u: User, @ZBody(checkoutSchema) b: { plan: PlanId }) { const p = await this.billing.checkout(u, b.plan); return { id: p.id, amount: p.amount, status: p.status }; }
+  @MembersOnly() @Post('checkout') @Throttle({ default: { limit: 5, ttl: 60_000 } }) async checkout(@CurrentUser() u: User, @ZBody(checkoutSchema) b: { plan: PlanId }) { const p = await this.billing.checkout(u, b.plan); return { id: p.id, amount: p.amount, status: p.status }; }
   @Post('payments/:id/confirm') @HttpCode(200) confirm(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.billing.confirm(u, id); }
 }

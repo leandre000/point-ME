@@ -1,0 +1,51 @@
+# Staff see their own small app: what needs action, support, reports and their account. Nothing for clients or workers.
+appId: rw.pointme.app
+---
+- runScript: { file: other.js, env: { STEP: visitorAsks } }
+- launchApp: { clearState: true, permissions: { all: allow } }
+- extendedWaitUntil: { visible: "English", timeout: 120000 }
+- tapOn: "English"
+- extendedWaitUntil: { visible: "Test site.*", timeout: 90000 }
+- tapOn: { below: "Email address" }
+- inputText: "staff@pointme.test"
+- pressKey: Enter
+- extendedWaitUntil: { visible: "Enter your code", timeout: 90000 }
+- inputText: ${CODE}
+- tapOn: "Enter your code"
+- tapOn: "Sign in"
+- extendedWaitUntil: { visible: "Needs action", timeout: 90000 }
+- waitForAnimationToEnd
+- assertNotVisible: "I offer help"
+- assertNotVisible: "Ask Pim"
+- takeScreenshot: 37-staff-today
+- tapOn: "Support.*"
+- extendedWaitUntil: { visible: ".*a question for staff", timeout: 30000 }
+- takeScreenshot: 38-staff-support
+- tapOn: ".*a question for staff"
+- extendedWaitUntil: { visible: "Back to the list", timeout: 30000 }
+- tapOn: { below: "Your answer" }
+- inputText: "This is a test answer."
+- tapOn: "Your answer" # Closes the keyboard.
+- waitForAnimationToEnd
+- tapOn: "Send answer"
+- extendedWaitUntil: { visible: "Answer by .*", timeout: 30000 }
+- scrollUntilVisible: { element: "Mark as solved" } # The last thing on the page, so it cannot come to the middle.
+- waitForAnimationToEnd
+- tapOn: { below: "Why it is solved, for the record" }
+- inputText: "Phone journey"
+- tapOn: "Why it is solved, for the record"
+- waitForAnimationToEnd
+- scrollUntilVisible: { element: "Mark as solved" }
+- tapOn: "Mark as solved"
+- extendedWaitUntil: { visible: "Solved", timeout: 30000 }
+- tapOn: "Solved"
+- extendedWaitUntil: { visible: ".*a question for staff", timeout: 30000 }
+- tapOn: "Reports.*"
+- extendedWaitUntil: { visible: "Call both people before you decide.", timeout: 30000 }
+- takeScreenshot: 39-staff-reports
+- tapOn: "Account.*"
+- extendedWaitUntil: { visible: "Settings.*", timeout: 20000 }
+- waitForAnimationToEnd
+- assertNotVisible: "Offer your skills"
+- assertNotVisible: "Invite friends"
+- takeScreenshot: 40-staff-account

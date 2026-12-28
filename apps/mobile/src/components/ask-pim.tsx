@@ -1,3 +1,4 @@
+import { isStaff } from '@pointme/shared';
 import type { HelpPage } from '@pointme/shared/help';
 import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ import { T, tick } from './ui';
 
 const TABS = ['/', '/jobs', '/alerts', '/profile'];
 /** Forms, chats and the help panel itself. */
-const QUIET = ['/new', '/worker', '/edit', '/contact', '/help', '/login', '/google', '/verify'];
+const QUIET = ['/new', '/worker', '/edit', '/contact', '/help', '/login', '/google', '/verify', '/details'];
 function pageOf(path: string, worker: boolean): HelpPage {
   if (path.startsWith('/job/')) return worker ? 'offer' : 'job';
   if (path.startsWith('/person/')) return 'person';
@@ -30,7 +31,7 @@ export function AskPim() {
   const busy = useBusy();
   const own = useRef<ViewInstance>(null);
   const [clear, setClear] = useState(false);
-  const possible = Boolean(me?.name) && !keyboard && !busy && !QUIET.includes(path);
+  const possible = Boolean(me?.name) && !isStaff(me) && !keyboard && !busy && !QUIET.includes(path);
   useEffect(() => {
     setClear(false);
     if (!possible) return;

@@ -4,6 +4,9 @@ import { CATEGORY_IDS, MAX_SKILLS } from './catalog.js';
 import { cleanCode, isInviteCode } from './invites.js';
 import { MAX_DAYS_AHEAD } from './domain.js';
 
+/** Drops characters nobody types, which could hide text or change its direction. Line breaks stay. */
+const plainText = (max: number, min = 1) => z.string().max(max * 2).transform((v) => v.replace(/\r\n?/g, '\n').replace(/(?![\n\u200c\u200d])[\p{Cc}\p{Cf}]/gu, ' ').trim()).pipe(z.string().min(min).max(max));
+
 /** Accepts 078..., 25078... or +25078... and always returns +2507XXXXXXXX. */
 export const phoneSchema = z.string().transform((v) => v.replace(/[\s-]/g, '')).transform((v) => (v.startsWith('07') ? `+25${v}` : v.startsWith('250') ? `+${v}` : v))
   .pipe(z.string().regex(/^\+2507[2389]\d{7}$/, 'Enter a valid Rwandan mobile number'));
@@ -56,9 +59,9 @@ const soon = z.iso.datetime({ offset: true }).refine((v) => { const h = (Date.pa
 export const checkRequestSchema = z.object({ wantedAt: soon, placeId: z.uuid().optional(), wish: z.string().trim().max(200).default('') });
 export type CheckRequestInput = z.infer<typeof checkRequestSchema>;
 /** One of our places, or the place that was agreed, in words. */
-export const bookCheckSchema = z.object({ meetAt: soon, placeId: z.uuid().optional(), place: z.string().trim().max(160).default('') }).refine((b) => b.placeId || b.place.length >= 3, { path: ['place'], message: 'Choose or write a place.' });
+export const bookCheckSchema = z.object({ meetAt: soon, placeId: z.uuid().optional(), place: z.string().trim().max(160).default(''), reason: plainText(500, 5) }).refine((b) => b.placeId || b.place.length >= 3, { path: ['place'], message: 'Choose or write a place.' });
 export type BookCheckInput = z.infer<typeof bookCheckSchema>;
-export const placeSchema = z.object({ name: z.string().trim().min(3).max(80), area: z.string().trim().min(2).max(80), directions: z.string().trim().max(200).default(''), days: z.array(z.number().int().min(1).max(7)).min(1).max(7).transform((d) => unique(d).sort((a, b) => a - b)), opensAt: clock, closesAt: clock, active: z.boolean().default(true) }).refine((p) => p.opensAt < p.closesAt, { path: ['closesAt'], message: 'Closing comes after opening.' });
+export const placeSchema = z.object({ reason: plainText(500, 5), name: z.string().trim().min(3).max(80), area: z.string().trim().min(2).max(80), directions: z.string().trim().max(200).default(''), days: z.array(z.number().int().min(1).max(7)).min(1).max(7).transform((d) => unique(d).sort((a, b) => a - b)), opensAt: clock, closesAt: clock, active: z.boolean().default(true) }).refine((p) => p.opensAt < p.closesAt, { path: ['closesAt'], message: 'Closing comes after opening.' });
 export type PlaceInput = z.infer<typeof placeSchema>;
 export const MAX_EXPERIENCES = 10;
 export const MAX_CERTIFICATES = 10;
@@ -133,19 +136,33 @@ export const SUPPORT_TOPICS = ['signin', 'job', 'payment', 'account', 'safety', 
 export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
 export const SUPPORT_STATUSES = ['new', 'open', 'solved'] as const;
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
-/** Drops characters nobody types, which could hide text or change its direction. Line breaks stay. */
-const plainText = (max: number, min = 1) => z.string().max(max * 2).transform((v) => v.replace(/\r\n?/g, '\n').replace(/(?![\n\u200c\u200d])[\p{Cc}\p{Cf}]/gu, ' ').trim()).pipe(z.string().min(min).max(max));
 export const supportSchema = z.object({ topic: z.enum(SUPPORT_TOPICS), message: plainText(2000, 10), email: emailSchema, locale, jobId: z.uuid().optional(), /** Made once for each form, so sending twice makes one request. */ requestKey: z.uuid() });
 export type SupportInput = z.infer<typeof supportSchema>;
 export const supportReplySchema = z.object({ body: plainText(2000) });
-export const supportStatusSchema = z.object({ status: z.enum(SUPPORT_STATUSES) });
+export const supportStatusSchema = z.object({ status: z.enum(SUPPORT_STATUSES), reason: plainText(500, 5) });
+export const supportAssignSchema = z.object({ to: z.uuid().nullable(), reason: plainText(500, 5) });
 
 /** Why staff did something. It goes in the permanent record, so it must say something. */
 export const reasonSchema = z.object({ reason: plainText(500, 5) });
 export const roleSchema = z.object({ role: z.enum(GIVEN_ROLES), reason: plainText(500, 5) });
 export const PEOPLE_FILTERS = ['all', 'workers', 'staff', 'suspended'] as const;
-export const findPeopleSchema = z.object({ q: z.string().trim().max(100).default(''), show: z.enum(PEOPLE_FILTERS).default('all') });
-export const findJobsSchema = z.object({ q: z.string().trim().max(100).default(''), status: z.enum(['open', 'matched', 'completed', 'cancelled', 'expired', 'disputed']).optional() });
+/** Every staff table takes the same words, order and page. */
+const table = <T extends [string, ...string[]]>(sorts: T) => ({ q: z.string().trim().max(100).default(''), sort: z.enum(sorts).default(sorts[0] as never), page: z.coerce.number().int().min(1).max(1000).default(1) });
+export const STAFF_PAGE = 50;
+export const findPeopleSchema = z.object({ ...table(['new', 'old', 'name']), show: z.enum(PEOPLE_FILTERS).default('all') });
+export type FindPeople = z.infer<typeof findPeopleSchema>;
+export const findJobsSchema = z.object({ ...table(['new', 'old', 'price']), status: z.enum(['open', 'matched', 'completed', 'cancelled', 'expired', 'disputed']).optional() });
+export type FindJobs = z.infer<typeof findJobsSchema>;
+export const findPaymentsSchema = z.object({ ...table(['new', 'old', 'amount']), status: z.enum(['pending', 'paid', 'failed']).optional() });
+export type FindPayments = z.infer<typeof findPaymentsSchema>;
+export const findInvitesSchema = z.object({ ...table(['new', 'old']), state: z.enum(['joined', 'checking', 'done', 'over', 'refused']).optional() });
+export type FindInvites = z.infer<typeof findInvitesSchema>;
+export const findTicketsSchema = z.object({ ...table(['new']), status: z.enum(SUPPORT_STATUSES).default('new') });
+export type FindTickets = z.infer<typeof findTicketsSchema>;
+export const findAuditSchema = z.object({ ...table(['new', 'old']), /** Used by the page of the release before. */ before: z.iso.datetime().optional() });
+export type FindAudit = z.infer<typeof findAuditSchema>;
+export const EXPORTS = ['people', 'jobs', 'payments', 'audit'] as const;
+export type ExportName = (typeof EXPORTS)[number];
 
 export const inviteCodeSchema = z.object({ code: z.string().max(40).transform(cleanCode).refine(isInviteCode) });
 /** `id` is made once for each tap on the button, so sending it twice spends the points once. */

@@ -8,10 +8,10 @@ import { DataSource, In, Repository } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { earningsOf } from './earnings.js';
 import { BillingService } from '../billing/billing.js';
-import { callable, CurrentUser, needsContact, SessionId } from '../common/auth.js';
+import { callable, CurrentUser, needsContact, SessionId, MembersOnly } from '../common/auth.js';
 import { catalogOf } from '../common/catalog.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
-import { ADMINS, asRole, keepOneSuperAdmin, roleOf } from '../common/roles.js';
+import { ADMINS, asRole, keepOneSuperAdmin, roleOf, MEMBER_SQL } from '../common/roles.js';
 import { config } from '../config.js';
 import { Alert, AuditLog, Block, Certificate, Endorsement, EndorsementReport, Experience, IdCheck, Invite, InviteRule, Job, JobPhoto, JobVoice, Message, Offer, OtpCode, Payment, PointEntry, PushToken, RefreshToken, Review, SavedJob, SavedWorker, ServiceWait, SupportTicket, User, UserPhoto, WorkerProfile } from '../db/entities.js';
 import { StorageService } from '../integrations/storage.js';
@@ -85,7 +85,7 @@ export class UsersService {
 
   async nearbyWorkers(viewerId: string, q: Nearby): Promise<WorkerNearView[]> {
     const qb = this.workers.createQueryBuilder('w').innerJoinAndSelect('w.user', 'u')
-      .where(boxSql('w')).andWhere(`${distanceSql('w')} <= :r`).andWhere('w."isAvailable" AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND w."userId" <> :viewerId').andWhere(apart(':viewerId', 'w."userId"'))
+      .where(boxSql('w')).andWhere(`${distanceSql('w')} <= :r`).andWhere('w."isAvailable" AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND w."userId" <> :viewerId').andWhere(MEMBER_SQL).andWhere(apart(':viewerId', 'w."userId"'))
       .setParameters({ lat: q.lat, lng: q.lng, r: q.radiusKm, viewerId }).take(50);
     if (q.category) {
       // Only people who may answer this kind of job, so the number shown is true.
@@ -104,7 +104,7 @@ export class UsersService {
     const which = (needs: TrustNeeded) => services.filter((c) => c.needs === needs).map((c) => c.id);
     const text = words.map((_, i) => `(${bare('u.name')} || ' ' || ${bare('w.headline')}) LIKE :w${i}`).join(' AND ');
     const near = await this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id')
-      .where(boxSql('w')).andWhere(`${distanceSql('w')} <= :r`).andWhere('w."isAvailable" AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND w."userId" <> :viewerId').andWhere(apart(':viewerId', 'w."userId"'))
+      .where(boxSql('w')).andWhere(`${distanceSql('w')} <= :r`).andWhere('w."isAvailable" AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND w."userId" <> :viewerId').andWhere(MEMBER_SQL).andWhere(apart(':viewerId', 'w."userId"'))
       // By service, only people who may answer it today.
       .andWhere(`((${text}) OR w.skills && CAST(:open AS varchar[]) OR (w."idVerifiedAt" IS NOT NULL AND (w.skills && CAST(:id AS varchar[]) OR (w.skills && CAST(:licence AS varchar[]) AND w.licences && CAST(:licence AS varchar[])))))`)
       .setParameters({ lat: q.lat, lng: q.lng, r: SEARCH_KM, viewerId, open: which('open'), id: which('id'), licence: which('licence'), ...Object.fromEntries(words.map((w, i) => [`w${i}`, `%${w.replace(/[\\%_]/g, '\\$&')}%`])) })
@@ -203,17 +203,17 @@ export class UsersController {
   constructor(private readonly svc: UsersService, @InjectRepository(PushToken) private readonly tokens: Repository<PushToken>) {}
   @Get('me') me(@CurrentUser() u: User) { return this.svc.me(u.id); }
   @Patch('me') update(@CurrentUser() u: User, @ZBody(updateMeSchema) b: Partial<User>) { return this.svc.update(u, b); }
-  @Get('me/earnings') earnings(@CurrentUser() u: User, @ZQuery(earningsSchema) q: { period: EarningPeriod }) { return this.svc.earnings(u.id, q.period); }
+  @MembersOnly() @Get('me/earnings') earnings(@CurrentUser() u: User, @ZQuery(earningsSchema) q: { period: EarningPeriod }) { return this.svc.earnings(u.id, q.period); }
   @Get('me/export') export(@CurrentUser() u: User) { return this.svc.exportData(u.id); }
   @Delete('me') @HttpCode(204) erase(@CurrentUser() u: User) { return this.svc.erase(u); }
-  @Put('me/worker') worker(@CurrentUser() u: User, @ZBody(workerProfileSchema) b: WorkerProfileInput, @Req() req: Request) { return this.svc.upsertWorker(u, b, catalogOf(req)); }
+  @MembersOnly() @Put('me/worker') worker(@CurrentUser() u: User, @ZBody(workerProfileSchema) b: WorkerProfileInput, @Req() req: Request) { return this.svc.upsertWorker(u, b, catalogOf(req)); }
   @Post('me/push-tokens') @HttpCode(204) async push(@CurrentUser() u: User, @SessionId() familyId: string | null, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.save({ token: b.token, userId: u.id, familyId }); }
   /** On sign-out, so the next person on this phone does not get these alerts. */
   @Delete('me/push-tokens') @HttpCode(204) async unpush(@CurrentUser() u: User, @ZBody(pushTokenSchema) b: { token: string }) { await this.tokens.delete({ token: b.token, userId: u.id }); }
-  @Get('workers/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearbyWorkers(u.id, q); }
-  @Get('search') @Throttle({ default: { limit: 40, ttl: 60_000 } }) search(@CurrentUser() u: User, @ZQuery(searchSchema) q: { q: string; lat: number; lng: number }) { return this.svc.search(u.id, q); }
+  @MembersOnly() @Get('workers/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearbyWorkers(u.id, q); }
+  @MembersOnly() @Get('search') @Throttle({ default: { limit: 40, ttl: 60_000 } }) search(@CurrentUser() u: User, @ZQuery(searchSchema) q: { q: string; lat: number; lng: number }) { return this.svc.search(u.id, q); }
   @Get('people/:id') profile(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.profile(id, u.id); }
-  @Get('me/saved') saved(@CurrentUser() u: User) { return this.svc.saved(u.id); }
-  @Put('me/saved/:id') @HttpCode(204) save(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.save(u.id, id); }
-  @Delete('me/saved/:id') @HttpCode(204) unsave(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.unsave(u.id, id); }
+  @MembersOnly() @Get('me/saved') saved(@CurrentUser() u: User) { return this.svc.saved(u.id); }
+  @MembersOnly() @Put('me/saved/:id') @HttpCode(204) save(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.save(u.id, id); }
+  @MembersOnly() @Delete('me/saved/:id') @HttpCode(204) unsave(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.unsave(u.id, id); }
 }

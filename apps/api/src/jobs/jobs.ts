@@ -7,8 +7,9 @@ import { DataSource, EntityManager, In, IsNull, MoreThan, Not, Repository } from
 import { AlertsService } from '../alerts/alerts.js';
 import { BillingService } from '../billing/billing.js';
 import { InvitesService } from '../invites/invites.js';
-import { callable, CurrentUser, needsContact } from '../common/auth.js';
+import { callable, CurrentUser, needsContact, MembersOnly } from '../common/auth.js';
 import { AppError, ZBody, ZQuery } from '../common/http.js';
+import { MEMBER_SQL } from '../common/roles.js';
 import { Block, Job, Message, Offer, Report, Review, SavedJob, SavedWorker, User, WorkerProfile } from '../db/entities.js';
 import { AiService } from '../integrations/integrations.js';
 import { RealtimeGateway } from '../realtime/realtime.js';
@@ -78,7 +79,7 @@ export class JobsService {
       return { job: await tx.save(Job, { ...input, clientId: user.id, status: 'open' as const, expiresAt: input.startsAt ? new Date(input.startsAt) : new Date(Date.now() + JOB_LIFETIME_HOURS[input.urgency] * 3_600_000) }), repeated: false };
     });
     if (repeated) return this.get(job.id, user);
-    const near = await this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id').where(boxSql('w')).andWhere(`${distanceSql('w')} <= w."radiusKm"`).andWhere('w."isAvailable" AND :category = ANY(w.skills) AND w."userId" <> :me AND u."suspendedAt" IS NULL').andWhere(apart(':me', 'w."userId"'))
+    const near = await this.workers.createQueryBuilder('w').innerJoin('w.user', 'u').select('w."userId"', 'id').where(boxSql('w')).andWhere(`${distanceSql('w')} <= w."radiusKm"`).andWhere('w."isAvailable" AND :category = ANY(w.skills) AND w."userId" <> :me AND u."suspendedAt" IS NULL').andWhere(MEMBER_SQL).andWhere(apart(':me', 'w."userId"'))
       .setParameters({ lat: input.lat, lng: input.lng, r: 20, category: input.category, me: user.id }).limit(200).getRawMany<{ id: string }>();
     const asked = input.askedWorkerId;
     if (asked) await this.alerts.tell([asked], 'alertAsked', { name: user.name, title: job.title }, job.id);
@@ -263,16 +264,16 @@ export class JobsController {
   constructor(private readonly svc: JobsService, private readonly ai: AiService) {}
   /** Only for questions the app could not answer by itself, and only when staff switched AI on. */
   @Post('ai/help') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) async help(@ZBody(askHelpSchema) b: { text: string }) { return { topic: await this.ai.helpTopic(b.text) }; }
-  @Post('ai/draft-job') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) async draft(@ZBody(draftSchema) b: { text: string; category?: CategoryId }) { return this.svc.price(await this.ai.draft(b.text, b.category)); }
-  @Post('jobs') create(@CurrentUser() u: User, @ZBody(createJobSchema) b: CreateJob) { return this.svc.create(u, b); }
-  @Get('jobs/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearby(u, q); }
-  @Get('me/saved-jobs') savedJobs(@CurrentUser() u: User) { return this.svc.savedJobs(u); }
-  @Put('me/saved-jobs/:id') @HttpCode(204) saveJob(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.saveJob(u, id); }
-  @Delete('me/saved-jobs/:id') @HttpCode(204) unsaveJob(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.unsaveJob(u, id); }
+  @MembersOnly() @Post('ai/draft-job') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } }) async draft(@ZBody(draftSchema) b: { text: string; category?: CategoryId }) { return this.svc.price(await this.ai.draft(b.text, b.category)); }
+  @MembersOnly() @Post('jobs') create(@CurrentUser() u: User, @ZBody(createJobSchema) b: CreateJob) { return this.svc.create(u, b); }
+  @MembersOnly() @Get('jobs/nearby') nearby(@CurrentUser() u: User, @ZQuery(nearbySchema) q: Nearby) { return this.svc.nearby(u, q); }
+  @MembersOnly() @Get('me/saved-jobs') savedJobs(@CurrentUser() u: User) { return this.svc.savedJobs(u); }
+  @MembersOnly() @Put('me/saved-jobs/:id') @HttpCode(204) saveJob(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.saveJob(u, id); }
+  @MembersOnly() @Delete('me/saved-jobs/:id') @HttpCode(204) unsaveJob(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.unsaveJob(u, id); }
   @Get('jobs/mine') mine(@CurrentUser() u: User) { return this.svc.mine(u); }
   @Get('jobs/:id') get(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.get(id, u); }
-  @Post('jobs/:id/offers') offer(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(createOfferSchema) b: CreateOffer) { return this.svc.offer(u, id, b); }
-  @Post('jobs/:id/offers/:offerId/accept') @HttpCode(200) accept(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @Param('offerId', ParseUUIDPipe) offerId: string) { return this.svc.accept(u, id, offerId); }
+  @MembersOnly() @Post('jobs/:id/offers') offer(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(createOfferSchema) b: CreateOffer) { return this.svc.offer(u, id, b); }
+  @MembersOnly() @Post('jobs/:id/offers/:offerId/accept') @HttpCode(200) accept(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @Param('offerId', ParseUUIDPipe) offerId: string) { return this.svc.accept(u, id, offerId); }
   @Post('jobs/:id/done') @HttpCode(200) done(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.done(u, id); }
   @Post('jobs/:id/cancel') @HttpCode(200) cancel(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) { return this.svc.cancel(u, id); }
   @Post('jobs/:id/reviews') review(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(reviewSchema) b: { stars: number; comment: string }) { return this.svc.review(u, id, b); }

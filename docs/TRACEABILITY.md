@@ -165,3 +165,8 @@ Every requirement in the [SRS](06-software-requirements-specification.md), where
 | FR-122 | Must | Done | `shared/src/areas.ts`, `web/src/components/map.tsx`, `mobile/src/components/place.tsx` | Unit: neighbourhoods. Browser: maps |
 | FR-123 | Should | Done | `directionLinks` in `shared/src/pins.ts` | Unit: directions. Not yet opened on a real phone |
 | FR-124 | Must | Done | `near-map.tsx` in web and mobile | Browser: maps |
+| FR-125 | Must | Done | `MembersOnly` in `api/src/common/auth.ts`, `web/src/app/app/layout.tsx`, `mobile/src/app/_layout.tsx` | API: staff. Browser: staff pages. Phone: `staff.yaml` |
+| FR-126 | Must | Done | `api/src/admin/today.ts`, `web/src/app/admin/page.tsx` | API: staff. Unit: staff words. Browser: staff pages |
+| FR-127 | Should | Done | `api/src/admin/staff.ts`, `csv.ts`, `web/src/components/staff/table.tsx` | API: staff. Unit: csv. Browser: staff pages |
+| FR-128 | Must | Done | `reasonSchema` in `shared/src/schemas.ts`, `web/src/components/staff/confirm.tsx` | API: roles, checks, profiles, invites. Browser: staff actions, support, get verified |
+| FR-129 | Should | Done | `mobile/src/components/staff/today.tsx`, `support.tsx`, `reports.tsx` in `mobile/src/app/(tabs)` | Phone: `staff.yaml` |

@@ -8,7 +8,10 @@ export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(async () => { if (!path) return; try { setData(await api<T>('GET', path)); setError(null); } catch (e) { setError(e instanceof RequestError ? e.code : 'UNKNOWN'); } }, [path]);
-  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
+  // The router can miss telling the first page after sign-in that it is in front, so a page also loads when it opens.
+  const opened = useRef(0);
+  useEffect(() => { opened.current = Date.now(); void reload(); }, [reload]);
+  useFocusEffect(useCallback(() => { if (Date.now() - opened.current > 1000) void reload(); }, [reload]));
   return { data, setData, error, reload };
 }
 export function useAction() {

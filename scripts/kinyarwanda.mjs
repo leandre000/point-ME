@@ -132,7 +132,7 @@ function main(mode, dry) {
   const files = globSync(['packages/shared/src/**/*.ts', 'apps/{web,mobile,api}/src/**/*.{ts,tsx}']).map(slash).filter((f) => !/\.spec\.|\.d\.ts$/.test(f)).toSorted();
   const read = files.map((f) => readTexts(f, readFileSync(f, 'utf8')));
   const texts = read.flatMap((r) => r.rows).toSorted((a, b) => rank(a.key) - rank(b.key));
-  const problems = [...read.flatMap((r) => r.problems), ...files.filter((f) => f.endsWith('.tsx') && !f.includes('/admin/') && !f.includes('/components/staff/')).flatMap((f) => looseText(f, readFileSync(f, 'utf8')))];
+  const problems = [...read.flatMap((r) => r.problems), ...files.filter((f) => f.endsWith('.tsx') && !f.includes('/admin/') && !/\/components\/staff[/.]|\(tabs\)\/(support|reports)\.tsx/.test(f)).flatMap((f) => looseText(f, readFileSync(f, 'utf8')))];
   const seen = new Set(); for (const r of texts) { if (seen.has(r.key)) problems.push(`${r.key} is used twice`); seen.add(r.key); }
   const old = existsSync(sheetPath) ? fromCsv(readFileSync(sheetPath, 'utf8')) : [];
   const typed = new Map(old.slice(1).map((r) => [r[0], r]));

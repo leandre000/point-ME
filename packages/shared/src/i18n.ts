@@ -699,6 +699,8 @@ const text = {
   'error.SMS_OFF': ['Sign in with your email address or Google.', 'Injira ukoresheje imeyili cyangwa Google.', 'Connectez-vous avec votre e-mail ou Google.'],
   'error.EMAIL_FAILED': ['We could not send the email. Please try again.', 'Ntitwashoboye kohereza imeyili. Ongera ugerageze.', 'Envoi de l’e-mail impossible. Réessayez.'],
   'error.SUPPORT_LIMIT': ['You sent many requests today. We have them. Try again tomorrow.', 'Uyu munsi wohereje ubusabe bwinshi. Twabubonye. Ongera ugerageze ejo.', 'Vous avez envoyé beaucoup de demandes aujourd’hui. Nous les avons. Réessayez demain.'],
+  staffHome: ['Dashboard', 'Imbonerahamwe', 'Tableau de bord'],
+  'error.STAFF_ACCOUNT': ['Staff accounts cannot do this. Use another account for your own jobs.', 'Konti y’abakora kuri PointMe ntiyemerewe ibi. Koresha indi konti ku mirimo yawe bwite.', 'Un compte du personnel ne peut pas faire cela. Utilisez un autre compte pour vos propres travaux.'],
   'error.SIGN_IN_AGAIN': ['For your safety, sign in again to do this.', 'Ku bw’umutekano wawe, ongera winjire mbere yo gukora ibi.', 'Pour votre sécurité, reconnectez-vous pour faire cela.'],
   'error.LAST_SUPER_ADMIN': ['This is the last super admin. PointMe always keeps one.', 'Uyu ni we muyobozi mukuru wa nyuma. PointMe igomba guhorana umwe.', 'C’est le dernier super administrateur. PointMe en garde toujours un.'],
   'error.ACCOUNT_STATE': ['That is not possible for this account right now.', 'Ibyo ntibishoboka kuri iyi konti ubu.', 'Ce n’est pas possible pour ce compte actuellement.'],

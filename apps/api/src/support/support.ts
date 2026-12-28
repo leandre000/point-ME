@@ -1,12 +1,12 @@
-import { Controller, Get, HttpCode, Injectable, Logger, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { Controller, Get, HttpCode, Injectable, Logger, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { SUPPORT_EMAIL, SUPPORT_STATUSES, supportReplySchema, supportSchema, supportStatusSchema, t, ticketName, type AdminTicketRow, type AdminTicketView, type SupportInput, type SupportStatus, type SupportView } from '@pointme/shared';
+import { findTicketsSchema, STAFF_PAGE, SUPPORT_EMAIL, supportAssignSchema, type FindTickets, supportReplySchema, supportSchema, supportStatusSchema, t, ticketName, type AdminTicketRow, type AdminTicketView, type SupportInput, type SupportStatus, type SupportView } from '@pointme/shared';
 import type { Request } from 'express';
-import { DataSource, EntityManager, In } from 'typeorm';
-import { z } from 'zod';
+import { DataSource, EntityManager, ILike, In } from 'typeorm';
 import { AlertsService } from '../alerts/alerts.js';
 import { CurrentUser, Needs, Open } from '../common/auth.js';
-import { AppError, visitor, ZBody } from '../common/http.js';
+import { AppError, visitor, ZBody, ZQuery } from '../common/http.js';
+import { like } from '../common/sql.js';
 import { roleOf, STAFF } from '../common/roles.js';
 import { webUrl } from '../config.js';
 import { AuditLog, Job, SupportMessage, SupportTicket, User } from '../db/entities.js';
@@ -71,8 +71,10 @@ export class SupportService {
 
   // Staff
 
-  async inbox(status: SupportStatus): Promise<AdminTicketRow[]> {
-    const rows = await this.db.getRepository(SupportTicket).find({ where: { status }, relations: { messages: true, user: true, assignee: true }, order: { updatedAt: status === 'solved' ? 'DESC' : 'ASC', ...byTime }, take: 100 });
+  async inbox({ status, q, page }: FindTickets): Promise<AdminTicketRow[]> {
+    const number = /^(?:pm-?)?(\d{1,9})$/i.exec(q)?.[1];
+    const where = q ? [{ status, email: ILike(like(q)) }, { status, user: { name: ILike(like(q)) } }, ...(number ? [{ status, number: Number(number) }] : [])] : { status };
+    const rows = await this.db.getRepository(SupportTicket).find({ where, relations: { messages: true, user: true, assignee: true }, order: { updatedAt: status === 'solved' ? 'DESC' : 'ASC', ...byTime }, take: STAFF_PAGE, skip: (page - 1) * STAFF_PAGE });
     return rows.map((x) => this.row(x));
   }
   private row(x: SupportTicket): AdminTicketRow {
@@ -107,12 +109,12 @@ export class SupportService {
     void this.sendWaiting();
   }
   async note(staff: User, id: string, body: string): Promise<void> { await this.change(staff, id, 'support.note', async (tx) => { await tx.insert(SupportMessage, { ticketId: id, staffId: staff.id, private: true, body }); return {}; }); }
-  async assign(staff: User, id: string, to: string | null): Promise<void> {
+  async assign(staff: User, id: string, to: string | null, reason: string): Promise<void> {
     const person = to ? await this.db.getRepository(User).findOneBy({ id: to }) : null;
     if (to && (!person || roleOf(person) === 'member' || person.deletedAt || person.suspendedAt)) throw new AppError(422, 'VALIDATION', 'This person is not staff.');
-    await this.change(staff, id, 'support.assigned', async (_, x) => ({ assigneeId: to, status: to && x.status === 'new' ? 'open' : x.status }), person ? `to ${person.name}` : 'to nobody');
+    await this.change(staff, id, 'support.assigned', async (_, x) => ({ assigneeId: to, status: to && x.status === 'new' ? 'open' : x.status }), `${person ? `to ${person.name}` : 'to nobody'}: ${reason}`);
   }
-  async status(staff: User, id: string, status: SupportStatus): Promise<void> { await this.change(staff, id, 'support.status', async () => ({ status, solvedAt: status === 'solved' ? new Date() : null }), status); }
+  async status(staff: User, id: string, status: SupportStatus, reason: string): Promise<void> { await this.change(staff, id, 'support.status', async () => ({ status, solvedAt: status === 'solved' ? new Date() : null }), `${status}: ${reason}`); }
 
   // Email
 
@@ -162,15 +164,14 @@ export class SupportController {
   @ApiBearerAuth() @Post(':id/messages') add(@CurrentUser() u: User, @Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @ZBody(supportReplySchema) b: { body: string }) { return this.svc.add(u, id, b.body, visitor(req)); }
 }
 
-const assignSchema = z.object({ to: z.uuid().nullable() });
 @ApiTags('admin') @ApiBearerAuth() @Needs('support') @Controller('admin/support')
 export class SupportInboxController {
   constructor(private readonly svc: SupportService) {}
-  @Get() list(@Query('status') status = 'new') { return this.svc.inbox(SUPPORT_STATUSES.find((s) => s === status) ?? 'new'); }
+  @Get() list(@ZQuery(findTicketsSchema) f: FindTickets) { return this.svc.inbox(f); }
   @Get('staff') staff() { return this.svc.staff(); }
   @Get(':id') open(@Param('id', ParseUUIDPipe) id: string) { return this.svc.open(id); }
   @Post(':id/reply') @HttpCode(204) reply(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(supportReplySchema) b: { body: string }) { return this.svc.reply(u, id, b.body); }
   @Post(':id/note') @HttpCode(204) note(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(supportReplySchema) b: { body: string }) { return this.svc.note(u, id, b.body); }
-  @Post(':id/assign') @HttpCode(204) assign(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(assignSchema) b: { to: string | null }) { return this.svc.assign(u, id, b.to); }
-  @Post(':id/status') @HttpCode(204) status(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(supportStatusSchema) b: { status: SupportStatus }) { return this.svc.status(u, id, b.status); }
+  @Post(':id/assign') @HttpCode(204) assign(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(supportAssignSchema) b: { to: string | null; reason: string }) { return this.svc.assign(u, id, b.to, b.reason); }
+  @Post(':id/status') @HttpCode(204) status(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string, @ZBody(supportStatusSchema) b: { status: SupportStatus; reason: string }) { return this.svc.status(u, id, b.status, b.reason); }
 }
