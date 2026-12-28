@@ -1,5 +1,5 @@
 'use client';
-import { formatRwf, isCategory, fromKigali, KIGALI, MAX_DAYS_AHEAD, MAX_PHOTOS, toKigali, getCategory, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
+import { formatRwf, isCategory, fromKigali, KIGALI, MAX_DAYS_AHEAD, MAX_PHOTOS, nearestArea, toKigali, getCategory, type CategoryId, type JobDraft, type JobView, type ProfileView, type WorkerNearView } from '@pointme/shared';
 import { useRouter } from 'next/navigation';
 import { use, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
@@ -50,7 +50,9 @@ function NewJob({ searchParams }: Props) {
   const requestKey = useRef('');
   const near = useApi<WorkerNearView[]>(draft ? `/workers/nearby?lat=${spot?.lat ?? KIGALI.lat}&lng=${spot?.lng ?? KIGALI.lng}&radiusKm=${spot ? 5 : 15}&category=${draft.category}` : null);
 
-  const locate = () => navigator.geolocation.getCurrentPosition((p) => { setSpot({ lat: p.coords.latitude, lng: p.coords.longitude }); setPlaceNote(''); }, () => setPlaceNote(t('noLocation')), { timeout: 15_000 });
+  /** The pin also names the neighbourhood, unless the person wrote one. */
+  const place = (s: Spot) => { setSpot(s); setPlaceNote(''); setArea((a) => a.trim() ? a : nearestArea(s) ?? a); };
+  const locate = () => navigator.geolocation.getCurrentPosition((p) => place({ lat: p.coords.latitude, lng: p.coords.longitude }), () => setPlaceNote(t('noLocation')), { timeout: 15_000 });
   const voiceTitle = (c: CategoryId) => `${getCategory(c).label[locale]}: ${t('voiceNote').toLowerCase()}`;
   const read = () => run(async () => {
     if (onlyVoice && !spoken) throw new RequestError('CHOOSE_KIND', 0);
@@ -99,7 +101,7 @@ function NewJob({ searchParams }: Props) {
       </div>
       <div className="grid gap-2"><p className="font-medium">{t('wouldPay')}</p><PriceStepper label={t('wouldPay')} value={price} onChange={setPrice} /><p className="text-sm text-quiet">{draft.priceSource === 'finished_jobs' ? `${t('guideReal', { min: formatRwf(draft.priceMin), max: formatRwf(draft.priceMax) })}.` : t('noGuide')} {t('guideHint')}</p></div>
       <label className="grid gap-2 font-medium">{t('area')}<input className="field" value={area} onChange={(e) => setArea(e.target.value)} placeholder={t('areaHint')} minLength={2} maxLength={80} required /></label>
-      <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('exactPlace')}</legend><MapPicker label={t('placeHint')} value={spot} onChange={(s) => { setSpot(s); setPlaceNote(''); }} /><button type="button" className="btn btn-line" onClick={locate}><Icon name="crosshair" />{t('useMyLocation')}</button><p className="text-sm text-quiet">{t('placeHint')}</p>{near.data && (near.data.length ? <p className="text-sm font-medium">{t('peopleNear', { n: near.data.length })}</p> : <div className="grid justify-items-start gap-3 rounded-2xl bg-background p-4" role="status"><p className="font-medium">{t(waiting ? 'willTell' : 'noPeopleNear')}</p>{!waiting && <button type="button" className="btn btn-line" disabled={busy} onClick={() => void run(async () => { await api('POST', '/me/waits', { category: draft.category, ...(spot ?? KIGALI), radiusKm: spot ? 5 : 15 }); setWaiting(true); })}><Icon name="bell" />{t('tellMe')}</button>}</div>)}</fieldset>
+      <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('exactPlace')}</legend><MapPicker label={t('placeHint')} value={spot} onChange={place} /><button type="button" className="btn btn-line" onClick={locate}><Icon name="crosshair" />{t('useMyLocation')}</button><p className="text-sm text-quiet">{t('placeHint')}</p>{near.data && (near.data.length ? <p className="text-sm font-medium">{t('peopleNear', { n: near.data.length })}</p> : <div className="grid justify-items-start gap-3 rounded-2xl bg-background p-4" role="status"><p className="font-medium">{t(waiting ? 'willTell' : 'noPeopleNear')}</p>{!waiting && <button type="button" className="btn btn-line" disabled={busy} onClick={() => void run(async () => { await api('POST', '/me/waits', { category: draft.category, ...(spot ?? KIGALI), radiusKm: spot ? 5 : 15 }); setWaiting(true); })}><Icon name="bell" />{t('tellMe')}</button>}</div>)}</fieldset>
       <fieldset className="grid gap-3"><legend className="mb-2 font-medium">{t('photos')} <span className="font-normal text-quiet">({t('optional')})</span></legend>
         {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
         {photos.length > 0 && <ul className="flex flex-wrap gap-3">{photos.map((p, i) => <li key={p.url} className="grid gap-1"><img src={p.url} alt={`${t('photos')} ${i + 1}`} className="h-24 w-32 rounded-xl object-cover" /><button type="button" className="min-h-11 text-sm font-medium text-urgent" onClick={() => { URL.revokeObjectURL(p.url); setPhotos(photos.filter((x) => x !== p)); }}>{t('remove')}</button></li>)}</ul>}

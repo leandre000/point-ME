@@ -18,7 +18,7 @@ One backend, one database, two clients. The API is a single deployable program d
 | Phone codes and our own sessions | Phone is the identity people already have. One system serves web and mobile. | We must look after it ourselves |
 | REST for writes, sockets for news | One place for permissions. A missed event only means a slower update. | A little extra traffic |
 | Website as a gateway | Tokens stay in cookies that page scripts cannot read | One extra hop for web |
-| OpenFreeMap | No key and no bill per map view | Less detail than Google in some streets |
+| OpenFreeMap | No key and no bill per map view | Less detail than Google in some streets. If the map does not load, the list is shown |
 
 ## How a job moves
 

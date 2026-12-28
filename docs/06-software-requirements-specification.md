@@ -190,6 +190,11 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-117 | One search finds services and workers in Kinyarwanda, English and French | Must | Tested |
 | FR-118 | A client sees jobs in progress first and can post an earlier job again without typing it | Should | Tested |
 | FR-119 | On a wide screen, my profile and shortcuts are on the left, and progress, verification and one tip on the right | Should | Tested |
+| FR-120 | Nearby jobs and found workers can be seen as a list or on a map with service icons. Pins that cover each other are one pin with a number, and the chosen pin goes with its card | Should | Tested |
+| FR-121 | The map has a full screen, "Search this area" and "Back to me", and never stops the page from scrolling | Should | Tested |
+| FR-122 | A place is set by searching a neighbourhood, tapping, dragging the pin or using the phone's position, and is confirmed in words | Must | Tested |
+| FR-123 | Directions open the person's own map app, or a web map when there is none | Should | Tested |
+| FR-124 | When the map does not load, the list is shown and says so | Must | Tested |
 
 ## 4. Quality requirements
 

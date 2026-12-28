@@ -15,3 +15,5 @@ export * from './roles.js';
 export * from './alerts.js';
 export * from './profile.js';
 export * from './invites.js';
+export * from './areas.js';
+export * from './pins.js';

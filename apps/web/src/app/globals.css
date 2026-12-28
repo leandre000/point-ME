@@ -39,3 +39,8 @@ progress { appearance: none; border: 0; border-radius: 99px; overflow: hidden; b
 progress::-webkit-progress-bar { background: var(--color-line); }
 progress::-webkit-progress-value { background: var(--color-accent); }
 progress::-moz-progress-bar { background: var(--color-accent); }
+
+/* Pins on the map. 44 px, so a thumb finds them. */
+.pm-pin { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; border: 3px solid var(--color-surface); background: var(--color-action); color: var(--color-on-action); font-weight: 700; box-shadow: 0 2px 8px rgb(0 0 0 / .3); cursor: pointer; }
+.pm-pin-on { z-index: 2; background: var(--color-surface); color: var(--color-accent); border-color: var(--color-action); outline: 3px solid var(--color-surface); }
+.pm-me { width: 22px; height: 22px; border-radius: 999px; border: 4px solid #fff; background: #1d6fe0; box-shadow: 0 0 0 2px #1d6fe0; }

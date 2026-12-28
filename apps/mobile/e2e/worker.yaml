@@ -26,6 +26,17 @@ appId: rw.pointme.app
 - takeScreenshot: 23-filters
 - scrollUntilVisible: { element: "Close", centerElement: true }
 - tapOn: "Close"
+- scrollUntilVisible: { element: "Map", centerElement: true }
+- waitForAnimationToEnd
+- tapOn: "Map"
+- extendedWaitUntil: { visible: "Full-screen map", timeout: 20000 }
+- waitForAnimationToEnd
+- takeScreenshot: 25-map
+- tapOn: "Full-screen map"
+- extendedWaitUntil: { visible: "Close map", timeout: 20000 }
+- waitForAnimationToEnd
+- takeScreenshot: 26-map-full
+- tapOn: "Close map"
 - scrollUntilVisible: { element: "Accept RWF 6,000" }
 - waitForAnimationToEnd
 - tapOn: "Accept RWF 6,000"

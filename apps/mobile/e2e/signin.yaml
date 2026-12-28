@@ -36,7 +36,12 @@ appId: rw.pointme.app
 - tapOn: "Enter your code"
 - tapOn: "Sign in"
 - extendedWaitUntil: { visible: "I need help", timeout: 60000 }
-- tapOn: "Account.*"
+- waitForAnimationToEnd
+- retry: # A slow emulator sometimes loses a tap right after the home screen opened.
+    maxRetries: 2
+    commands:
+      - tapOn: "Account.*"
+      - extendedWaitUntil: { visible: "Settings.*", timeout: 10000 }
 - tapOn: "Settings.*"
 - extendedWaitUntil: { visible: "Language", timeout: 20000 }
 - scrollUntilVisible: { element: "Green", centerElement: true }

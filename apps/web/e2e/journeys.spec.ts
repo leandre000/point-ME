@@ -379,6 +379,77 @@ test('invites: closed at first, then a code is used, a first job gives points, a
   }
 });
 
+test('maps: a list and a map of jobs, pins that group, a full screen, an area searched, and the list when the map fails', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const id = (n: string) => value(`SELECT id FROM users WHERE "loginEmail" = '${mail(n)}'`);
+  const mia = await person(browser, '+250788300006', 'Mia Member');
+  const tom = await person(browser, '+250788300008', 'Tom Target');
+  const map = tom.locator('[data-map=ready]');
+  const pin = (title: string) => tom.locator('.pm-pin').and(tom.getByRole('button', { name: title }));
+  try {
+    await becomeWorker(tom);
+    sql(`INSERT INTO jobs ("clientId", category, title, description, "suggestedPrice", urgency, status, area, lat, lng, "expiresAt") SELECT '${id('6')}', 'plumbing', x.title, 'Water', 7000, 'now', 'open', 'Map Street', w.lat + x.up, w.lng, now() + interval '5 hours' FROM worker_profiles w, (VALUES ('Map job one', 0.012), ('Map job two', 0.012), ('Map job three', -0.012)) x(title, up) WHERE w."userId" = '${id('8')}'`);
+    await tom.goto('/app/work');
+    await expect(tom.getByRole('button', { name: 'List', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await tom.getByRole('button', { name: 'Map', exact: true }).click();
+    await expect(map).toBeVisible({ timeout: 30_000 });
+    await expect(tom.getByRole('img', { name: 'Your work place' })).toBeVisible();
+    // Strangers see the place rounded, never the exact one.
+    const seen = await tom.evaluate(async () => (await (await fetch('/api/jobs/nearby?lat=-1.95&lng=30.1&radiusKm=20')).json() as Array<{ title: string; lat: number; exactLocation: boolean }>).find((j) => j.title === 'Map job three')!);
+    expect(seen.exactLocation).toBe(false);
+    expect(seen.lat).not.toBe(Number(value("SELECT lat FROM jobs WHERE title = 'Map job three' LIMIT 1")));
+
+    await pin('Map job three').click();
+    await expect(pin('Map job three')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tom.locator('#jobs > li').first()).toContainText('Map job three');
+    await expect(tom.locator('#jobs > li').first()).toHaveAttribute('aria-current', 'true');
+    await look(tom, 'map-jobs');
+    // Two jobs at one place are one pin with a number. It comes closer, then goes from one to the next.
+    const both = tom.getByRole('button', { name: '2 here. Tap to see them' });
+    for (let i = 0; i < 4 && (await tom.locator('#jobs > li').first().innerText()).includes('Map job three'); i++) { await both.click(); await tom.waitForTimeout(900); }
+    await expect(tom.locator('#jobs > li').first()).toContainText(/Map job (one|two)/);
+
+    await tom.getByRole('button', { name: 'Full-screen map' }).click();
+    const box = (await map.boundingBox())!;
+    expect(box.height).toBeGreaterThan(700);
+    await tom.mouse.move(box.x + 180, box.y + 400); await tom.mouse.down(); await tom.mouse.move(box.x + 180, box.y + 150, { steps: 6 }); await tom.mouse.up();
+    await tom.getByRole('button', { name: 'Search this area' }).click();
+    await look(tom, 'map-full');
+    await tom.keyboard.press('Escape');
+    await expect(tom.getByText(/^Around /)).toBeVisible();
+    await tom.getByRole('button', { name: 'Back to me' }).click();
+    await expect(tom.getByText(/^Around /)).toHaveCount(0);
+    await expect(tom.getByRole('link', { name: 'Map job three' })).toBeVisible();
+
+    // The wheel still scrolls the page while the mouse is on the map.
+    await map.hover(); const before = await tom.evaluate(() => scrollY); await tom.mouse.wheel(0, 400);
+    await expect.poll(() => tom.evaluate(() => scrollY)).toBeGreaterThan(before);
+
+    // Without tiles the list answers.
+    await tom.context().route('https://tiles.openfreemap.org/**', (r) => r.abort());
+    await tom.reload();
+    await tom.getByRole('button', { name: 'Map', exact: true }).click();
+    await expect(tom.getByText('The map is not loading. Here is the list.')).toBeVisible({ timeout: 20_000 });
+    await expect(tom.getByRole('link', { name: 'Map job three' })).toBeVisible();
+
+    // The place of a new job: a name, then the words that confirm it.
+    await mia.goto('/app/new?kind=cleaning');
+    await mia.getByLabel('Describe it in your own words').fill('Clean two rooms');
+    await mia.getByRole('button', { name: 'Continue' }).click();
+    await mia.getByLabel('Search for a place').fill('kimiro');
+    await mia.getByRole('button', { name: 'Kimironko' }).click();
+    await expect(mia.getByText('The pin is near Kimironko.')).toBeVisible();
+    await expect(mia.getByLabel('Neighbourhood')).toHaveValue('Kimironko');
+    await expect(mia.locator('[data-map=ready]')).toBeVisible({ timeout: 30_000 });
+    await look(mia, 'map-place');
+    await mia.getByLabel('Search for a place').fill('paris');
+    await expect(mia.getByText('We do not know this name.', { exact: false })).toBeVisible();
+  } finally {
+    sql(`DELETE FROM jobs WHERE "clientId" = '${id('6')}' AND title LIKE 'Map job%'; DELETE FROM worker_profiles WHERE "userId" = '${id('8')}'`);
+    await mia.context().close(); await tom.context().close();
+  }
+});
+
 test('finding work and workers: filters, saved jobs, a search in three languages, post again, and three columns', async ({ browser }) => {
   test.setTimeout(180_000);
   const id = (n: string) => value(`SELECT id FROM users WHERE "loginEmail" = '${mail(n)}'`);
