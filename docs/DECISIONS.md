@@ -106,3 +106,10 @@ Choices made while building without the owner present. Newest last.
 | D100 | The public page is not in search engines and is never cached | A copy would outlive the moment the worker turns it off. |
 | D101 | The public page shows only the first name of an endorser, and no id of anyone | The endorser agreed to be on a profile, not on the open internet. |
 | D102 | The same contact number on both accounts counts as endorsing yourself | It is the cheapest way to fake praise. |
+| D103 | Invites are off until the super admin turns them on, and every change of the rules asks for a reason | Free days cost money. The owner decides when. |
+| D104 | Points are rows that are only added. The database refuses to change or delete one, and each row names what it is for | Nothing counts twice, and a dispute can be looked up. |
+| D105 | An invite waits for staff when phone numbers match, when the two people of the job belong to the same circle, when the same person helps twice, or when the job took under ten minutes | These are the cheap ways to cheat. A real friend loses only a little time. |
+| D106 | The invite badge is on the invite page only, never on a profile | A popular person must not look like a skilled one. |
+| D107 | Free days are added like a paid plan, behind the days that are left, with the points row as their source | One way to add days. The previous release understands it. |
+| D108 | The app shows points and free days but not how to turn one into the other | The app never sells or links to a plan. |
+| D109 | Points taken back can make a balance negative. Free days already used stay | Taking away a plan in the middle of work would hurt a client. |

@@ -1,6 +1,7 @@
 import { GIVEN_ROLES } from './roles.js';
 import { z } from 'zod';
 import { CATEGORY_IDS, MAX_SKILLS } from './catalog.js';
+import { cleanCode, isInviteCode } from './invites.js';
 import { MAX_DAYS_AHEAD } from './domain.js';
 
 /** Accepts 078..., 25078... or +25078... and always returns +2507XXXXXXXX. */
@@ -144,3 +145,10 @@ export const roleSchema = z.object({ role: z.enum(GIVEN_ROLES), reason: plainTex
 export const PEOPLE_FILTERS = ['all', 'workers', 'staff', 'suspended'] as const;
 export const findPeopleSchema = z.object({ q: z.string().trim().max(100).default(''), show: z.enum(PEOPLE_FILTERS).default('all') });
 export const findJobsSchema = z.object({ q: z.string().trim().max(100).default(''), status: z.enum(['open', 'matched', 'completed', 'cancelled', 'expired', 'disputed']).optional() });
+
+export const inviteCodeSchema = z.object({ code: z.string().max(40).transform(cleanCode).refine(isInviteCode) });
+/** `id` is made once for each tap on the button, so sending it twice spends the points once. */
+export const spendPointsSchema = z.object({ id: z.uuid(), workerId: z.uuid().optional() });
+export type SpendPoints = z.infer<typeof spendPointsSchema>;
+export const inviteRulesSchema = z.object({ on: z.boolean(), pointsPerInvite: z.number().int().min(1).max(10_000), pointsForDays: z.number().int().min(1).max(100_000), freeDays: z.number().int().min(1).max(31), monthlyLimit: z.number().int().min(1).max(100), reason: plainText(500, 5) });
+export type InviteRulesInput = z.infer<typeof inviteRulesSchema>;

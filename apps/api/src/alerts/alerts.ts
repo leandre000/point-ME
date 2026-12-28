@@ -13,7 +13,7 @@ import { RealtimeGateway } from '../realtime/realtime.js';
 
 const TYPE: Partial<Record<MessageKey, AlertType>> = { alertNewJob: 'jobs', alertServiceHere: 'jobs', alertNewOffer: 'offers', alertMessage: 'messages', alertReminder: 'reminders' };
 /** Alerts that came after an app version. An app that has no text for an alert would stop on it. */
-const tooNew = (version: number): MessageKey[] => [...(version < 2 ? ['alertServiceHere', 'alertLicence'] as const : []), ...(version < 3 ? ['alertReminder'] as const : []), ...(version < 4 ? ['alertSupport'] as const : []), ...(version < 5 ? ['alertCheckAsked', 'alertCheckBooked', 'alertCheckCancelled', 'alertCheckDropped', 'alertCheckSoon', 'alertCheckSoonStaff'] as const : []), ...(version < 6 ? ['alertEndorsed', 'alertEndorseReport'] as const : [])];
+const tooNew = (version: number): MessageKey[] => [...(version < 2 ? ['alertServiceHere', 'alertLicence'] as const : []), ...(version < 3 ? ['alertReminder'] as const : []), ...(version < 4 ? ['alertSupport'] as const : []), ...(version < 5 ? ['alertCheckAsked', 'alertCheckBooked', 'alertCheckCancelled', 'alertCheckDropped', 'alertCheckSoon', 'alertCheckSoonStaff'] as const : []), ...(version < 6 ? ['alertEndorsed', 'alertEndorseReport'] as const : []), ...(version < 7 ? ['alertInviteDone', 'alertInviteOver', 'alertInviteRefused', 'alertDaysGift'] as const : [])];
 
 /** Stored first, then sent. A phone that misses the push still finds the alert in the app. */
 @Injectable()

@@ -183,6 +183,9 @@ Users have an email address or a Google account. MTN MoMo gives PointMe a mercha
 | FR-110 | A former boss or client can endorse a worker through a private link. It appears only when the worker agrees, cannot be edited, can be reported, and never changes the level, rating or order in search | Must | Tested |
 | FR-111 | A worker can turn a public page on and off. It never shows a phone number, email or exact place, and closes at once | Must | Tested |
 | FR-112 | Staff see reported endorsements and unseen certificates, and record a decision with a reason | Must | Tested |
+| FR-113 | A person has an invite link and code. An invite counts after the invited person finishes a first job with somebody else. The list shows who joined, who finished and the points | Must | Tested |
+| FR-114 | Points can become free days for the person or for a worker they hired. Points cannot be spent or given twice, and at most 10 invites a month give points | Must | Tested |
+| FR-115 | Invites are off until the super admin turns them on and sets the values. Doubtful invites wait for staff, who approve or take back with a reason | Must | Tested |
 
 ## 4. Quality requirements
 

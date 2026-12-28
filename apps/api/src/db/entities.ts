@@ -1,9 +1,10 @@
-import type { CategoryId, EndorseRelation, JobStatus, Role, SupportStatus, SupportTopic, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
+import type { CategoryId, EndorseRelation, InviteDoubt, InviteState, JobStatus, Role, SupportStatus, SupportTopic, Locale, MessageKey, PlanId, VoiceType, AlertType, HoursView, SpokenLanguage } from '@pointme/shared';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 const TZ = 'timestamptz' as const;
 
 @Entity('users')
+@Unique('UQ_users_invite_code', ['inviteCode'])
 export class User {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column({ type: 'varchar', length: 20, unique: true, nullable: true }) phone: string | null;
@@ -21,6 +22,8 @@ export class User {
   @Column({ type: 'varchar', length: 2, array: true, default: () => "'{}'" }) languages: SpokenLanguage[];
   @Column({ type: 'uuid', nullable: true }) photoId: string | null;
   @Column({ type: 'varchar', length: 10, array: true, default: () => "'{}'" }) mutedAlerts: AlertType[];
+  /** Made the first time the person opens the invite page. */
+  @Column({ type: 'varchar', length: 8, nullable: true, select: false }) inviteCode?: string | null;
   @Column({ type: 'varchar', length: 10, default: 'member' }) role: Role;
   /** For the previous release. Read the role with `roleOf` and write both with `asRole`: see common/roles.ts. */
   @Column({ type: 'boolean', default: false }) isAdmin: boolean;
@@ -509,4 +512,51 @@ export class EndorsementReport {
   @CreateDateColumn({ type: TZ }) createdAt: Date;
 }
 
-export const ENTITIES = [Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];
+/** What the super admin decided. No row means the start values, with the switch off. */
+@Entity('invite_rules')
+@Check('CHK_invite_rules_one', '"id" = 1')
+export class InviteRule {
+  @PrimaryColumn({ type: 'int', default: 1, primaryKeyConstraintName: 'PK_invite_rules' }) id: number;
+  @Column('boolean') on: boolean;
+  @Column('int') pointsPerInvite: number;
+  @Column('int') pointsForDays: number;
+  @Column('int') freeDays: number;
+  @Column('int') monthlyLimit: number;
+}
+
+/** Who brought whom. A person can be invited once. */
+@Entity('invites')
+@Unique('UQ_invites_invited', ['invitedId'])
+@Index('IDX_invites_inviter', ['inviterId', 'createdAt'])
+export class Invite {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_invites' }) id: string;
+  @Column('uuid') inviterId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'inviterId', foreignKeyConstraintName: 'FK_invites_inviter' }) inviter: User;
+  @Column('uuid') invitedId: string;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'invitedId', foreignKeyConstraintName: 'FK_invites_invited' }) invited: User;
+  @Index('IDX_invites_state') @Column({ type: 'varchar', length: 8, default: 'joined' }) state: InviteState;
+  @Column({ type: 'varchar', length: 8, nullable: true }) doubt: InviteDoubt | null;
+  /** With whom the first job was. */
+  @Column({ type: 'uuid', nullable: true }) otherId: string | null;
+  @Column({ type: TZ, nullable: true }) decidedAt: Date | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+/** Points are only ever added as a new row. The database refuses to change or delete one. */
+@Entity('point_entries')
+@Unique('UQ_point_entries_once', ['once'])
+export class PointEntry {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_point_entries' }) id: string;
+  @Index('IDX_point_entries_user') @Column('uuid') userId: string;
+  @ManyToOne(() => User) @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_point_entries_user' }) user: User;
+  @Column('int') points: number;
+  @Column({ type: 'varchar', length: 8 }) kind: 'invite' | 'reverse' | 'days';
+  /** Names the thing the row is for, so nothing can count twice. */
+  @Column({ type: 'varchar', length: 60 }) once: string;
+  @Column({ type: 'int', default: 0 }) days: number;
+  /** Who got the days. */
+  @Index('IDX_point_entries_for') @Column({ type: 'uuid', nullable: true }) forId: string | null;
+  @CreateDateColumn({ type: TZ }) createdAt: Date;
+}
+
+export const ENTITIES = [InviteRule, Invite, PointEntry, Experience, Certificate, Endorsement, EndorsementReport, MeetingPlace, IdCheck, Problem, MarkRow, SupportTicket, SupportMessage, User, UserPhoto, Block, WorkerProfile, Job, Offer, Message, Review, Payment, Subscription, Report, OtpCode, GoogleCode, EmailCount, RefreshToken, PushToken, AuditLog, JobPhoto, JobVoice, FileRemoval, Alert, SavedWorker, ServiceWait];

@@ -58,8 +58,8 @@ One branch and one pull request for each phase. State: **Built** means tested by
 | 5 | Profile order, experience, skills, certificates | Built |
 | 5 | Endorsements by private link, approval, hiding, reporting | Built |
 | 5 | Profile strength, public page, privacy, export and deletion | Built |
-| 6 | Invite link and code, points record, badges | Open |
-| 6 | Abuse checks, staff review, the switch (off) | Open |
+| 6 | Invite link and code, points record, badges | Built |
+| 6 | Abuse checks, staff review, the switch (off) | Built. **Owner**: approve the cost, then switch it on in Staff, Invites |
 | 7 | Three columns on the website, one purpose for each tab in the app | Open |
 | 7 | Job filters and saved jobs, post again, search in three languages | Open |
 | 8 | Map with groups, list and map views, "Search this area" | Open |

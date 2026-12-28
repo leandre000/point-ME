@@ -11,6 +11,7 @@ import { AuthController, AuthService, SignInController } from './auth/auth.js';
 import { BillingController, BillingService } from './billing/billing.js';
 import { ProfilesController, ProfilesService, PublicProfilesController, StaffProfilesController } from './profiles/profiles.js';
 import { ChecksController, ChecksService, StaffChecksController } from './checks/checks.js';
+import { InvitesController, InvitesService, PublicInvitesController, StaffInvitesController } from './invites/invites.js';
 import { AuthGuard, Public } from './common/auth.js';
 import { CatalogInterceptor } from './common/catalog.js';
 import { ErrorFilter } from './common/error-filter.js';
@@ -52,9 +53,9 @@ class SiteController { @Get() site() { return { sandbox: isSandbox(), email: can
     JwtModule.registerAsync({ useFactory: () => ({ secret: config().JWT_SECRET, signOptions: { expiresIn: '15m' } }) }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
   ],
-  controllers: [ProfilesController, PublicProfilesController, StaffProfilesController, ChecksController, StaffChecksController, HealthController, ProblemsController, SiteController, AuthController, SignInController, WaitsController, BlocksController, FaceController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController, StaffController, SupportController, SupportInboxController],
+  controllers: [InvitesController, PublicInvitesController, StaffInvitesController, ProfilesController, PublicProfilesController, StaffProfilesController, ChecksController, StaffChecksController, HealthController, ProblemsController, SiteController, AuthController, SignInController, WaitsController, BlocksController, FaceController, UsersController, JobsController, PhotosController, VoiceController, AlertsController, BillingController, AdminController, StaffController, SupportController, SupportInboxController],
   providers: [
-    AuthGuard, ProblemsService, AuthService, WaitsService, BlocksService, FaceService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService, SupportService, ChecksService, ProfilesService,
+    AuthGuard, InvitesService, ProblemsService, AuthService, WaitsService, BlocksService, FaceService, UsersService, JobsService, PhotosService, VoiceService, AlertsService, MaintenanceService, BillingService, RealtimeGateway, SmsService, EmailService, EmailBudget, GoogleService, PushService, PaymentGateway, AiService, StorageService, SupportService, ChecksService, ProfilesService,
     { provide: APP_GUARD, useClass: ClientThrottler }, { provide: APP_GUARD, useExisting: AuthGuard }, { provide: APP_FILTER, useClass: ErrorFilter }, { provide: APP_INTERCEPTOR, useClass: CatalogInterceptor },
   ],
 })

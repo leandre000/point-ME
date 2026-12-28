@@ -309,6 +309,75 @@ test('work profile: built step by step, endorsed by a private link, opened to th
   }
 });
 
+test('invites: closed at first, then a code is used, a first job gives points, and points become free days', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const id = (n: string) => value(`SELECT id FROM users WHERE "loginEmail" = '${mail(n)}'`);
+  const ann = await person(browser, '+250788300008', 'Tom Target');
+  const boss = await person(browser, '+250788300009', 'Bea Boss', DESK);
+  try {
+    await ann.goto('/app/account');
+    await expect(ann.getByRole('heading', { name: 'Your account' })).toBeVisible();
+    await expect(ann.getByRole('link', { name: 'Invite friends' })).toHaveCount(0);
+    role('9', 'super');
+    await boss.goto('/admin/invites');
+    await expect(boss.getByText('Invites are off.', { exact: false })).toBeVisible();
+    await boss.getByLabel('Invites are on').check();
+    await boss.getByLabel('Points for free days').fill('100');
+    await boss.getByLabel('Reason, for the permanent record').fill('Browser test');
+    await boss.getByRole('button', { name: 'Save the rules' }).click();
+    await expect(boss.getByText('Invites are on. Every', { exact: false })).toBeVisible();
+    await look(boss, 'staff-invites');
+
+    await ann.reload();
+    await ann.getByRole('link', { name: 'Invite friends' }).click();
+    await expect(ann.getByText('Nobody yet.', { exact: false })).toBeVisible();
+    await look(ann, 'invite-empty');
+    const code = value(`SELECT "inviteCode" FROM users WHERE id = '${id('8')}'`);
+    const guest = await (await browser.newContext({ viewport: PHONE, locale: 'en' })).newPage();
+    await guest.goto(`/i/${code}`);
+    await expect(guest.getByRole('heading', { name: 'Tom invites you to PointMe' })).toBeVisible();
+    await look(guest, 'invite-welcome');
+    sql(`UPDATE users SET "createdAt" = now() WHERE "loginEmail" = '${mail('6')}'; DELETE FROM otp_codes WHERE phone = '${mail('6')}'`);
+    await guest.getByRole('link', { name: 'Join PointMe' }).click();
+    await guest.getByLabel('Email address').fill(mail('6'));
+    await guest.getByRole('button', { name: 'Send code' }).click();
+    await guest.getByLabel('6-digit code').fill(CODE);
+    await guest.getByRole('button', { name: 'Sign in' }).click();
+    const name = guest.getByLabel('Your name');
+    await expect(name.or(guest.getByLabel('Invite code'))).toBeVisible();
+    if (await name.isVisible()) { await name.fill('Mia Member'); await guest.getByRole('button', { name: /start|continue/i }).click(); }
+    await expect(guest.getByLabel('Invite code')).toHaveValue(code); // From the link, through the sign-in.
+    await look(guest, 'invite-claim');
+    await guest.getByRole('button', { name: 'Use this code' }).click();
+    await expect(guest.getByText('Tom invited you.')).toBeVisible();
+    await guest.context().close();
+
+    // A first job of the invited person with somebody else. The jobs journey finishes one by hand.
+    sql(`INSERT INTO jobs ("clientId", "workerId", category, title, "suggestedPrice", "agreedPrice", urgency, status, area, lat, lng, "matchedAt", "completedAt", "expiresAt") SELECT '${id('6')}', '${id('9')}', 'plumbing', 'Invite test job', 5000, 5000, 'today', 'completed', 'Remera', -1.95, 30.11, now() - interval '3 hours', now(), now();
+      UPDATE invites SET state = 'checking', doubt = 'fast' WHERE "inviterId" = '${id('8')}'`);
+    await boss.reload();
+    await boss.getByRole('button', { name: 'Approve' }).click();
+    await boss.getByRole('dialog').getByLabel('Reason, for the permanent record').fill('A real job');
+    await boss.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+    await expect(boss.getByText('Counted. Joined', { exact: false })).toBeVisible();
+    await ann.goto('/app/alerts');
+    await ann.getByRole('link', { name: /Someone you invited finished a first job/ }).first().click();
+    await expect(ann).toHaveURL(/\/app\/invite/);
+    await expect(ann.getByText('Bronze', { exact: true })).toBeVisible();
+    await expect(ann.getByText('After you finish a job with a worker, you can give them free days.')).toBeVisible();
+    await look(ann, 'invite-points');
+    await becomeWorker(ann);
+    await ann.goto('/app/invite');
+    await ann.getByRole('button', { name: 'Use 100 points for me' }).click();
+    await expect(ann.getByText('Done. The free days are added.')).toBeVisible();
+    await expect(ann.getByText('Free days you got: 7')).toBeVisible();
+    await look(ann, 'invite-days');
+  } finally {
+    sql(`TRUNCATE point_entries, invites, invite_rules; DELETE FROM jobs WHERE title = 'Invite test job'; DELETE FROM subscriptions WHERE "userId" = '${id('8')}'; DELETE FROM worker_profiles WHERE "userId" = '${id('8')}'`);
+    role('9', 'member');
+  }
+});
+
 test('get verified: a worker asks for a time, staff agree a place, and the check is recorded', async ({ browser }) => {
   test.setTimeout(150_000);
   const w = await person(browser, '+250788300008', 'Tom Target');
@@ -446,7 +515,7 @@ test('staff pages: each role sees its own, on a phone and a wide screen', async 
   await expect(nav.getByRole('link')).toHaveText(['Overview', 'People', 'Jobs', 'Support', 'Services']);
   role('7', 'super');
   await boss.reload();
-  await expect(nav.getByRole('link')).toHaveCount(12);
+  await expect(nav.getByRole('link')).toHaveCount(13);
   for (const [size, viewport] of [['phone', PHONE], ['desktop', DESK]] as const) {
     await boss.setViewportSize(viewport);
     for (const page of ['', '/people', '/workers', '/jobs', '/reports', '/support', '/payments', '/services', '/staff', '/log', '/system']) { await boss.goto(`/admin${page}`); await expect(boss.getByRole('heading', { level: 1 })).toBeVisible(); await expect(boss.getByRole('main').getByRole('alert')).toHaveCount(0); await look(boss, `staff${page.replace('/', '-')}-${size}`); }

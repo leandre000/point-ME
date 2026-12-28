@@ -88,6 +88,14 @@ appId: rw.pointme.app
 - takeScreenshot: 09-verify
 - back
 - tapOn: "Account.*"
+- runFlow: # The test site has invites switched off, so the row is not there.
+    when: { visible: "Invite friends" }
+    commands:
+      - scrollUntilVisible: { element: "Invite friends", centerElement: true }
+      - tapOn: "Invite friends"
+      - extendedWaitUntil: { visible: "People you invited", timeout: 30000 }
+      - takeScreenshot: 22-invite
+      - back
 - scrollUntilVisible: { element: "Privacy and data", centerElement: true }
 - tapOn: "Privacy and data"
 - extendedWaitUntil: { visible: "Who sees what", timeout: 20000 }
