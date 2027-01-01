@@ -5,7 +5,7 @@
   "scripts": { "dev": "node scripts/map-worker.mjs && next dev", "build": "node scripts/map-worker.mjs && next build", "start": "next start", "lint": "oxlint src", "typecheck": "next typegen && tsc --noEmit", "test:browser": "playwright test" },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource-variable/figtree": "^6.0.0",
     "@pointme/shared": "workspace:*",
     "maplibre-gl": "^6.23.1",
     "motion": "^15.0.3",
