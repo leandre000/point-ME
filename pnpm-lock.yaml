@@ -230,8 +230,8 @@ importers:
         specifier: ^5.3.0
         version: 5.3.2
       '@fontsource-variable/figtree':
-        specifier: ^5.3.0
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@pointme/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -1040,8 +1040,8 @@ packages:
   '@fontsource-variable/bricolage-grotesque@5.3.2':
     resolution: {integrity: sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ==}
 
-  '@fontsource-variable/figtree@5.3.1':
-    resolution: {integrity: sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==}
+  '@fontsource-variable/figtree@6.0.0':
+    resolution: {integrity: sha512-fJjZUuNjKa3b/zyJzZC6+47M28sVtfJbaQjHziDSazPwhd+YpV9M967ygkPwVSvm6KHoZWBLG1aOruprrYh2Iw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -6426,7 +6426,7 @@ snapshots:
 
   '@fontsource-variable/bricolage-grotesque@5.3.2': {}
 
-  '@fontsource-variable/figtree@5.3.1': {}
+  '@fontsource-variable/figtree@6.0.0': {}
 
   '@img/colour@1.1.0':
     optional: true
